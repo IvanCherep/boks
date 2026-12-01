@@ -18,12 +18,19 @@ Two formats: **story** 1080x1920 (9:16) and **post** 1080x1350 (4:5). JPEG, qual
 | Poster (Афиша) | every work | the cover full bleed, the yellow ribbon with boks and the red knob coming in from the left edge at the top; title, byline, "boks series" above a Series' title |
 | Frame (Кадр) | a Series with a manifest | one picture of the Series, chosen from a strip, with the lines it carries on screen |
 | Lines (Строки) | every work with text | lines the author picks (up to 8 lines, 420 characters) on paper, the ribbon at the top, with the cover |
+| Portrait (Портрет) | the page, when it has a photo | the photo black and white across the top two thirds, sinking into night; the name as the page sets it (given names small, the family name large with the red full stop), the count, up to four covers in a row. The page's first choice |
+| Contents (Оглавление) | the page, with two works or more | paper; the photo small and round by the ribbon, the name, then the works numbered with their covers and "Series · text and voice" or "Text", as many as fit, then "and N more" |
 | Page (Страница) | the page | the author's photo over their first cover blurred into a backdrop, name, "N texts · M Series", up to three covers fanned out |
 
 Every card ends with an invitation ("Read on boks", "Watch and listen on boks",
 "My writing on boks") and the page address `tryboks.com/@handle`. The bottom
 290 px of a story are left for the reply bar and a link sticker; text stays
 out of the top 250 px, and the ribbon sits just below it.
+
+Anyone sharing an author's page (the Share button on `/@handle`) gets the
+same Page card in the share sheet since 2026-12-01: a story or post format, and
+Share the picture on a phone or Save the picture on a computer, above the two
+link buttons (`PageKit` in `components/boks/author-portrait-page.tsx`).
 
 No curtain since 2026-12-01: the user found it too ornate and it hid the
 picture. The link cards (`lib/boks/curtain.tsx`) keep theirs for now.

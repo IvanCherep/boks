@@ -813,7 +813,12 @@ export function MyPage({
   const name = preview?.name || (data.handle ? `@${data.handle}` : "");
   const photo = preview?.photo ? `data:image/jpeg;base64,${preview.photo}` : null;
   const kitWorks = items.filter((item) => !seriesShownAsWork(item)).map(kitWork).filter((entry): entry is Extract<KitSubject, { kind: "work" }> => entry?.kind === "work");
-  const kitPage: KitSubject = { kind: "page", name, photo, covers: kitWorks.map((entry) => entry.cover).filter((cover): cover is string => Boolean(cover)).slice(0, 3), works: kitWorks.length, series: kitWorks.filter((entry) => entry.series).length };
+  const kitPage: KitSubject = {
+    kind: "page", name, photo,
+    covers: kitWorks.map((entry) => entry.cover).filter((cover): cover is string => Boolean(cover)).slice(0, 4),
+    works: kitWorks.length, series: kitWorks.filter((entry) => entry.series).length,
+    items: kitWorks.map((entry) => ({ title: entry.title, cover: entry.cover, series: entry.series })),
+  };
 
   return (
     <main className="page amp">

@@ -38,9 +38,10 @@ export function kitSubjectsFromPreview(preview: SpacePreview): { page: KitSubjec
       kind: "page",
       name,
       photo: preview.photo ? `data:image/jpeg;base64,${preview.photo}` : null,
-      covers: works.map((work) => work.cover).filter((cover): cover is string => Boolean(cover)).slice(0, 3),
+      covers: works.map((work) => work.cover).filter((cover): cover is string => Boolean(cover)).slice(0, 4),
       works: works.length,
       series: works.filter((work) => work.series).length,
+      items: works.map((work) => ({ title: work.title, cover: work.cover, series: work.series })),
     },
     works,
   };

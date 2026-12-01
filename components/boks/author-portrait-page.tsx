@@ -2,9 +2,12 @@
 
 import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
 import { russianShareUrl } from "@/lib/boks/share-link";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import type { AuthorBok } from "@/components/boks/client-types";
+import { canShareKitFile, KitOptions, KitPreview, useKitCard, type KitSubject } from "@/components/boks/story-kit/kit-editor";
+import { shareToStory } from "@/components/boks/story-kit/kit-share";
 import type { AuthorProfile } from "@/components/boks/client-types";
-import { authorInitials, splitAuthorName } from "@/components/boks/author-rings";
+import { splitAuthorName } from "@/components/boks/author-rings";
 import { AuthorStage } from "@/components/boks/author-stage/author-stage";
 import { bokArtworkFocus, getBokArtwork } from "@/components/boks/reader/bok-artwork";
 import { seriesPieceFor } from "@/components/boks/series/series-catalogue";
@@ -21,7 +24,8 @@ import { plural } from "@/lib/i18n/messages";
  * the reader can draw opens on the portrait; with no photo it stays closed and
  * the name stands on the velvet. The name set large, the handle, one action,
  * Follow, and a link down "To the boks". A small Share opens the public
- * profile link. Below, on the same dark ground, the boks as equal square
+ * profile link with a picture of the page for a story or a post, the
+ * "Page" card of "For social media" (`docs/story-kit.md`). Below, on the same dark ground, the boks as equal square
  * covers; a publisher of many writers also gets an index of them.
  *
  * Replaces the author sheet, and keeps its behaviour: Escape and Back close
@@ -85,7 +89,6 @@ export function AuthorPortraitPage({
   // line under it says "@boks"), and its medallion carries one letter.
   const nameless = identity.name.startsWith("@");
   const { given, family } = splitAuthorName(nameless ? identity.name.replace(/^@+/, "") : identity.name);
-  const initials = nameless ? Array.from(identity.handle.toLocaleUpperCase())[0] ?? "" : authorInitials(identity.name, identity.handle);
   // The address as people read it: the site's own; the two buttons below choose go. or not.
   const displayLink = russianShareUrl(profileLink).replace(/^https?:\/\//, "");
   // A long family name is set smaller rather than run off the screen.
@@ -142,11 +145,6 @@ export function AuthorPortraitPage({
   const boks = author?.boks ?? [];
   const writers = author && !author.byline && author.writers.length > 1 ? author.writers : [];
   const shareIcon = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 19 8-19 8 4-8zm4 8h15" /></svg>;
-  const avatar = (size: "large" | "small") => identity.photo
-    // eslint-disable-next-line @next/next/no-img-element
-    ? <img className={size === "large" ? "ap-portrait__photo" : undefined} src={size === "large" ? identity.photo : identity.thumb ?? identity.photo} alt=""
-        style={{ objectPosition: identity.focus ?? "50% 43%" }} {...(size === "large" ? { fetchPriority: "high" as const } : { width: 56, height: 56 })} />
-    : <span className={size === "large" ? "ap-portrait__initials" : "ap-sheet__initials"} aria-hidden="true">{initials}</span>;
 
   return (
     <div ref={page} className={`ap${preview ? " ap--preview" : ""}`} role="dialog" aria-modal="true" aria-label={identity.name} tabIndex={-1}>
@@ -259,10 +257,7 @@ export function AuthorPortraitPage({
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
               </button>
             </header>
-            <div className="ap-sheet__author">
-              {avatar("small")}
-              <div><strong translate="no">{identity.name}</strong><span>@{identity.handle}</span></div>
-            </div>
+            <PageKit identity={identity} author={author} profileLink={profileLink} onNotice={setNotice} />
             <div className="ap-sheet__link">
               <span>{t("Profile link", "Ссылка на профиль")}</span>
               {copyFallback
@@ -282,6 +277,70 @@ export function AuthorPortraitPage({
           <LinkOnlyPoem token={playing} curtain onClose={() => setPlaying(null)} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** Covers as the page's grid shows them; a Series by the same rule as its card. */
+function bokCover(bok: AuthorBok) {
+  return bok.artwork ?? getBokArtwork({ id: bok.id, coverVersion: bok.coverVersion }) ?? (bok.seriesPiece ? linkOnlyCover(bok.seriesPiece) : null);
+}
+function bokIsSeries(bok: AuthorBok) {
+  const ownSeries = bok.seriesPiece && !poemManifestFor(bok.id);
+  return bok.format === "series" || Boolean(ownSeries) || (Boolean(seriesPieceFor(bok.id)) && !bok.seriesHeld);
+}
+
+/**
+ * The page's picture in the share sheet: the "Page" card an author gets in
+ * "For social media", for anyone sharing the page. Drawn in the browser as the
+ * sheet opens; on a phone it goes to the share sheet (the link copied for a
+ * story's sticker), on a computer it saves.
+ */
+function PageKit({ identity, author, profileLink, onNotice }: { identity: AuthorPageIdentity; author: AuthorProfile | null; profileLink: string; onNotice: (text: string) => void }) {
+  const { t } = useReaderPreferences();
+  const boks = author?.boks;
+  const subject = useMemo<KitSubject>(() => {
+    const list = boks ?? [];
+    return {
+      kind: "page",
+      name: identity.name,
+      photo: identity.photo ?? null,
+      photoFocus: identity.focus,
+      covers: list.map(bokCover).filter((cover): cover is string => Boolean(cover)).slice(0, 4),
+      works: author?.totalBoks ?? list.length,
+      series: list.filter(bokIsSeries).length,
+      items: list.map((bok) => ({ title: bok.title, cover: bokCover(bok), series: bokIsSeries(bok) })),
+    };
+  }, [identity.name, identity.photo, identity.focus, boks, author?.totalBoks]);
+  const kit = useKitCard(subject, identity.handle);
+  const canShareFile = canShareKitFile(kit.file);
+
+  function save() {
+    if (!kit.picture) return;
+    const anchor = document.createElement("a");
+    anchor.href = kit.picture.url;
+    anchor.download = kit.fileName;
+    anchor.click();
+    onNotice(t("The picture is saved", "Картинка сохранена"));
+  }
+
+  async function sharePicture() {
+    if (!kit.file || !kit.ready) return;
+    if (!canShareFile) { save(); return; }
+    // The link goes to the clipboard in the same tap, for the story's "Link" sticker.
+    const { outcome, copied } = await shareToStory(kit.file, russianShareUrl(profileLink), { share: (data) => navigator.share(data), clipboard: navigator.clipboard });
+    if (outcome === "failed") save();
+    else if (copied) onNotice(t("Link copied: paste it into the story's “Link” sticker", "Ссылка скопирована: вставьте её в стикер «Ссылка» в сторис"));
+  }
+
+  return (
+    <div className="ap-kit">
+      <KitPreview kit={kit} />
+      <KitOptions kit={kit} onNotice={onNotice} />
+      <button type="button" className="ap-kit__save" onClick={() => void sharePicture()} disabled={!kit.ready}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></svg>
+        {canShareFile ? t("Share the picture", "Поделиться картинкой") : t("Save the picture", "Сохранить картинку")}
+      </button>
     </div>
   );
 }

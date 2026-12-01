@@ -60,6 +60,27 @@ export type KitCard = Common &
         byline: string | null;
       }
     | {
+        /** The author's page as a portrait: their photo full bleed, the name set as on the page, a strip of covers. */
+        style: "portrait";
+        photo: string;
+        focus?: string;
+        name: string;
+        covers: string[];
+        note?: string | null;
+      }
+    | {
+        /** The author's page as a table of contents: the name, then the works numbered, each with its cover. */
+        style: "shelf";
+        photo: string | null;
+        name: string;
+        note?: string | null;
+        items: { title: string; cover: string | null; kind: string }[];
+        /** How many works the page has, of which `items` are the first. */
+        total: number;
+        /** "and # more": said under the rows when not every work fits. */
+        more: string;
+      }
+    | {
         /** The author's page: their photo, name and covers. */
         style: "author";
         photo: string | null;
@@ -596,6 +617,202 @@ async function drawAuthor(context: Ctx, card: Extract<KitCard, { style: "author"
   footer(context, card, width, foot, ink, "rgba(247,246,239,.74)", "left", 96);
 }
 
+/** A name as the author's page sets it: the given names small above, the family name large. */
+function splitName(name: string) {
+  const words = name.replace(/^@/, "").trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return { given: "", family: words[0] ?? "" };
+  return { given: words.slice(0, -1).join(" "), family: words[words.length - 1] };
+}
+
+const dot = "#e65436";
+
+/**
+ * The family name as large as fits `room` on one line, closed by the page's
+ * red full stop. Returns the size used; draws with its baseline at `y`.
+ */
+function familyLine(context: Ctx, family: string, x: number, y: number, room: number, max: number, min: number, color: string) {
+  let size = max;
+  for (; size > min; size -= 4) {
+    context.font = `${size}px KitTitle, Georgia, serif`;
+    if (context.measureText(`${family}.`).width <= room) break;
+  }
+  context.font = `${size}px KitTitle, Georgia, serif`;
+  context.fillStyle = color;
+  context.fillText(family, x, y);
+  context.fillStyle = dot;
+  context.fillText(".", x + context.measureText(family).width, y);
+  return size;
+}
+
+async function drawPortrait(context: Ctx, card: Extract<KitCard, { style: "portrait" }>, width: number, height: number, parts: Stage) {
+  const story = card.format === "story";
+  const [photo, ...covers] = await Promise.all([loadKitImage(card.photo), ...card.covers.slice(0, 4).map(loadKitImage)]);
+  fill(context, "#0b0b0d", 0, 0, width, height);
+  // The photo fills the top of the card and sinks into night, so the name below never lies across a face.
+  const photoHeight = Math.round(height * (story ? 0.66 : 0.62));
+  const grey = photo ? housePhoto(photo) : null;
+  if (grey) cover(context, grey, 0, 0, width, photoHeight, card.focus ?? "50% 30%");
+  fill(context, vertical(context, 0, photoHeight, [[0, "rgba(11,11,13,.45)"], [0.22, "rgba(11,11,13,.04)"], [0.6, "rgba(11,11,13,.1)"], [0.86, "rgba(11,11,13,.7)"], [1, "rgba(11,11,13,1)"]]), 0, 0, width, photoHeight);
+  const side = context.createRadialGradient(width / 2, height * 0.36, width * 0.3, width / 2, height * 0.36, width * 1.05);
+  side.addColorStop(0, "rgba(0,0,0,0)");
+  side.addColorStop(1, "rgba(0,0,0,.5)");
+  fill(context, side, 0, 0, width, height);
+  const top = topRibbon(story);
+  ribbon(context, parts, top.y, top.length, top.height);
+
+  const left = 80;
+  const room = width - left * 2;
+  const foot = footerY(story, height);
+  // From the foot up: covers, the note, the family name, the given names.
+  const shown = covers.filter((image): image is HTMLImageElement => Boolean(image));
+  const coverHeight = story ? 250 : 170;
+  const coverWidth = Math.round((coverHeight * 9) / 16);
+  let y = foot - (story ? 110 : 96);
+  if (shown.length) {
+    const coverTop = y - coverHeight;
+    shown.forEach((image, index) => {
+      const x = left + index * (coverWidth + 18);
+      context.save();
+      context.shadowColor = "rgba(0,0,0,.55)";
+      context.shadowBlur = 26;
+      context.shadowOffsetY = 10;
+      fill(context, "#111", x, coverTop, coverWidth, coverHeight);
+      context.restore();
+      cover(context, image, x, coverTop, coverWidth, coverHeight);
+      context.strokeStyle = "rgba(247,246,239,.28)";
+      context.lineWidth = 2;
+      context.strokeRect(x + 1, coverTop + 1, coverWidth - 2, coverHeight - 2);
+    });
+    y = coverTop - (story ? 70 : 50);
+  }
+  const { given, family } = splitName(card.name);
+  shadowed(context, 18, 0.75);
+  if (card.note) {
+    context.font = "36px KitSans, Arial, sans-serif";
+    context.fillStyle = "rgba(247,246,239,.8)";
+    context.fillText(card.note, left, y);
+    y -= story ? 92 : 74;
+  }
+  const familySize = familyLine(context, family, left - 6, y, room, story ? 230 : 180, 80, ink);
+  y -= familySize * 0.86;
+  if (given) {
+    const givenSize = Math.round(Math.min(story ? 84 : 66, familySize * 0.42));
+    context.font = `${givenSize}px KitTitle, Georgia, serif`;
+    context.fillStyle = "rgba(247,246,239,.9)";
+    const fitted = fitText(context, given, (size) => `${size}px KitTitle, Georgia, serif`, room, givenSize, 40, 1);
+    context.font = `${fitted.size}px KitTitle, Georgia, serif`;
+    context.fillText(fitted.lines[0], left, y);
+  }
+  plain(context);
+  footer(context, card, width, foot, ink, "rgba(247,246,239,.72)", "left", left);
+}
+
+async function drawShelf(context: Ctx, card: Extract<KitCard, { style: "shelf" }>, width: number, height: number, parts: Stage) {
+  const story = card.format === "story";
+  const [photo, ...thumbs] = await Promise.all([loadKitImage(card.photo), ...card.items.map((item) => loadKitImage(item.cover))]);
+  fill(context, paper, 0, 0, width, height);
+  const top = topRibbon(story);
+  ribbon(context, parts, top.y, top.length, top.height);
+  const left = 96;
+  const room = width - left * 2;
+
+  // The photo, small and round, level with the ribbon on the right.
+  const grey = photo ? housePhoto(photo) : null;
+  if (grey) {
+    const radius = story ? 92 : 70;
+    const cx = width - 96 - radius;
+    const cy = top.y;
+    context.save();
+    context.shadowColor = "rgba(20,14,10,.3)";
+    context.shadowBlur = 24;
+    context.shadowOffsetY = 10;
+    context.beginPath();
+    context.arc(cx, cy, radius + 6, 0, Math.PI * 2);
+    context.fillStyle = "#ffd60a";
+    context.fill();
+    context.restore();
+    context.save();
+    context.beginPath();
+    context.arc(cx, cy, radius, 0, Math.PI * 2);
+    context.clip();
+    cover(context, grey, cx - radius, cy - radius, radius * 2, radius * 2, "50% 30%");
+    context.restore();
+  }
+
+  const { given, family } = splitName(card.name);
+  let y = top.y + top.height / 2 + (story ? 170 : 120);
+  if (given) {
+    context.font = `${story ? 56 : 46}px KitTitle, Georgia, serif`;
+    context.fillStyle = "rgba(31,43,49,.78)";
+    const fitted = fitText(context, given, (size) => `${size}px KitTitle, Georgia, serif`, room, story ? 56 : 46, 34, 1);
+    context.font = `${fitted.size}px KitTitle, Georgia, serif`;
+    context.fillText(fitted.lines[0], left, y);
+    y += story ? 140 : 110;
+  } else y += story ? 80 : 60;
+  const familySize = familyLine(context, family, left - 5, y, room, story ? 150 : 120, 64, paperInk);
+  y += Math.round(familySize * 0.36) + 30;
+  if (card.note) {
+    context.font = "34px KitSans, Arial, sans-serif";
+    context.fillStyle = "rgba(31,43,49,.62)";
+    context.fillText(card.note, left, y);
+    y += story ? 40 : 30;
+  }
+  y += story ? 34 : 24;
+  fill(context, "rgba(31,43,49,.82)", left, y, room, 3);
+  y += story ? 26 : 18;
+
+  // The contents: as many rows as fit above the footer, then "and N more".
+  const foot = footerY(story, height);
+  const bottom = foot - (story ? 96 : 80);
+  const rowHeight = story ? 156 : 120;
+  const thumbHeight = rowHeight - (story ? 30 : 24);
+  const thumbWidth = Math.round((thumbHeight * 3) / 4);
+  // "and N more" takes a line of its own, so it is asked for only when some work is left out.
+  const total = Math.max(card.total, card.items.length);
+  const whole = Math.max(1, Math.floor((bottom - y) / rowHeight));
+  const fits = total > whole ? Math.max(1, Math.floor((bottom - y - (story ? 56 : 44)) / rowHeight)) : whole;
+  const rows = card.items.slice(0, fits);
+  const hidden = total - rows.length;
+  rows.forEach((item, index) => {
+    const rowTop = y + index * rowHeight;
+    const middle = rowTop + rowHeight / 2;
+    context.font = `600 ${story ? 30 : 26}px KitSans, Arial, sans-serif`;
+    context.fillStyle = dot;
+    context.fillText(String(index + 1).padStart(2, "0"), left, middle + 10);
+    const thumbX = left + (story ? 70 : 60);
+    const image = thumbs[index];
+    if (image) {
+      context.save();
+      context.shadowColor = "rgba(20,14,10,.28)";
+      context.shadowBlur = 14;
+      context.shadowOffsetY = 6;
+      fill(context, "#fff", thumbX, middle - thumbHeight / 2, thumbWidth, thumbHeight);
+      context.restore();
+      cover(context, image, thumbX, middle - thumbHeight / 2, thumbWidth, thumbHeight);
+    } else fill(context, "rgba(31,43,49,.1)", thumbX, middle - thumbHeight / 2, thumbWidth, thumbHeight);
+    const textX = thumbX + thumbWidth + (story ? 34 : 26);
+    const title = fitText(context, item.title, (size) => `${size}px KitTitle, Georgia, serif`, width - 96 - textX, story ? 50 : 40, 32, 2);
+    const leading = title.size * 1.06;
+    const kindSize = story ? 28 : 24;
+    const blockHeight = title.lines.length * leading + kindSize + 14;
+    let ty = middle - blockHeight / 2 + title.size * 0.82;
+    context.font = `${title.size}px KitTitle, Georgia, serif`;
+    context.fillStyle = paperInk;
+    title.lines.forEach((line, lineIndex) => context.fillText(line, textX, ty + lineIndex * leading));
+    ty += (title.lines.length - 1) * leading + kindSize + 18;
+    context.font = `${kindSize}px KitSans, Arial, sans-serif`;
+    context.fillStyle = "rgba(31,43,49,.58)";
+    context.fillText(item.kind, textX, ty);
+    if (index < rows.length - 1) fill(context, "rgba(31,43,49,.14)", textX, rowTop + rowHeight - 1, width - 96 - textX, 2);
+  });
+  if (hidden > 0) {
+    context.font = `italic ${story ? 40 : 34}px KitItalic, Georgia, serif`;
+    context.fillStyle = "rgba(31,43,49,.62)";
+    context.fillText(card.more.replace("#", String(hidden)), left, y + rows.length * rowHeight + (story ? 44 : 34));
+  }
+  footer(context, card, width, foot, paperInk, "rgba(31,43,49,.6)", "left", left);
+}
+
 /** Draws one card at full size. */
 export async function drawKitCard(card: KitCard): Promise<HTMLCanvasElement> {
   await loadFonts().catch(() => undefined); // fallback fonts still make a card
@@ -610,6 +827,8 @@ export async function drawKitCard(card: KitCard): Promise<HTMLCanvasElement> {
   if (card.style === "poster") await drawPoster(context, card, width, height, parts);
   else if (card.style === "frame") await drawFrame(context, card, width, height, parts);
   else if (card.style === "lines") await drawLines(context, card, width, height, parts);
+  else if (card.style === "portrait") await drawPortrait(context, card, width, height, parts);
+  else if (card.style === "shelf") await drawShelf(context, card, width, height, parts);
   else await drawAuthor(context, card, width, height, parts);
   return canvas;
 }

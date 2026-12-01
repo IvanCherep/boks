@@ -28,16 +28,27 @@ export type KitSubject =
       manifest: string | null;
       body: string | null;
     }
-  | { kind: "page"; name: string; photo: string | null; covers: string[]; works: number; series: number };
+  | {
+      kind: "page";
+      name: string;
+      photo: string | null;
+      /** Where the photo's face sits (CSS object-position), for the full-bleed portrait. */
+      photoFocus?: string;
+      covers: string[];
+      works: number;
+      series: number;
+      /** The works in the page's order, for the contents card. */
+      items?: { title: string; cover: string | null; series: boolean }[];
+    };
 
-export type KitStyle = "poster" | "frame" | "lines" | "author";
+export type KitStyle = "poster" | "frame" | "lines" | "portrait" | "author" | "shelf";
 
 export const kitWords = defineMessages(
   {
     format: "Format",
     story: "Story 9:16",
     post: "Post 4:5",
-    styles: { poster: "Poster", frame: "Frame", lines: "Lines", author: "Page" } as Record<KitStyle, string>,
+    styles: { poster: "Poster", frame: "Frame", lines: "Lines", portrait: "Portrait", author: "Page", shelf: "Contents" } as Record<KitStyle, string>,
     frames: "Choose a frame",
     linesPick: "Choose up to 8 lines",
     full: "The card is full: take a line off first.",
@@ -49,7 +60,7 @@ export const kitWords = defineMessages(
       format: "Формат",
       story: "Сторис 9:16",
       post: "Пост 4:5",
-      styles: { poster: "Афиша", frame: "Кадр", lines: "Строки", author: "Страница" },
+      styles: { poster: "Афиша", frame: "Кадр", lines: "Строки", portrait: "Портрет", author: "Страница", shelf: "Оглавление" },
       frames: "Выберите кадр",
       linesPick: "Выберите до 8 строк",
       full: "Карточка заполнена: сначала уберите строку.",
@@ -61,8 +72,8 @@ export const kitWords = defineMessages(
 
 /** The card's own small words, in the language of the work, not of the phone. */
 const cardWords = {
-  ru: { read: "Читайте на boks", watch: "Смотрите и слушайте на boks", page: "Мои тексты на boks", series: "boks series", texts: { one: "# текст", few: "# текста", many: "# текстов", other: "# текста" }, seriesCount: "# Series" },
-  en: { read: "Read on boks", watch: "Watch and listen on boks", page: "My writing on boks", series: "boks series", texts: { one: "# text", other: "# texts" }, seriesCount: "# Series" },
+  ru: { read: "Читайте на boks", watch: "Смотрите и слушайте на boks", page: "Мои тексты на boks", series: "boks series", texts: { one: "# текст", few: "# текста", many: "# текстов", other: "# текста" }, seriesCount: "# Series", kindSeries: "Series · текст и голос", kindText: "Текст", more: "и ещё #" },
+  en: { read: "Read on boks", watch: "Watch and listen on boks", page: "My writing on boks", series: "boks series", texts: { one: "# text", other: "# texts" }, seriesCount: "# Series", kindSeries: "Series · text and voice", kindText: "Text", more: "and # more" },
 } as const;
 
 async function loadManifest(url: string): Promise<KitManifest | null> {
@@ -87,7 +98,10 @@ export function useKitCard(subject: KitSubject, handle: string, initialFormat: K
   const cardLanguage = kitLanguage(subject.kind === "work" ? `${subject.title} ${subject.byline ?? ""}` : subject.name);
   const cw = cardWords[cardLanguage];
   const [format, setFormat] = useState<KitFormat>(initialFormat);
-  const [style, setStyle] = useState<KitStyle>(subject.kind === "page" ? "author" : "poster");
+  const pageStyles: KitStyle[] = subject.kind === "page" ? [...(subject.photo ? (["portrait"] as const) : []), "author", ...((subject.items?.length ?? 0) >= 2 ? (["shelf"] as const) : [])] : [];
+  const [chosenStyle, setStyle] = useState<KitStyle>(subject.kind === "page" ? pageStyles[0] : "poster");
+  // A page's choices follow what has loaded (a photo, the works): a style that is gone falls back to the first.
+  const style: KitStyle = subject.kind === "page" && !pageStyles.includes(chosenStyle) ? pageStyles[0] : chosenStyle;
   const [manifest, setManifest] = useState<KitManifest | null>(null);
   const [frameIndex, setFrameIndex] = useState(0);
   const [chosen, setChosen] = useState<number[] | null>(null);
@@ -110,12 +124,17 @@ export function useKitCard(subject: KitSubject, handle: string, initialFormat: K
   const body = work?.body ?? null;
   const lines = useMemo(() => (manifest ? manifestLines(manifest) : body ? textLines(body) : []), [manifest, body]);
   const selection = chosen ?? defaultQuote(lines);
-  const styles: KitStyle[] = subject.kind === "page" ? ["author"] : ["poster", ...(frames.length ? (["frame"] as const) : []), ...(lines.length ? (["lines"] as const) : [])];
+  const styles: KitStyle[] = subject.kind === "page" ? pageStyles : ["poster", ...(frames.length ? (["frame"] as const) : []), ...(lines.length ? (["lines"] as const) : [])];
 
   const link = printedLink(handle);
   const card: KitCard = (() => {
     if (subject.kind === "page") {
       const note = [subject.works ? plural(cardLanguage, subject.works, cw.texts).replace("#", String(subject.works)) : "", subject.series ? cw.seriesCount.replace("#", String(subject.series)) : ""].filter(Boolean).join(" · ");
+      if (style === "portrait" && subject.photo) return { format, link, invite: cw.page, style: "portrait", photo: subject.photo, focus: subject.photoFocus, name: subject.name, covers: subject.covers, note: note || null };
+      if (style === "shelf" && subject.items?.length) {
+        const items = subject.items.map((item) => ({ title: item.title, cover: item.cover, kind: item.series ? cw.kindSeries : cw.kindText }));
+        return { format, link, invite: cw.page, style: "shelf", photo: subject.photo, name: subject.name, note: note || null, items: items.slice(0, 8), total: subject.works, more: cw.more };
+      }
       return { format, link, invite: cw.page, style: "author", photo: subject.photo, name: subject.name, covers: subject.covers, note: note || null };
     }
     const invite = isSeries ? cw.watch : cw.read;
@@ -152,7 +171,7 @@ export function useKitCard(subject: KitSubject, handle: string, initialFormat: K
   }, [cardKey]);
   useEffect(() => () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current); }, []);
 
-  const fileName = kitFileName([subject.kind === "page" ? subject.name : subject.title, style === "author" ? "" : w.styles[style], format]);
+  const fileName = kitFileName([subject.kind === "page" ? subject.name : subject.title, w.styles[style], format]);
   const file = useMemo(() => (picture ? new File([picture.blob], fileName, { type: "image/jpeg" }) : null), [picture, fileName]);
   const ready = Boolean(picture) && !drawing;
 
