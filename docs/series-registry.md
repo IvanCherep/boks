@@ -22,15 +22,20 @@ Who a Series belongs to (author, page, section of the shelf) is a field in
 the database, never a folder path: handles change, works have two authors,
 rights move.
 
-## Where Series are recorded today
+**Making a new Series, step by step, for agents: `docs/agents/new-series.md`.**
 
-| Where | What | How many (2026-12-01) |
+## Where Series are recorded
+
+Since 2026-12-02 in one place, `public.series`. It is filled three ways:
+
+| How a row gets there | For | (2026-12-02) |
 |---|---|---|
-| `components/boks/poetry/poems.ts` + `components/boks/series/series-catalogue.ts` | classics, «Лев и собачка», Прохоров, Мальо-Субботина | 47 |
-| `author_space_works.series_piece` (database) | authors who publish from their page | 59, 52 published |
-| `/opt/boks/link-only/<token>/` on the server only | demos, review copies, earlier versions | 7 |
+| by hand, `deploy/sql.sh` | classics in `public/poetry/`, «Лев и собачка», Прохоров, Мальо-Субботина | 47 |
+| by itself, trigger on `author_space_works` | authors who publish from their page | 59, 52 published |
+| `backfill.mts` (state `link`) | folders in `/opt/boks/link-only/` with no bok: demos, review copies | 7 |
 
-`public.series` (migration `20261201200000`) names all 108 once.
+Before 2026-12-02 the first group was listed in code (`poems.ts`,
+`series-catalogue.ts`); nothing in the repository lists Series now.
 
 ## The road
 
@@ -56,9 +61,8 @@ Every step leaves the site exactly as it was; the golden frames
    their cards and manifests, and the boks whose Series the team hid.
    `poemManifestFor`, `isBoksSeriesPiece` and `seriesPieceFor` - the three
    questions every surface asks - read a hidden Series as an ordinary text,
-   and open a Series only the registry knows. Code registries still win where
-   they speak, and if the registry does not answer the site is what the code
-   says. **Studio → All Series** lists every Series and hides or shows one at
+   and open a Series only the registry knows. (Until step 5 the code lists
+   still won where they spoke.) **Studio → All Series** lists every Series and hides or shows one at
    once, no release. An author's page keeps its rows in step by itself
    (trigger `boks_series_sync_author_work`; a re-recording withdraws the
    Series before it, `replaced_by`). `scripts/series-registry/behaviour.sql`

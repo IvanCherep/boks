@@ -258,6 +258,14 @@ _Avoid_: interaction, effect, interactive scene
 A bok that also exists in a reading format.
 _Avoid_: production, series item
 
+**Series registry**:
+The table `public.series`: the only list of series pieces, one row each, with a state (draft, link, published, hidden, withdrawn).
+_Avoid_: catalogue (for this), series list in code
+
+**Series package**:
+A series piece's sealed files: one `manifest.json` with its `formatVersion` and its media, read by the one shared player, with no code of its own.
+_Avoid_: production, project folder
+
 **Series shelf**:
 The `/series` tab listing series pieces - the only shelf in the product.
 _Avoid_: library, series page

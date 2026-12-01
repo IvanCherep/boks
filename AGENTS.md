@@ -64,6 +64,7 @@ Before shipping anything that calls an outside service, writes files or adds ser
 
 - Never put a Supabase service-role key, or any secret, in source, frontend code, Wrangler vars, docs, screenshots or console output.
 - Never load the whole catalogue into a reader or admin session: bounded batches, server-side search, sorting and pagination.
+- A Series is data, never code: one row in `public.series` (the only list) plus a sealed package (manifest + media) read by the one shared player. Never list a Series in code, never write per-piece code, never overwrite a file a live Series uses. Route: `docs/agents/new-series.md`.
 - Never edit an applied migration. Production has every file in `supabase/migrations/`; change the schema with a new forward migration.
 - Release only with `npm run deploy` (`deploy/release.sh`: no downtime, `docs/hosting.md` -> Deploy); never `wrangler deploy` the app, `tryboks.com` is our own server since 2026-11-07. Apply migrations first (`bash deploy/migrate.sh`). Roll back only to a release that works against the current schema; otherwise repair forward.
 
@@ -72,6 +73,7 @@ Before shipping anything that calls an outside service, writes files or adds ser
 | Change | Start in | Also |
 |---|---|---|
 | Reader experience | `components/boks/reader-feed.tsx` | `reader-behavior.ts`, `reader-events.ts`, `app/globals.css` |
+| **A new Series** (any author, any format) | `docs/agents/new-series.md` | `docs/series-registry.md`, `docs/link-only-pieces.md` |
 | Reading formats (cinema, immersive poem), series shelf | `docs/reading-formats.md` | `components/boks/cinema/`, `poetry/`, `series/` |
 | Generating any audio | `docs/media-generation.md` | - |
 | Accounts, handles, comments | `components/boks/user-auth-panel.tsx`, `comments-sheet.tsx` | `components/boks/supabase-browser-data.ts`, migrations |

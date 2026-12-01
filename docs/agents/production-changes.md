@@ -55,8 +55,8 @@ such commands; the routes on this page replace them.
 | New boks from a curated batch (public domain) | [Boks](#new-boks) | no | no |
 | A few boks by hand, or an author's batch of files | `/admin` -> Catalogue | no | no |
 | Fix a title or text, hide or restore a bok | [Data fix](#a-data-fix) | no | no |
-| A new series piece (cinema or immersive poem) | [Series piece](#a-series-piece) | yes | no |
-| A living author's piece | [Author-held piece](#a-living-authors-piece) | yes | no |
+| A new series piece (cinema or immersive poem) | [Series piece](#a-series-piece), whole route in `docs/agents/new-series.md` | only for files in `public/` or code | no |
+| A living author's piece | [Author-held piece](#a-living-authors-piece) | no | no |
 | A new table, column, RPC, policy | [Schema](#schema) | migration, then release | no |
 | `deploy/ops/*`, `deploy/curtain/curtain.mjs` | travel with every release | yes | no |
 | `deploy/Caddyfile` | [Server config](#server-configuration) | no | no |
@@ -128,22 +128,25 @@ two-step `delete_archived_bok`.
 
 ### A series piece
 
-The bok must exist first (published, in `published_boks`). Then the piece is
-assets plus registry lines, released as code:
+**The whole route is `docs/agents/new-series.md`**: which of four cases
+applies, what to produce, the rules, the checks. Here is only how each case
+touches production.
 
-1. Produce it: `docs/reading-formats.md` §3 (cinema) or §4 "Adding a poem",
-   audio by `docs/media-generation.md`. Loudness rules matter: the voice at
-   -22 LUFS, the theme 13 dB under it.
-2. Register it: one row in `public.series` (`docs/series-registry.md`,
-   "Registering a Series by hand"), with its cover in `public/series/<name>.webp`.
-   Cinema also needs its narration and scenes in `components/boks/cinema/`.
-3. Optionally a hand-made link-preview cover: `public/share/art/<name>.jpg`
-   and a crop in `lib/boks/curtain.tsx` (`curtainPosition`).
-4. `npm run check` (the series tests catch a missing cover, a wrong duration,
-   an entry that would open as plain text) and `npm run check:poems` (every
-   stanza ends above the player on every phone, link-only manifests read from
-   production; the release runs it too and stops on a failure - upload a fixed
-   manifest first), look at it at phone size, then [Code](#code).
+- The Series registry (`public.series`) is the only list of Series. A
+  registry row shows on the next page load, with no release. A release is
+  needed only for code or for files in `public/`.
+- **A living author's piece, through their page** (the usual case): upload the
+  folder, attach it to the page's work in Studio. The registry row writes
+  itself when the work is published. No release, no hand-made row.
+- **A classic with files in `public/poetry/<slug>/`**: release the files
+  first ([Code](#code)), then add its registry row through `deploy/sql.sh`
+  (`docs/series-registry.md`, "Registering a Series by hand"). A row that
+  points at files not yet served puts a piece on the shelf that does not open.
+- **Cinema** still needs its scenes and narration in `components/boks/cinema/`,
+  so it is code first, row second, as for a classic.
+- Check: `npx tsx --tsconfig tsconfig.json scripts/series-registry/backfill.mts --check`
+  and `npm run check:poems` (it reads link-only manifests from production;
+  the release runs it too and stops on a failure).
 
 Files under `public/` are served from disk by Caddy and cached for an hour.
 **Do not replace a file that a live page already uses with different content
@@ -159,13 +162,13 @@ The production parts:
 
 ```bash
 rsync -a <scratch folder>/ boks-app:/opt/boks/link-only/<token>/   # the files
-bash deploy/sql.sh <scratch>/bok.sql                                # the bok and its rights row, dry run
+bash deploy/sql.sh <scratch>/bok.sql                                # only if the team makes the bok itself: dry run
 bash deploy/sql.sh <scratch>/bok.sql --apply
 ```
 
-Then the registry line pointing at `/l/<token>/f/manifest.json` and the shelf
-entry, released as [Code](#code). The SQL file stays in the scratch folder:
-it holds the author's text.
+Through the author's page no SQL is needed: the author publishes, and the
+registry follows (`docs/agents/new-series.md`, route A). The SQL file, when
+there is one, stays in the scratch folder: it holds the author's text.
 
 ### Schema
 

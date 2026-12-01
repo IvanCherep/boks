@@ -98,7 +98,8 @@ folder whose manifest a bok points at:
 2. Insert the bok and its `bok_rights` row (the note names the author's
    permission and the date) with a fixed id, from a scratch SQL file: the
    text is the author's too, so the SQL does not go in the repository.
-3. Register it in the Series registry: one `public.series` row with
+3. Register it in the Series registry (prefer a page: then the registry fills
+   itself, `docs/agents/new-series.md` route A): one `public.series` row with
    `storage 'link-only'` and the token (`docs/series-registry.md`,
    "Registering a Series by hand"). Check the duration and scene count
    against the manifest when the folder is made.
@@ -179,8 +180,8 @@ comes first and in every language whatever the reader's shelf filter. A
 messenger previews it as their book's cover. Both pictures are the author's,
 so they live in a link-only folder of their own, not in `public/`:
 
-- `<book>.webp`, 480 px wide, shown beside the section's name (`book` on the
-  collection in `series-catalogue.ts`);
+- `<book>.webp`, 480 px wide, shown beside the section's name (`photo` on its
+  `series_shelf_sections` row; an author's own section uses their page photo);
 - `<book>-share.jpg`, 1200x630, the link preview: the whole cover in the middle
   on a blurred copy of itself, because messengers crop a portrait image and
   not all of them take WebP. JPEG is allowed in a link-only folder for this,

@@ -19,8 +19,9 @@ poemManifestFor(story.id)   // → immersive poetry
 isBoksSeriesPiece(story.id) // → cinema
 ```
 
-Neither touches the ordinary feed, which keeps working for every boks that is
-in neither registry. Read this before changing anything under
+Both answer from the Series registry (`public.series`, `docs/series-registry.md`);
+cinema also needs its scenes and narration in code. Neither touches the
+ordinary feed, which keeps working for every boks that is not a Series. Read this before changing anything under
 `components/boks/cinema/` or `components/boks/poetry/`.
 
 ---
@@ -82,7 +83,7 @@ Tests:
 | `lib/boks/poetry/manifest.ts` | types and all the pure logic: which line, which scene, which phrase |
 | `lib/boks/poetry/manifest.test.ts` | every rule above, asserted against the shipped manifest |
 | `components/boks/poetry/immersive-poem.tsx` | the renderer; knows no particular poem |
-| `components/boks/poetry/poems.ts` | which boks open in it |
+| `components/boks/poetry/poems.ts` | which boks open in it, asked of the Series registry (`docs/series-registry.md`); it lists none itself |
 | `lib/boks/poetry/gesture.ts` | scene gestures as data, and their maths: cover crop, easing, drag, tap or gesture |
 | `lib/boks/poetry/gesture.test.ts` | holds that maths |
 | `components/boks/poetry/gesture-layer.ts` | the WebGL layer that redraws a gesture scene's picture |
@@ -195,7 +196,7 @@ Reference levels, against the narration's active level:
 | | |
 |---|---|
 | Effect loops | match the voice |
-| A poem's theme | **−13 dB** — part of the reading, not behind it. It was −10 until 2026-10-11, and readers found the music too loud across the series |
+| A poem's theme | **−21 dB under speech**, compressed and ducked under the voice, pauses capped at −9 dB (producer, 2026-11-26: music only supports the voice; −13 still drowned it in swells and outros). Shipped pieces made earlier stay at −13 (from 2026-10-11) or −10 |
 | Music under speech generally | −20 dB, the middle of broadcast's 15–25 dB |
 
 Quiet is not enough on its own: anything spread across 1–3 kHz blurs consonants
@@ -221,7 +222,7 @@ and that is the whole of what a format owns.
 
 ### Every series piece is performed behind the curtain
 
-A piece opened as boks series (any piece in `series-catalogue.ts`, either
+A piece opened as boks series (any piece in the Series registry, either
 format) plays behind the author stage's curtain (`format-curtain.tsx`, the
 same cloth as the author page). It opens closed with the title on the velvet;
 when the recording can play the ribbon draws it aside and carries it off the
@@ -497,7 +498,9 @@ check that it works.
    with less energy in 1–3 kHz and a steadier envelope
    (`docs/media-generation.md` §3–4).
 5. **Measure the theme gain.** Active RMS of each (frames within 40 dB of the
-   peak), then `20·log10(gain) = voice − theme − 13`. It goes in the scene map
+   peak), then `20·log10(gain) = voice − theme − 21`, after compressing the
+   theme and ducking it under the voice (`docs/agents/new-series.md`, the
+   pipeline's `theme2.sh`; −13 before 2026-11-26). It goes in the scene map
    as `themeGain`.
 6. **Convert the pictures** to WebP into `public/poetry/<slug>/scenes/`.
 7. **Write the scene map** in `docs/poetry/<slug>/scene-map.json` - copy one of
@@ -787,7 +790,7 @@ manifests as they were are kept in `~/boks-secrets/manifests-before-fit-2026-11-
 
 Every finished piece in either format is also listed on the **boks series**
 shelf - the second tab beside the feed, at `/series`. The shelf does not
-decide how a piece opens (the two registries above still do); it draws a card
+decide how a piece opens (`poemManifestFor` and `isBoksSeriesPiece` do); it draws a card
 and asks the feed to open the boks, so the finale is the ordinary one.
 
 Back on the player’s loading screen stops the player from opening and
@@ -812,9 +815,12 @@ October to 2 November. A poet's section has no `until` and stays: Алексей
 Several can be up at once, each drawn as its own row, a piece only in the
 first that holds it.
 `arrangeSeriesShelf` draws it before the hero and takes its pieces out of the
-rest, and its visible order is the Series next order. Its name is in
-`collectionMessages` in `series-view.tsx`, under the collection's `id`; a new
-collection adds an id there and an entry here. No line under the name: the
+rest, and its visible order is the Series next order. A hand-made section's
+name is in `collectionMessages` in `series-view.tsx`, under its `key`, and
+needs a release; its `title` stays null, because a section with a title is
+drawn as an author's, with «Читает автор» under it. An author's own section
+takes its name and photo from their page. The order of sections is set in
+Studio → All Series → Sections on the shelf. No line under the name: the
 numbered cards already say the order.
 
 The hero and every preview display the recording duration from this registry,
@@ -823,9 +829,10 @@ pieces use rounded minutes. This is the piece's playback length, not measured
 foreground reading time. The hero scales with the actual shelf viewport;
 its Play icon shares the byline row and the language button has a 44px target.
 
-`series-catalogue.test.ts` fails if a finished piece is missing from the
-shelf, if a shelf entry would open as plain text, if a cover is missing or too
-heavy, or if the duration or counts disagree with the shipped recording. The
+`series-catalogue.test.ts` holds the shelf's logic against a frozen copy of
+the registry (`registry-fixture.json`, 2026-12-02): it does not see a Series
+registered since. For a new one the checks are `check:poems` and
+`scripts/series-registry/backfill.mts --check` (`docs/agents/new-series.md`). The
 shelf opens in the interface language - Russian pieces on a Russian device, English on any other - until the reader chooses; "all languages" is one tap away and remembered. Its one control is a language filter
 (the icon at the right of the Series wordmark), kept on this device, which offers exactly the
 languages the pieces carry - a piece with `language: "it"` brings Italian with
