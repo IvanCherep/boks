@@ -625,6 +625,8 @@ export function createOverlayLayer(
     if (ambience?.effect === "candle-glow") candleGlow(frame.time, ambience.at, ambience.radius);
     if (ambience?.effect === "sky-flare") skyFlare(frame.time, frame.ms, frame.still, ambience);
     if (ambience?.effect === "snow" && !frame.still) snow(frame.time, ambience.count, ambience.wind, ambience.light, null, 0, elapsed);
+    // A morok is drawn into the picture by the WebGL layer; its snow falls here, over it.
+    if (ambience?.effect === "morok" && ambience.snow && !frame.still) snow(frame.time, ambience.snow.count, ambience.snow.wind, ambience.snow.light, null, 0, elapsed);
     if (gesture?.kind === "attract") {
       // Nothing is let go of here: the swarm or the snow follows the finger itself.
       for (let i = input.releases.length - 1; i >= 0; i -= 1) if (input.releases[i].scene === sceneIndex) input.releases.splice(i, 1);

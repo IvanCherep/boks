@@ -1,6 +1,8 @@
 import {
   approach,
   autoHold,
+  morokPulse,
+  type MorokAmbience,
   coverTransform,
   screenToImage,
   turnAmount,
@@ -235,6 +237,43 @@ void main() {
     }
     gl_FragColor = vec4(colour * tint * light, 1.0);
     return;
+  } else if (u_kind == 7) {
+    // Morok: the air in one patch draws in towards its heart as if squeezed
+    // into a ball, then lets go, and a faint ring runs out through it.
+    // u_glory: heart xy, reach (image widths), strength; u_point: squeeze, ring.
+    vec2 heart = u_glory.xy;
+    float reach = max(u_glory.z, 0.01);
+    float strength = u_glory.w;
+    float squeeze = u_point.x;
+    float ringAt = u_point.y;
+    vec2 off = (uv - heart) * u_aspect;
+    float d = length(off);
+    vec2 dir = d > 0.0001 ? off / d : vec2(0.0);
+    float body = exp(-d * d / (reach * reach));
+    // Shimmer in the thick air, never quite still.
+    float churn = fbm(uv * vec2(9.0, 16.0) + vec2(u_time * 0.25, -u_time * 0.4));
+    float shiver = sin(u_time * 21.0 + d * 90.0) * 0.0025 * squeeze * body;
+    // Sampling further out pulls what is there in towards the heart.
+    float pull = strength * (0.32 * squeeze * body * d + shiver);
+    float ring = 0.0;
+    if (ringAt > 0.0) {
+      float radiusNow = reach * (0.15 + 1.5 * ringAt);
+      float width = reach * (0.1 + 0.12 * ringAt);
+      ring = exp(-pow((d - radiusNow) / width, 2.0)) * (1.0 - ringAt);
+      pull -= strength * 0.024 * ring;
+    }
+    vec2 seen = uv + dir * pull / u_aspect;
+    vec3 colour = texture2D(u_image, clamp(seen, 0.0, 1.0)).rgb;
+    // Denser towards the heart: a pale haze thickens and the lamp light in it
+    // gathers, and the ring catches a little of that light as it goes.
+    float dense = strength * squeeze * body;
+    float luma = dot(colour, vec3(0.299, 0.587, 0.114));
+    vec3 haze = vec3(0.55, 0.53, 0.58) * (0.55 + 0.45 * churn) + vec3(0.12, 0.08, 0.03) * luma;
+    colour = mix(colour, haze, 0.5 * dense * (0.55 + 0.45 * churn));
+    colour *= 1.0 - 0.06 * dense;
+    colour += vec3(1.0, 0.86, 0.66) * 0.12 * strength * ring + vec3(0.1, 0.07, 0.03) * dense;
+    gl_FragColor = vec4(colour, 1.0);
+    return;
   } else if (u_kind == 2) {
     memory = 1.0 - smoothstep(0.55, 1.0, length((uv - u_glory.xy) / u_glory.zw));
     uv = mix(uv, u_glory.xy, 0.025 * u_hold * memory);
@@ -297,7 +336,7 @@ export function createGestureLayer(
   image: HTMLImageElement,
   scene: {
     gesture?: WarpGesture;
-    ambience?: ShadowAmbience;
+    ambience?: ShadowAmbience | MorokAmbience;
     focalPoint: { x: number; y: number };
     startMs: number;
   },
@@ -339,6 +378,7 @@ export function createGestureLayer(
   const time = at("u_time");
   const hold = at("u_hold");
   const lean = at("u_lean");
+  const point = at("u_point");
   gl.uniform1i(at("u_image"), 0);
   gl.uniform1i(at("u_mask"), 1);
   gl.uniform2f(at("u_aspect"), 1, image.naturalHeight / Math.max(1, image.naturalWidth));
@@ -367,6 +407,9 @@ export function createGestureLayer(
   } else if (gesture.effect === "emerge-shadow") {
     gl.uniform1i(at("u_kind"), 6);
     gl.uniform4f(at("u_glory"), gesture.shadow.x, gesture.shadow.y, gesture.radius.x, gesture.radius.y);
+  } else if (gesture.effect === "morok") {
+    gl.uniform1i(at("u_kind"), 7);
+    gl.uniform4f(at("u_glory"), gesture.at.x, gesture.at.y, gesture.radius, gesture.strength ?? 1);
   } else {
     gl.uniform1i(at("u_kind"), 1);
     gl.uniform4f(
@@ -424,6 +467,10 @@ export function createGestureLayer(
       const into = (frame.ms ?? 0) - scene.startMs - gesture.afterMs;
       const u = Math.max(0, Math.min(1, into / 5000));
       amount = u * u * (3 - 2 * u);
+    } else if (gesture.effect === "morok") {
+      // By the recording's clock, so a paused poem holds its breath too.
+      const pulse = frame.still ? { squeeze: 0, ring: 0 } : morokPulse(gesture, (frame.ms ?? 0) - scene.startMs);
+      gl.uniform4f(point, pulse.squeeze, pulse.ring, 0, 0);
     } else if (wipe && input) {
       wipe.follow(input, sceneIndex, canvas, transform);
       gl.uniform1f(cleared, wipe.cleared());

@@ -148,6 +148,11 @@ describe.each(slugs)("the poem in public/poetry/%s", (slug) => {
       } else if (ambience?.effect === "candle-glow") {
         inside(ambience.at, scene.id);
         expect(ambience.radius, scene.id).toBeLessThanOrEqual(0.5);
+      } else if (ambience?.effect === "morok") {
+        inside(ambience.at, scene.id);
+        // A patch of air, not the whole picture.
+        expect(ambience.radius, scene.id).toBeLessThanOrEqual(0.35);
+        expect(ambience.strength ?? 1, scene.id).toBeLessThanOrEqual(1.5);
       } else if (ambience?.effect === "emerge-shadow") {
         inside(ambience.shadow, scene.id);
         expect(ambience.radius.x * ambience.radius.y, scene.id).toBeLessThan(0.1);

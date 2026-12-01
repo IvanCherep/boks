@@ -11,6 +11,7 @@ import {
   isGestureNotTap,
   isWarpGesture,
   layersOf,
+  morokPulse,
   lightNear,
   needsLayer,
   screenToImage,
@@ -203,11 +204,39 @@ describe("layersOf", () => {
     ).toEqual({ warp: true, overlay: false });
   });
 
+  it("warps for a morok, and draws its snow over it", () => {
+    expect(layersOf({ ambience: { effect: "morok", at: { x: 0.8, y: 0.45 }, radius: 0.17 } })).toEqual({ warp: true, overlay: false });
+    expect(
+      layersOf({ ambience: { effect: "morok", at: { x: 0.8, y: 0.45 }, radius: 0.17, snow: { count: 140, wind: 0.7 } } })
+    ).toEqual({ warp: true, overlay: true });
+  });
+
   it("draws a candle's light over the picture, not into it", () => {
     expect(layersOf({ ambience: { effect: "candle-glow", at: { x: 0.1, y: 0.4 }, radius: 0.2 } })).toEqual({
       warp: false,
       overlay: true,
     });
+  });
+});
+
+describe("morokPulse", () => {
+  const morok = { periodMs: 4000, delayMs: 1000 };
+  it("is still before its delay", () => {
+    expect(morokPulse(morok, 500)).toEqual({ squeeze: 0, ring: 0 });
+  });
+  it("draws in slowly, lets go at once, then runs a ring out", () => {
+    const early = morokPulse(morok, 1000 + 4000 * 0.3).squeeze;
+    const full = morokPulse(morok, 1000 + 4000 * 0.715).squeeze;
+    expect(early).toBeGreaterThan(0);
+    expect(early).toBeLessThan(full);
+    expect(full).toBeGreaterThan(0.95);
+    const after = morokPulse(morok, 1000 + 4000 * 0.9);
+    expect(after.squeeze).toBe(0);
+    expect(after.ring).toBeGreaterThan(0);
+    expect(after.ring).toBeLessThan(1);
+  });
+  it("breathes again every period", () => {
+    expect(morokPulse(morok, 1000 + 4000 * 0.5)).toEqual(morokPulse(morok, 1000 + 4000 * 2.5));
   });
 });
 

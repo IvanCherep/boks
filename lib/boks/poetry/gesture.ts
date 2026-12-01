@@ -200,7 +200,8 @@ export type SceneAmbience =
   | SnowAmbience
   | CandleAmbience
   | FlareAmbience
-  | ShadowAmbience;
+  | ShadowAmbience
+  | MorokAmbience;
 
 /** Leaves coming down through the frame, and a low sun that slowly shifts. */
 export type LeavesAmbience = { effect: "falling-leaves"; count: number; sun?: ImagePoint };
@@ -248,6 +249,50 @@ export type ShadowAmbience = {
   afterMs: number;
 };
 
+/**
+ * Morok: the air in one patch of the picture thickens. It slowly draws in
+ * towards `at`, as if squeezed into a ball, then lets go in one breath and a
+ * faint ring runs out through the air - again and again, by the recording's
+ * clock, from `delayMs` into the scene. Drawn into the picture (WebGL), with
+ * the scene's snow, if any, falling over it.
+ */
+export type MorokAmbience = {
+  effect: "morok";
+  at: ImagePoint;
+  /** How far the thickening reaches, in image widths. */
+  radius: number;
+  /** One draw-in and release. 4200 ms by default. */
+  periodMs?: number;
+  delayMs?: number;
+  /** 1 by default. */
+  strength?: number;
+  snow?: { count: number; wind: number; light?: ImagePoint };
+};
+
+/**
+ * Where a morok is in its breath at `msIntoScene`: `squeeze` 0..1 draws the
+ * air in and drops to nothing on release; `ring` 0..1 runs the release ring
+ * out (0 when there is none). Nothing before the delay.
+ */
+export function morokPulse(morok: Pick<MorokAmbience, "periodMs" | "delayMs">, msIntoScene: number) {
+  const into = msIntoScene - (morok.delayMs ?? 0);
+  if (into < 0) return { squeeze: 0, ring: 0 };
+  const period = Math.max(1000, morok.periodMs ?? 4200);
+  const phase = (into % period) / period;
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const gather = 0.72;
+  const snap = 0.08;
+  if (phase < gather) {
+    const t = ease(phase / gather);
+    return { squeeze: t * t, ring: 0 };
+  }
+  if (phase < gather + snap) {
+    const t = (phase - gather) / snap;
+    return { squeeze: 1 - ease(t), ring: t * 0.25 };
+  }
+  return { squeeze: 0, ring: 0.25 + (0.75 * (phase - gather - snap)) / (1 - gather - snap) };
+}
+
 export type DragGesture = LeanDrag | TurnDrag;
 
 /**
@@ -294,8 +339,8 @@ export function isWarpGesture(gesture?: PoemGesture): gesture is WarpGesture {
 }
 
 /** The ambiences drawn by redrawing the picture itself, in WebGL. */
-export function isWarpAmbience(ambience?: SceneAmbience): ambience is ShadowAmbience {
-  return ambience?.effect === "emerge-shadow";
+export function isWarpAmbience(ambience?: SceneAmbience): ambience is ShadowAmbience | MorokAmbience {
+  return ambience?.effect === "emerge-shadow" || ambience?.effect === "morok";
 }
 
 type LayeredScene = { gesture?: PoemGesture; ambience?: SceneAmbience };
@@ -311,6 +356,7 @@ export function layersOf(scene: LayeredScene) {
   const warp = isWarpGesture(scene.gesture) || isWarpAmbience(scene.ambience);
   const overlay =
     (Boolean(scene.ambience) && !isWarpAmbience(scene.ambience)) ||
+    (scene.ambience?.effect === "morok" && Boolean(scene.ambience.snow)) ||
     (Boolean(scene.gesture) && scene.gesture?.kind !== "swipe" && !isWarpGesture(scene.gesture));
   return { warp, overlay };
 }
