@@ -1,7 +1,8 @@
 /**
  * Materials an author posts about their own work (`docs/story-kit.md`):
- * vertical pictures for stories and posts in the boks look - the velvet
- * curtain, the yellow ribbon with the word boks and its red knob - drawn in
+ * vertical pictures for stories and posts in the boks look - the picture
+ * full bleed, the yellow ribbon with the word boks and its red knob coming in
+ * from the left edge (no curtain since 2026-12-01: it hid the picture) - drawn in
  * the author's browser from what their page already shows. Nothing is drawn
  * on the server: a frame of a Series is WebP, which the image renderer there
  * cannot read, and a picture made here can go straight to the phone's share
@@ -31,7 +32,7 @@ type Common = {
 export type KitCard = Common &
   (
     | {
-        /** The cover behind the curtain, the title below: a poster. */
+        /** The cover full bleed, the ribbon above, the title below: a poster. */
         style: "poster";
         image: string | null;
         focus?: string;
@@ -81,7 +82,6 @@ const fontFiles = [
 ] as const;
 
 const stage = {
-  velvet: "/share/curtain/stage/velvet.webp",
   ribbonBody: "/share/curtain/stage/ribbon-body.webp",
   ribbonEnd: "/share/curtain/stage/ribbon-end.webp",
   puck: "/share/curtain/stage/puck.webp",
@@ -127,11 +127,11 @@ export function loadKitImage(src: string | null | undefined): Promise<HTMLImageE
   return pending;
 }
 
-type Stage = { velvet: HTMLImageElement | null; ribbonBody: HTMLImageElement | null; ribbonEnd: HTMLImageElement | null; puck: HTMLImageElement | null; word: HTMLImageElement | null };
+type Stage = { ribbonBody: HTMLImageElement | null; ribbonEnd: HTMLImageElement | null; puck: HTMLImageElement | null; word: HTMLImageElement | null };
 
 async function loadStage(): Promise<Stage> {
-  const [velvet, ribbonBody, ribbonEnd, puck, word] = await Promise.all([stage.velvet, stage.ribbonBody, stage.ribbonEnd, stage.puck, stage.word].map(loadKitImage));
-  return { velvet, ribbonBody, ribbonEnd, puck, word };
+  const [ribbonBody, ribbonEnd, puck, word] = await Promise.all([stage.ribbonBody, stage.ribbonEnd, stage.puck, stage.word].map(loadKitImage));
+  return { ribbonBody, ribbonEnd, puck, word };
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -199,84 +199,31 @@ function vertical(context: Ctx, y0: number, y1: number, stops: [number, string][
 }
 
 /**
- * One side of the curtain, drawn open: wide at the top, gathered where the
- * ribbon ties it, falling loose below. The velvet's folds run down, as on the
- * stage; the inner edge is shaded and casts a shadow on the picture.
+ * A picture blurred into a backdrop: drawn tiny, then stretched back with
+ * smoothing - the same in every browser, unlike `context.filter`.
  */
-function drape(context: Ctx, velvet: HTMLImageElement | null, side: "left" | "right", width: number, height: number, top: number, tieY: number, reach: { top: number; tie: number; bottom: number }) {
-  const mirror = side === "right";
+function blurred(context: Ctx, image: CanvasImageSource & { width: number; height: number }, width: number, height: number) {
+  const small = document.createElement("canvas");
+  small.width = 27;
+  small.height = Math.max(1, Math.round((27 * height) / width));
+  const piece = small.getContext("2d");
+  if (!piece) return;
+  cover(piece, image, 0, 0, small.width, small.height);
   context.save();
-  if (mirror) {
-    context.translate(width, 0);
-    context.scale(-1, 1);
-  }
-  const path = new Path2D();
-  path.moveTo(0, top);
-  path.lineTo(reach.top, top);
-  path.bezierCurveTo(reach.top, top + (tieY - top) * 0.55, reach.tie + 26, tieY - (tieY - top) * 0.18, reach.tie, tieY);
-  path.bezierCurveTo(reach.tie + 18, tieY + (height - tieY) * 0.3, reach.bottom, height - (height - tieY) * 0.35, reach.bottom + 14, height);
-  path.lineTo(0, height);
-  path.closePath();
-
-  context.save();
-  context.shadowColor = "rgba(0,0,0,.55)";
-  context.shadowBlur = 38;
-  context.shadowOffsetX = 10;
-  context.fillStyle = "#5c0a0d";
-  context.fill(path);
-  context.restore();
-
-  context.save();
-  context.clip(path);
-  if (velvet) {
-    // The velvet's folds, pressed together: a gathered curtain has more of them.
-    const drawnHeight = height - top;
-    const drawnWidth = Math.max(reach.top, reach.bottom) * 1.6;
-    context.drawImage(velvet, mirror ? velvet.width * 0.52 : 0, 0, velvet.width * 0.48, velvet.height, 0, top, drawnWidth, drawnHeight);
-  }
-  // Shade toward the inner edge, and a little light on the outer folds.
-  const shade = context.createLinearGradient(0, 0, reach.top, 0);
-  shade.addColorStop(0, "rgba(0,0,0,.35)");
-  shade.addColorStop(0.55, "rgba(0,0,0,0)");
-  shade.addColorStop(1, "rgba(0,0,0,.45)");
-  context.fillStyle = shade;
-  context.fillRect(0, top, reach.top + 40, height - top);
-  context.restore();
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(small, 0, 0, width, height);
   context.restore();
 }
 
-/** The pelmet across the top, its lower edge in shallow swags. */
-function valance(context: Ctx, velvet: HTMLImageElement | null, width: number, depth: number) {
-  const swags = 4;
-  const sag = depth * 0.3;
-  const path = new Path2D();
-  path.moveTo(0, 0);
-  path.lineTo(width, 0);
-  path.lineTo(width, depth - sag);
-  for (let index = swags - 1; index >= 0; index -= 1) {
-    const x0 = (width / swags) * (index + 1);
-    const x1 = (width / swags) * index;
-    path.quadraticCurveTo((x0 + x1) / 2, depth + sag, x1, depth - sag);
-  }
-  path.closePath();
-  context.save();
-  context.shadowColor = "rgba(0,0,0,.6)";
-  context.shadowBlur = 34;
-  context.shadowOffsetY = 12;
-  context.fillStyle = "#5c0a0d";
-  context.fill(path);
-  context.restore();
-  context.save();
-  context.clip(path);
-  if (velvet) context.drawImage(velvet, 0, velvet.height * 0.05, velvet.width, velvet.height * 0.32, 0, 0, width, depth + sag);
-  context.fillStyle = vertical(context, 0, depth + sag, [[0, "rgba(0,0,0,.25)"], [0.6, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,.35)"]]);
-  context.fillRect(0, 0, width, depth + sag);
-  context.restore();
+/** Where the ribbon sits at the top: below a story's progress bars and name, so nothing covers it. */
+function topRibbon(story: boolean) {
+  return { y: story ? 300 : 150, height: story ? 104 : 88, length: story ? 430 : 380 };
 }
 
 /**
  * The yellow ribbon from the left edge with the word boks, ending in the red
- * knob: the same pieces as the link card's curtain (`public/share/curtain/stage/`).
+ * knob: the same pieces as the link card (`public/share/curtain/stage/`).
  * `height` is the ribbon's; returns where it ends.
  */
 function ribbon(context: Ctx, parts: Stage, y: number, length: number, height: number) {
@@ -454,20 +401,14 @@ async function drawPoster(context: Ctx, card: Extract<KitCard, { style: "poster"
     context.font = `${Math.round(height * 0.62)}px KitTitle, Georgia, serif`;
     context.fillText(card.title.trim().charAt(0), width * 0.2, height * 0.62);
   }
-  const left = 128;
+  const left = 80;
   const foot = footerY(story, height);
-  const block = titleBlock(context, { title: card.title, byline: card.byline, kicker: card.kicker, left, room: width - left * 2, bottom: foot - 96, titleMax: story ? 112 : 92, titleMin: 56, maxLines: 3, bylineSize: 42, color: ink, bylineColor: ink, shadow: true });
-  // The ribbon ties the curtain just above the title, never higher than the middle.
-  const ribbonHeight = story ? 104 : 92;
-  const tieY = Math.max(Math.round(height * (story ? 0.5 : 0.42)), Math.round(block.top - ribbonHeight / 2 - (story ? 56 : 40)));
-  const shadeFrom = (tieY - height * 0.16) / height;
-  fill(context, vertical(context, 0, height, [[0, "rgba(10,10,12,.35)"], [0.2, "rgba(10,10,12,0)"], [Math.max(0.21, shadeFrom), "rgba(10,10,12,0)"], [Math.min(0.97, shadeFrom + 0.2), "rgba(10,10,12,.72)"], [1, "rgba(10,10,12,.94)"]]), 0, 0, width, height);
-
-  const reach = { top: story ? 190 : 170, tie: 62, bottom: story ? 120 : 110 };
-  drape(context, parts.velvet, "left", width, height, 0, tieY, reach);
-  drape(context, parts.velvet, "right", width, height, 0, tieY, reach);
-  valance(context, parts.velvet, width, story ? 150 : 110);
-  ribbon(context, parts, tieY, story ? 430 : 400, ribbonHeight);
+  const block = titleBlock(context, { title: card.title, byline: card.byline, kicker: card.kicker, left, room: width - left * 2, bottom: foot - 96, titleMax: story ? 120 : 96, titleMin: 56, maxLines: 3, bylineSize: 44, color: ink, bylineColor: ink, shadow: true });
+  // The picture stays the picture: dark only from a little above the title down.
+  const shadeFrom = Math.max(0.3, (block.top - height * 0.14) / height);
+  fill(context, vertical(context, 0, height, [[0, "rgba(10,10,12,.18)"], [0.12, "rgba(10,10,12,0)"], [shadeFrom, "rgba(10,10,12,0)"], [Math.min(0.97, shadeFrom + 0.22), "rgba(10,10,12,.66)"], [1, "rgba(10,10,12,.92)"]]), 0, 0, width, height);
+  const top = topRibbon(story);
+  ribbon(context, parts, top.y, top.length, top.height);
   block.draw();
   footer(context, card, width, foot, ink, "rgba(247,246,239,.72)", "left", left);
 }
@@ -480,8 +421,9 @@ async function drawFrame(context: Ctx, card: Extract<KitCard, { style: "frame" }
   // Darker behind the words and at the foot, as the Series' own veil is.
   fill(context, vertical(context, 0, height, [[0, "rgba(10,10,12,.42)"], [0.16, "rgba(10,10,12,.08)"], [0.36, "rgba(10,10,12,.22)"], [0.62, "rgba(10,10,12,.42)"], [1, "rgba(10,10,12,.92)"]]), 0, 0, width, height);
 
-  const ribbonY = story ? 250 : 130;
-  ribbon(context, parts, ribbonY, story ? 360 : 320, story ? 92 : 80);
+  const top = topRibbon(story);
+  const ribbonY = top.y;
+  ribbon(context, parts, ribbonY, top.length, top.height);
 
   const left = 96;
   const room = width - left * 2;
@@ -510,19 +452,16 @@ async function drawLines(context: Ctx, card: Extract<KitCard, { style: "lines" }
   const story = card.format === "story";
   const art = await loadKitImage(card.image);
   fill(context, paper, 0, 0, width, height);
-  // A little velvet at the top: the stage this text plays on.
-  const pelmet = story ? 210 : 120;
-  valance(context, parts.velvet, width, pelmet);
-  const ribbonY = pelmet + (story ? 110 : 80);
-  ribbon(context, parts, ribbonY, story ? 360 : 320, story ? 92 : 80);
+  const top = topRibbon(story);
+  ribbon(context, parts, top.y, top.length, top.height);
   const left = 110;
   let room = width - left * 2;
   if (art) {
-    // The cover itself, small, as on a shelf, hanging from the pelmet.
+    // The cover itself, small, as on a shelf, level with the ribbon.
     const coverWidth = story ? 220 : 150;
     const coverHeight = Math.round((coverWidth * 16) / 9);
     const x = width - 96 - coverWidth;
-    const y = pelmet + (story ? 10 : 6);
+    const y = top.y - top.height / 2;
     context.save();
     context.shadowColor = "rgba(20,14,10,.38)";
     context.shadowBlur = 30;
@@ -534,7 +473,7 @@ async function drawLines(context: Ctx, card: Extract<KitCard, { style: "lines" }
   }
 
   const foot = footerY(story, height);
-  const regionTop = story ? 760 : 440;
+  const regionTop = story ? 820 : 470;
   const regionBottom = foot - 110;
   const leading = 1.28;
   const gap = story ? 80 : 56;
@@ -569,14 +508,15 @@ async function drawLines(context: Ctx, card: Extract<KitCard, { style: "lines" }
 async function drawAuthor(context: Ctx, card: Extract<KitCard, { style: "author" }>, width: number, height: number, parts: Stage) {
   const story = card.format === "story";
   const [photo, ...covers] = await Promise.all([loadKitImage(card.photo), ...card.covers.slice(0, 3).map(loadKitImage)]);
-  fill(context, "#3a0507", 0, 0, width, height);
-  if (parts.velvet) cover(context, parts.velvet, 0, 0, width, height, "50% 50%");
-  // A spotlight from above on the closed curtain.
+  fill(context, ground, 0, 0, width, height);
+  // The first cover, blurred into a backdrop in its own colours; a spotlight from above.
+  const backdrop = covers.find((image): image is HTMLImageElement => Boolean(image));
+  if (backdrop) blurred(context, backdrop, width, height);
   const spotY = story ? 520 : 300;
   const light = context.createRadialGradient(width / 2, spotY, 40, width / 2, spotY, story ? 900 : 700);
-  light.addColorStop(0, "rgba(255,226,200,.18)");
-  light.addColorStop(0.45, "rgba(0,0,0,.15)");
-  light.addColorStop(1, "rgba(0,0,0,.72)");
+  light.addColorStop(0, "rgba(255,240,220,.10)");
+  light.addColorStop(0.45, "rgba(0,0,0,.35)");
+  light.addColorStop(1, "rgba(0,0,0,.78)");
   fill(context, light, 0, 0, width, height);
   fill(context, vertical(context, 0, height, [[0, "rgba(0,0,0,0)"], [0.6, "rgba(0,0,0,0)"], [1, "rgba(5,3,3,.78)"]]), 0, 0, width, height);
 

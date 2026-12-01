@@ -15,15 +15,18 @@ Two formats: **story** 1080x1920 (9:16) and **post** 1080x1350 (4:5). JPEG, qual
 
 | Style | For | What is on it |
 |---|---|---|
-| Poster (Афиша) | every work | the cover between the open velvet curtain, the pelmet, the yellow ribbon with boks and the red knob tying it; title, byline, "boks series" above a Series' title |
+| Poster (Афиша) | every work | the cover full bleed, the yellow ribbon with boks and the red knob coming in from the left edge at the top; title, byline, "boks series" above a Series' title |
 | Frame (Кадр) | a Series with a manifest | one picture of the Series, chosen from a strip, with the lines it carries on screen |
-| Lines (Строки) | every work with text | lines the author picks (up to 8 lines, 420 characters) on paper under a strip of velvet, with the cover |
-| Page (Страница) | the page | the author's photo on the closed curtain, name, "N texts · M Series", up to three covers fanned out |
+| Lines (Строки) | every work with text | lines the author picks (up to 8 lines, 420 characters) on paper, the ribbon at the top, with the cover |
+| Page (Страница) | the page | the author's photo over their first cover blurred into a backdrop, name, "N texts · M Series", up to three covers fanned out |
 
 Every card ends with an invitation ("Read on boks", "Watch and listen on boks",
 "My writing on boks") and the page address `tryboks.com/@handle`. The bottom
 290 px of a story are left for the reply bar and a link sticker; text stays
-out of the top 250 px except the pelmet and ribbon.
+out of the top 250 px, and the ribbon sits just below it.
+
+No curtain since 2026-12-01: the user found it too ornate and it hid the
+picture. The link cards (`lib/boks/curtain.tsx`) keep theirs for now.
 
 The card's own words follow the work's language (Cyrillic title or name:
 Russian), not the phone's: a Russian author on an English phone still posts
