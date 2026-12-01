@@ -55,3 +55,4 @@ tsconfig.tsbuildinfo
 /scripts/wikisource/
 /scripts/gutenberg/
 /.boks-local/
+/scripts/series-golden/node_modules

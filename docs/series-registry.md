@@ -1,0 +1,66 @@
+# The Series registry
+
+Where every Boks Series is recorded, and the road from three registries to
+one, taken so that no reader sees a change on the way.
+
+## The idea
+
+A Series is a **sealed package**: one manifest (`manifest.json`, the words,
+timings, frames, effects) and its media, read by one shared player. A Series
+carries no code of its own. What makes one piece unlike another is data the
+player already understands: its frames, its timings, and effects chosen by
+name from the shared library (`lib/boks/poetry/gesture.ts`,
+`components/boks/poetry/gesture-overlay.ts`).
+
+That is what lets the catalogue grow to tens of thousands of pieces and stay
+correct: a package written today is read the same way in five years, by
+today's player or by one rewritten in another language, because it is only
+data with a declared format version. Code per piece would have to be kept
+working by hand, piece by piece.
+
+Who a Series belongs to (author, page, section of the shelf) is a field in
+the database, never a folder path: handles change, works have two authors,
+rights move.
+
+## Where Series are recorded today
+
+| Where | What | How many (2026-12-01) |
+|---|---|---|
+| `components/boks/poetry/poems.ts` + `components/boks/series/series-catalogue.ts` | classics, «Лев и собачка», Прохоров, Мальо-Субботина | 47 |
+| `author_space_works.series_piece` (database) | authors who publish from their page | 59, 52 published |
+| `/opt/boks/link-only/<token>/` on the server only | demos, review copies, earlier versions | 7 |
+
+`public.series` (migration `20261201200000`) names all 108 once.
+
+## The road
+
+Every step leaves the site exactly as it was; the golden frames
+(`docs/series-golden.md`) and the registry check prove it before release.
+
+0. **Golden frames** of every Series, Воденников densely, as the reference.
+1. **The registry table** `public.series`, filled from the three places by
+   `scripts/series-registry/backfill.mts` (SQL kept in `~/boks-secrets`, it
+   names unpublished links). `backfill.mts --check` compares it with what
+   the site shows. Nothing reads it yet.
+2. **Format version.** A manifest without `formatVersion` is version 1. New
+   manifests write it. No stored file is ever rewritten; when the format
+   changes, the player reads old versions through a pure, tested upgrade.
+   Effects that change behaviour get a new name (`rain@2`); old pieces keep
+   the old one.
+3. **The site reads the registry**: shelf cards and "which player opens this
+   bok" come from one request, the code registries are the fallback while
+   both agree. Studio can hide or show a Series (`state`) without a release.
+4. **New Series as revisions**: `series/<id>/r<n>/`, immutable, an edit is a
+   new revision and the registry points at it; rollback is pointing back.
+   Old `/l/<token>` links keep working for ever.
+5. **Classics leave the code**: their rows in `poems.ts` and
+   `series-catalogue.ts` go, the registry is the only list.
+6. **Object storage and CDN** (Selectel S3) for media, when the server's
+   disk or the catalogue's size asks for it (a Series is about 4 MB).
+
+## States
+
+`draft` made, shown to nobody · `link` opens only by its link · `published`
+on the shelf and in the feed · `hidden` taken off by the team, kept ·
+`withdrawn` taken off by the author, or replaced by a newer Series
+(`replaced_by`).
