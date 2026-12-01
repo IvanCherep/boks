@@ -1,6 +1,6 @@
 import type { PoemManifest } from "@/lib/boks/poetry/manifest";
 import { readPoemManifest } from "@/lib/boks/poetry/format-version";
-import { liveSeriesManifestFor } from "@/components/boks/series/live-series";
+import { isSeriesHidden, liveSeriesManifestFor, registryManifestFor } from "@/components/boks/series/live-series";
 
 /**
  * Which boks are read as immersive poems.
@@ -124,7 +124,9 @@ export const poemStoryIds: readonly string[] = Object.keys(poems);
  * from their page onto the shelf (`live-series.ts`), once that has loaded.
  */
 export function poemManifestFor(storyId: string): string | null {
-  return poems[storyId] ?? liveSeriesManifestFor(storyId);
+  // Hidden by the team (Studio -> Series): the bok reads as an ordinary text.
+  if (isSeriesHidden(storyId)) return null;
+  return poems[storyId] ?? liveSeriesManifestFor(storyId) ?? registryManifestFor(storyId);
 }
 
 /**

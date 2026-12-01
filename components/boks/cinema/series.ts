@@ -1,5 +1,6 @@
 import { narrationTrackFor } from "@/components/boks/cinema/narration-track";
 import { sceneImagesFor } from "@/components/boks/cinema/scene-image";
+import { isSeriesHidden } from "@/components/boks/series/live-series";
 
 /**
  * Is this boks finished to the standard the cover signs?
@@ -16,5 +17,6 @@ import { sceneImagesFor } from "@/components/boks/cinema/scene-image";
  * a list is a thing to forget to update: finish a piece and it opens itself.
  */
 export function isBoksSeriesPiece(storyId: string) {
+  if (isSeriesHidden(storyId)) return false;
   return sceneImagesFor(storyId).length > 0 && Boolean(narrationTrackFor(storyId));
 }

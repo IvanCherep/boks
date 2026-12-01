@@ -41,7 +41,7 @@ Every step leaves the site exactly as it was; the golden frames
 1. **The registry table** (live 2026-12-01) `public.series`, filled from the three places by
    `scripts/series-registry/backfill.mts` (SQL kept in `~/boks-secrets`, it
    names unpublished links). `backfill.mts --check` compares it with what
-   the site shows. Nothing reads it yet.
+   the site shows, cards included; it never undoes the team's Hide.
 2. **Format version** (done 2026-12-01, `lib/boks/poetry/format-version.ts`).
    Every manifest is read through `readPoemManifest`: without
    `formatVersion` it is version 1, a newer one than the player knows is
@@ -49,9 +49,21 @@ Every step leaves the site exactly as it was; the golden frames
    changes, the player reads old versions through a pure, tested upgrade.
    Effects that change behaviour get a new name (`rain@2`); old pieces keep
    the old one.
-3. **The site reads the registry**: shelf cards and "which player opens this
-   bok" come from one request, the code registries are the fallback while
-   both agree. Studio can hide or show a Series (`state`) without a release.
+3. **The site reads the registry** (2026-12-02, migration `20261202100000`).
+   `get_boks_series_registry()` answers, with the authors' sections, in the
+   same request the feed and the shelf already wait for
+   (`components/boks/series/live-series.ts`): the Series shown today with
+   their cards and manifests, and the boks whose Series the team hid.
+   `poemManifestFor`, `isBoksSeriesPiece` and `seriesPieceFor` - the three
+   questions every surface asks - read a hidden Series as an ordinary text,
+   and open a Series only the registry knows. Code registries still win where
+   they speak, and if the registry does not answer the site is what the code
+   says. **Studio → All Series** lists every Series and hides or shows one at
+   once, no release. An author's page keeps its rows in step by itself
+   (trigger `boks_series_sync_author_work`; a re-recording withdraws the
+   Series before it, `replaced_by`). `scripts/series-registry/behaviour.sql`
+   exercises all of it against a local database in a transaction it rolls
+   back.
 4. **New Series as revisions**: `series/<id>/r<n>/`, immutable, an edit is a
    new revision and the registry points at it; rollback is pointing back.
    Old `/l/<token>` links keep working for ever.

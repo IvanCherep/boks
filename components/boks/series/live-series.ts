@@ -103,6 +103,99 @@ export function readLiveSeries(rows: unknown): LiveSeriesSection[] {
   return sections;
 }
 
+// ------------------------------------------------------- the Series registry
+
+/**
+ * A Series as the registry offers it (`get_boks_series_registry`,
+ * 20261202100000): on the shelf today, with its card and its manifest. The
+ * same shape as a piece in `series-catalogue.ts`, plus where its manifest is.
+ */
+export type RegistryPiece = {
+  storyId: string;
+  format: "poem" | "cinema";
+  language: string;
+  title: string;
+  author: string;
+  cover: string;
+  coverFocus: string;
+  durationSeconds: number;
+  scenes: number;
+  moments: number;
+  premieredOn: string;
+  /** A poem's manifest; none for cinema, which is still opened from code. */
+  manifest: string | null;
+};
+
+export type SeriesRegistry = {
+  pieces: ReadonlyMap<string, RegistryPiece>;
+  /** Boks whose Series the team hid: read as ordinary texts. */
+  hidden: ReadonlySet<string>;
+};
+
+const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const manifestShape = /^\/(?:l\/[A-Za-z0-9_-]{22,64}\/f|poetry\/[a-z0-9-]+)\/manifest\.json$/;
+const coverShape = /^\/[A-Za-z0-9_./-]{3,160}$/;
+
+const emptyRegistry: SeriesRegistry = { pieces: new Map(), hidden: new Set() };
+
+/** The answer, checked: nothing reaches a URL unless it has the expected shape. */
+export function readSeriesRegistry(answer: unknown): SeriesRegistry {
+  if (!answer || typeof answer !== "object") return emptyRegistry;
+  const raw = answer as { pieces?: unknown; hidden?: unknown };
+  const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : 0);
+  const pieces = new Map<string, RegistryPiece>();
+  for (const item of Array.isArray(raw.pieces) ? (raw.pieces as Record<string, unknown>[]) : []) {
+    const storyId = String(item?.bokId ?? "");
+    const format = item?.format === "cinema" ? "cinema" : item?.format === "poem" ? "poem" : null;
+    const manifest = typeof item?.manifest === "string" && manifestShape.test(item.manifest) ? item.manifest : null;
+    if (!uuidShape.test(storyId) || !format || (format === "poem" && !manifest)) continue;
+    const cover = typeof item.cover === "string" && coverShape.test(item.cover) ? item.cover
+      : manifest ? manifest.replace(/manifest\.json$/, "cover.webp") : "";
+    pieces.set(storyId, {
+      storyId,
+      format,
+      language: typeof item.language === "string" && /^[a-z]{2,3}$/.test(item.language) ? item.language : "ru",
+      title: String(item.title ?? ""),
+      author: String(item.author ?? ""),
+      cover,
+      coverFocus: typeof item.coverFocus === "string" && /^[0-9. %a-z-]{1,40}$/i.test(item.coverFocus) ? item.coverFocus : "50% 40%",
+      durationSeconds: count(item.seconds),
+      scenes: count(item.scenes),
+      moments: count(item.moments),
+      premieredOn: /^\d{4}-\d{2}-\d{2}$/.test(String(item.premieredOn ?? "")) ? String(item.premieredOn) : "2000-01-01",
+      manifest,
+    });
+  }
+  const hidden = new Set((Array.isArray(raw.hidden) ? raw.hidden : []).map(String).filter((id) => uuidShape.test(id)));
+  for (const id of hidden) pieces.delete(id);
+  return { pieces, hidden };
+}
+
+let registry: SeriesRegistry = emptyRegistry;
+
+/** Replaces what is known of the registry (the loader, and tests). Notifies with the next `setLiveSeries`. */
+export function setSeriesRegistry(next: SeriesRegistry) {
+  registry = next;
+}
+
+/** The whole registry as last answered: empty until then, and when it fails - the site is then what the code says. */
+export function seriesRegistry(): SeriesRegistry {
+  return registry;
+}
+
+/** Did the team hide this bok's Series? Then it opens, and is listed, as an ordinary text. */
+export function isSeriesHidden(storyId: string | null | undefined): boolean {
+  return Boolean(storyId && registry.hidden.has(storyId));
+}
+
+export function registryPieceFor(storyId: string | null | undefined): RegistryPiece | null {
+  return storyId ? (registry.pieces.get(storyId) ?? null) : null;
+}
+
+export function registryManifestFor(storyId: string): string | null {
+  return registry.pieces.get(storyId)?.manifest ?? null;
+}
+
 // ------------------------------------------------------------------ the store
 
 let sections: readonly LiveSeriesSection[] = [];
@@ -143,8 +236,17 @@ export function loadLiveSeries(): Promise<readonly LiveSeriesSection[]> {
         setLiveSeries([]);
         return sections;
       }
-      const answer = await supabase.rpc("get_boks_series_shelf_authors");
+      // Both at once. The registry is an addition: if it does not answer, the
+      // site is what the code and the authors' sections say, as before it.
+      const [answer, offered] = await Promise.all([
+        supabase.rpc("get_boks_series_shelf_authors"),
+        supabase.rpc("get_boks_series_registry").then(
+          (result) => result,
+          () => ({ data: null, error: true })
+        ),
+      ]);
       if (answer.error) throw answer.error;
+      setSeriesRegistry(offered.error ? emptyRegistry : readSeriesRegistry(offered.data));
       setLiveSeries(readLiveSeries(answer.data));
       return sections;
     } catch {
@@ -163,8 +265,9 @@ function subscribe(listener: () => void) {
 }
 
 /** Re-renders when the sections arrive; `ready` is false until then. */
-export function useLiveSeries(): { sections: readonly LiveSeriesSection[]; ready: boolean } {
+export function useLiveSeries(): { sections: readonly LiveSeriesSection[]; registry: SeriesRegistry; ready: boolean } {
   const current = useSyncExternalStore(subscribe, () => sections, () => sections);
+  const offered = useSyncExternalStore(subscribe, () => registry, () => emptyRegistry);
   const done = useSyncExternalStore(subscribe, () => status === "ready" || status === "failed", () => false);
-  return { sections: current, ready: done };
+  return { sections: current, registry: offered, ready: done };
 }

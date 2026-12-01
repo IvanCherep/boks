@@ -1,6 +1,6 @@
 import { poemManifestFor } from "@/components/boks/poetry/poems";
 import { isBoksSeriesPiece } from "@/components/boks/cinema/series";
-import { liveSeriesPieceFor } from "@/components/boks/series/live-series";
+import { isSeriesHidden, liveSeriesPieceFor, registryPieceFor } from "@/components/boks/series/live-series";
 import { plural } from "@/lib/i18n/messages";
 import type { UiLanguage } from "@/lib/i18n/ui-language";
 
@@ -689,7 +689,31 @@ export const seriesPieces: readonly SeriesPiece[] = [
 const byStoryId = new Map(seriesPieces.map((piece) => [piece.storyId, piece]));
 
 export function seriesPieceFor(storyId: string | null | undefined): SeriesPiece | null {
-  return storyId ? (byStoryId.get(storyId) ?? liveSeriesPieceFor(storyId)) : null;
+  if (!storyId || isSeriesHidden(storyId)) return null;
+  return byStoryId.get(storyId) ?? liveSeriesPieceFor(storyId) ?? registryPieceFor(storyId);
+}
+
+/**
+ * Every piece the shelf may draw: the ones in code, the authors' sections,
+ * then the registry's (`live-series.ts`), each once; none the team hid.
+ */
+export function shelfRegistry(
+  live: readonly { pieces: readonly SeriesPiece[] }[],
+  registry: { pieces: ReadonlyMap<string, SeriesPiece & { manifest?: string | null }>; hidden: ReadonlySet<string> },
+  inCode: readonly SeriesPiece[] = seriesPieces
+): SeriesPiece[] {
+  const seen = new Set<string>();
+  const all: SeriesPiece[] = [];
+  const add = (piece: SeriesPiece) => {
+    if (seen.has(piece.storyId) || registry.hidden.has(piece.storyId)) return;
+    seen.add(piece.storyId);
+    all.push(piece);
+  };
+  inCode.forEach(add);
+  live.forEach((section) => section.pieces.forEach(add));
+  // Cinema still needs its code (narration and scenes) to open.
+  registry.pieces.forEach((piece) => { if (piece.format === "poem") add(piece); });
+  return all;
 }
 
 /** The format a boks is opened in, from the registries that actually open it. */

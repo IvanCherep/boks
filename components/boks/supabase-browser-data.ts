@@ -1491,6 +1491,42 @@ export async function createTrackedLink(input: { label: string; bokId?: string |
 export type SpecialProjectPiece = { project: string; title: string; author: string; token: string; note: string; createdAt: string };
 
 /** Link-only pieces grouped into special projects (Studio -> Special projects). Admin-only on the server. */
+/** One Series in the registry, as Studio -> All Series lists it (`boks_admin_series`). */
+export type AdminSeries = {
+  id: string;
+  bokId: string | null;
+  bokPublished: boolean;
+  format: "poem" | "cinema";
+  formatVersion: number;
+  storage: "public" | "link-only";
+  key: string;
+  state: "draft" | "link" | "published" | "hidden" | "withdrawn";
+  language: string;
+  title: string;
+  author: string;
+  handle: string | null;
+  cover: string | null;
+  seconds: number | null;
+  scenes: number | null;
+  premieredOn: string | null;
+  note: string | null;
+  stateChangedAt: string | null;
+};
+
+export async function loadAdminSeries() {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const result = await supabase.rpc("boks_admin_series");
+  if (result.error) throw result.error;
+  return (result.data ?? []) as AdminSeries[];
+}
+
+/** Hide a Series on the shelf, or show a hidden one. Admin-only on the server. */
+export async function setAdminSeriesState(id: string, state: "hidden" | "published") {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const result = await supabase.rpc("boks_admin_set_series_state", { p_id: id, p_state: state });
+  if (result.error) throw result.error;
+}
+
 export async function loadSpecialProjects() {
   if (!supabase) throw new Error("Supabase is not configured.");
   const result = await supabase.rpc("boks_admin_special_projects");

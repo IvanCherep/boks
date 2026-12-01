@@ -31,11 +31,21 @@ const host = process.env.BOKS_HOST ?? "boks-app";
 const check = process.argv.includes("--check");
 const out = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? `${process.env.HOME}/boks-secrets/series-registry/backfill-${new Date().toISOString().slice(0, 10)}.sql`;
 
+// The local stack instead of production: BOKS_DB_CONTAINER=supabase_db_fd and
+// BOKS_LINK_ONLY_DIR=<a copy of the server's link-only folder>.
+const localDb = process.env.BOKS_DB_CONTAINER;
+const localFolders = process.env.BOKS_LINK_ONLY_DIR;
+const linkOnlyDir = localFolders ?? "/opt/boks/link-only";
+
 function remote(script: string, input?: string) {
+  if (localFolders) return execFileSync("bash", ["-c", script], { input, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"], maxBuffer: 64 << 20 });
   return execFileSync("ssh", [host, script], { input, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"], maxBuffer: 64 << 20 });
 }
 function sql(query: string): Record<string, string>[] {
-  const csv = remote("cd /opt/boks && docker compose exec -T db psql -U supabase_admin -d postgres -q -v ON_ERROR_STOP=1", `copy (${query}) to stdout with (format csv, header);`);
+  const input = `copy (${query}) to stdout with (format csv, header);`;
+  const csv = localDb
+    ? execFileSync("docker", ["exec", "-i", localDb, "psql", "-U", "postgres", "-d", "postgres", "-q", "-v", "ON_ERROR_STOP=1"], { input, encoding: "utf8", maxBuffer: 64 << 20 })
+    : remote("cd /opt/boks && docker compose exec -T db psql -U supabase_admin -d postgres -q -v ON_ERROR_STOP=1", input);
   const rows = parseCsv(csv);
   const [head = [], ...body] = rows;
   return body.map((cells) => Object.fromEntries(head.map((name, i) => [name, cells[i] ?? ""])));
@@ -72,6 +82,8 @@ type Row = {
   scenes: number | null;
   moments: number | null;
   premiered_on: string | null;
+  cover: string | null;
+  cover_focus: string | null;
   note: string | null;
 };
 
@@ -99,7 +111,8 @@ for (const piece of seriesPieces) {
     bok_id: piece.storyId, format: piece.format, ...where, state: "published",
     language: piece.language, title: piece.title, author_name: piece.author, author_space_id: null,
     duration_seconds: piece.durationSeconds, scenes: piece.scenes, moments: piece.moments,
-    premiered_on: piece.premieredOn, note: "registered in code (poems.ts, series-catalogue.ts)",
+    premiered_on: piece.premieredOn, cover: piece.cover, cover_focus: piece.coverFocus,
+    note: "registered in code (poems.ts, series-catalogue.ts)",
   });
 }
 for (const id of poemStoryIds) if (!cards.has(id)) throw new Error(`poems.ts has ${id} with no shelf card`);
@@ -111,7 +124,7 @@ for (const manifest of sandboxPoems) {
       bok_id: null, format: "poem", ...where, state: "draft", language: manifest.language || "ru",
       title: manifest.title, author_name: manifest.author, author_space_id: null,
       duration_seconds: Math.round(manifest.durationMs / 1000), scenes: manifest.scenes.length, moments: 0,
-      premiered_on: null, note: "admin sandbox only, no bok",
+      premiered_on: null, cover: null, cover_focus: null, note: "admin sandbox only, no bok",
     });
   }
 }
@@ -134,7 +147,7 @@ const works = sql(`
   left join public.published_boks pb on pb.id = w.bok_id
   where w.series_piece is not null`);
 for (const work of works) {
-  const card = JSON.parse(work.card || "{}") as { seconds?: number; scenes?: number; moments?: number };
+  const card = JSON.parse(work.card || "{}") as { seconds?: number; scenes?: number; moments?: number; focus?: string };
   const key = `link-only:${work.token}`;
   const known = rows.get(key);
   if (known) { known.author_space_id = work.space_id; continue; }
@@ -145,6 +158,8 @@ for (const work of works) {
     author_space_id: work.space_id,
     duration_seconds: card.seconds ?? null, scenes: card.scenes ?? null, moments: card.moments ?? null,
     premiered_on: work.on_shelf === "t" ? work.published_on : null,
+    cover: `/l/${work.token}/f/cover.webp`,
+    cover_focus: typeof card.focus === "string" && /^[0-9. %a-z-]{1,40}$/i.test(card.focus) ? card.focus : null,
     note: work.on_shelf === "t" ? "published by the author from their page" : `author page work, ${work.work_status}`,
   });
 }
@@ -153,7 +168,8 @@ for (const work of works) {
 const folders = JSON.parse(remote(`python3 - <<'PY'
 import json, glob, os
 out = []
-for f in sorted(glob.glob('/opt/boks/link-only/*/manifest.json')):
+for f in sorted(glob.glob('${linkOnlyDir}/*/manifest.json')):
+    if f.split('/')[-2].startswith('classic_'): continue  # the golden frames' copies of public/poetry
     m = json.load(open(f))
     out.append(dict(token=f.split('/')[-2], title=m.get('title', ''), author=m.get('author', ''),
                     language=m.get('language', 'ru'), ms=m.get('durationMs'), scenes=len(m.get('scenes', []))))
@@ -166,16 +182,32 @@ for (const folder of folders) {
     language: /^[a-z]{2,3}$/.test(folder.language) ? folder.language : "ru",
     title: folder.title || "(untitled)", author_name: folder.author || "(unknown)", author_space_id: null,
     duration_seconds: folder.ms ? Math.round(folder.ms / 1000) : null, scenes: folder.scenes, moments: 0,
-    premiered_on: null, note: "a folder on the server only: a demo, a review copy or an earlier version",
+    premiered_on: null, cover: `/l/${folder.token}/f/cover.webp`, cover_focus: null,
+    note: "a folder on the server only: a demo, a review copy or an earlier version",
   });
 }
 // Every link-only row has its folder.
 for (const row of rows.values()) {
-  if (row.storage === "link-only" && !onDisk.has(row.storage_key)) throw new Error(`no folder for ${row.title} (${row.storage_key})`);
+  if (row.storage === "link-only" && !onDisk.has(row.storage_key)) {
+    if (!localFolders) throw new Error(`no folder for ${row.title} (${row.storage_key})`);
+    console.warn(`no local folder for ${row.title} (${row.storage_key})`);
+  }
+}
+
+// The local stack holds only part of production's boks: a Series whose bok is
+// not there is kept by its link only.
+if (localDb) {
+  const present = new Set(sql("select id::text as id from public.reels").map((row) => row.id));
+  for (const row of rows.values()) {
+    if (row.bok_id && !present.has(row.bok_id)) Object.assign(row, { bok_id: null, state: "link", premiered_on: null, note: "local stack: its bok is not here" });
+  }
 }
 
 if (check) {
-  const registry = sql("select storage, storage_key, state, coalesce(bok_id::text, '') as bok_id, title from public.series");
+  const registry = sql(`select storage, storage_key, state, coalesce(bok_id::text, '') as bok_id, title, author_name, language,
+    coalesce(cover, '') as cover, coalesce(cover_focus, '') as cover_focus, coalesce(duration_seconds::text, '') as duration_seconds,
+    coalesce(scenes::text, '') as scenes, coalesce(moments::text, '') as moments, coalesce(premiered_on::text, '') as premiered_on
+    from public.series`);
   const seen = new Set<string>();
   const problems: string[] = [];
   for (const entry of registry) {
@@ -183,8 +215,16 @@ if (check) {
     seen.add(key);
     const expected = rows.get(key);
     if (!expected) { if (entry.state !== "withdrawn") problems.push(`in the registry, nowhere else: ${entry.title} (${key}, ${entry.state})`); continue; }
-    if (entry.state !== expected.state && !(entry.state === "withdrawn" && expected.state === "link"))
+    // The team's own decisions (hidden) and a re-recording (withdrawn) are the registry's to make.
+    const decided = (entry.state === "hidden" && expected.state === "published") || (entry.state === "withdrawn" && expected.state !== "draft");
+    if (entry.state !== expected.state && !decided)
       problems.push(`${entry.title}: registry says ${entry.state}, the site says ${expected.state}`);
+    if (expected.state === "published" && entry.state === "published") {
+      for (const field of ["title", "author_name", "language", "cover", "cover_focus", "duration_seconds", "scenes", "moments", "premiered_on"] as const) {
+        const want = expected[field] == null ? "" : String(expected[field]);
+        if (entry[field] !== want) problems.push(`${entry.title}: ${field} is "${entry[field]}" in the registry, "${want}" on the site`);
+      }
+    }
     if ((entry.bok_id || null) !== expected.bok_id) problems.push(`${entry.title}: bok ${entry.bok_id || "none"} in the registry, ${expected.bok_id ?? "none"} on the site`);
   }
   for (const [key, row] of rows) if (!seen.has(key)) problems.push(`not in the registry: ${row.author_name} — ${row.title} (${row.state})`);
@@ -193,7 +233,7 @@ if (check) {
 }
 
 const q = (value: string | number | null) => value == null ? "null" : typeof value === "number" ? String(value) : `'${value.replace(/'/g, "''")}'`;
-const columns = ["bok_id", "format", "storage", "storage_key", "state", "language", "title", "author_name", "author_space_id", "duration_seconds", "scenes", "moments", "premiered_on", "note"] as const;
+const columns = ["bok_id", "format", "storage", "storage_key", "state", "language", "title", "author_name", "author_space_id", "duration_seconds", "scenes", "moments", "premiered_on", "cover", "cover_focus", "note"] as const;
 const lines = [...rows.values()].map((row) => `  (${columns.map((column) => {
   const value = row[column];
   if (column === "bok_id" || column === "author_space_id") return value ? `${q(value as string)}::uuid` : "null";
@@ -208,7 +248,10 @@ ${lines.join(",\n")}
 on conflict (storage, storage_key) do update set
   bok_id = coalesce(excluded.bok_id, public.series.bok_id),
   author_space_id = coalesce(excluded.author_space_id, public.series.author_space_id),
-  state = excluded.state, language = excluded.language, title = excluded.title, author_name = excluded.author_name,
+  -- Hidden by the team or withdrawn by a re-recording: not this script's to undo.
+  state = case when public.series.state in ('hidden', 'withdrawn') then public.series.state else excluded.state end,
+  cover = excluded.cover, cover_focus = excluded.cover_focus,
+  language = excluded.language, title = excluded.title, author_name = excluded.author_name,
   duration_seconds = excluded.duration_seconds, scenes = excluded.scenes, moments = excluded.moments,
   premiered_on = excluded.premiered_on, note = excluded.note, updated_at = now();
 select state, storage, count(*) from public.series group by 1, 2 order by 1, 2;

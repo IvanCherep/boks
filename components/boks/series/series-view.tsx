@@ -22,6 +22,7 @@ import {
   publishedSeriesShelf,
   seriesCollections,
   seriesPieces,
+  shelfRegistry,
   seriesDurationLabel,
   type SeriesCollection,
   type SeriesPiece,
@@ -142,18 +143,18 @@ export function SeriesView({
   // shelf waits for them so a section does not jump in under the reader.
   const live = useLiveSeries();
   useEffect(() => { void loadLiveSeries(); }, []);
-  const registry = useMemo(() => {
-    const known = new Set(seriesPieces.map((piece) => piece.storyId));
-    return [...seriesPieces, ...live.sections.flatMap((section) => section.pieces).filter((piece) => !known.has(piece.storyId))];
-  }, [live.sections]);
+  // Code, then the authors' sections, then the registry; none the team hid.
+  const registry = useMemo(() => shelfRegistry(live.sections, live.registry), [live.sections, live.registry]);
   // The database answered for the live pieces already: published, with their titles.
   const answer = useMemo(() => {
     const base = catalogue?.answer;
     if (!base) return base ?? null;
     const merged = new Map(base);
     for (const section of live.sections) for (const piece of section.pieces) if (!merged.has(piece.storyId)) merged.set(piece.storyId, { title: piece.title, authorName: piece.author });
+    // The registry offers only published boks too.
+    for (const piece of live.registry.pieces.values()) if (!merged.has(piece.storyId)) merged.set(piece.storyId, { title: piece.title, authorName: piece.author });
     return merged;
-  }, [catalogue, live.sections]);
+  }, [catalogue, live.sections, live.registry]);
   const currentStatus = catalogue?.scope === languageScope && (live.ready || catalogueStatus === "error") ? catalogueStatus : "loading";
   const languages = useMemo(() => seriesLanguages(registry.filter(piece => answer?.has(piece.storyId))), [answer, registry]);
   const activeFilter = useMemo(() => effectiveSeriesFilter(languageFilter, languages.map(item => item.language)), [languageFilter, languages]);

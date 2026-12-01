@@ -25,6 +25,7 @@ import { GuestFunnelPanel } from "@/components/boks/admin/guest-funnel";
 import { TrackedLinksPanel } from "@/components/boks/admin/tracked-links";
 import { PreviewLabPanel } from "@/components/boks/admin/preview-lab";
 import { SpecialProjectsPanel } from "@/components/boks/admin/special-projects";
+import { SeriesRegistryPanel } from "@/components/boks/admin/series-registry";
 import { RecommendationLab } from "@/components/boks/admin/recommendation-lab";
 import { InteractionSandbox } from "@/components/boks/admin/interaction-sandbox";
 import { PoetrySandbox } from "@/components/boks/admin/poetry-sandbox";
@@ -73,6 +74,7 @@ export const adminTabs = [
   { id: "game", label: "Guess the author", heading: "Guess the author", group: "Editorial" },
   { id: "recorder", label: "Series recorder", heading: "Series recorder", group: "Editorial" },
   { id: "special", label: "Special projects", heading: "Special projects", group: "Editorial" },
+  { id: "series", label: "All Series", heading: "All Series", group: "Editorial" },
   { id: "moderation", label: "Moderation", heading: "Review queue", group: "Editorial" },
   { id: "series-work", label: "Series in work", heading: "Boks Series in work", group: "Editorial" },
   { id: "rights", label: "Rights", heading: "Rights & reports", group: "Editorial" },
@@ -158,6 +160,7 @@ const words = defineMessages(
         game: "Угадай автора",
         recorder: "Запись Series",
         special: "Спецпроекты",
+        series: "Все Series",
         feedback: "Отзывы",
         experiments: "Эксперименты",
         studies: "Исследования",
@@ -174,6 +177,7 @@ const words = defineMessages(
         game: "Угадай автора",
         recorder: "Запись Series",
         special: "Спецпроекты",
+        series: "Все Series",
         moderation: "Очередь проверки",
         "series-work": "Boks Series в работе",
         rights: "Права и жалобы",
@@ -555,6 +559,7 @@ export function AdminDashboard() {
         {tab === "recorder" && <SeriesRecorder />}
         {tab === "series-work" && <SeriesWorkPanel openRecorder={(draftId) => { openRecorderDraft(draftId); navigate("recorder"); }} />}
         {tab === "special" && <SpecialProjectsPanel />}
+        {tab === "series" && <SeriesRegistryPanel />}
 
         {tab === "experiments" && <RecommendationLab />}
         {tab === "studies" && <AdminStudies />}
