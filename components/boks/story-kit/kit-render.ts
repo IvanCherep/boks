@@ -103,9 +103,6 @@ const fontFiles = [
 ] as const;
 
 const stage = {
-  ribbonBody: "/share/curtain/stage/ribbon-body.webp",
-  ribbonEnd: "/share/curtain/stage/ribbon-end.webp",
-  puck: "/share/curtain/stage/puck.webp",
   word: "/share/curtain/stage/boks-ink.webp",
 } as const;
 
@@ -148,11 +145,10 @@ export function loadKitImage(src: string | null | undefined): Promise<HTMLImageE
   return pending;
 }
 
-type Stage = { ribbonBody: HTMLImageElement | null; ribbonEnd: HTMLImageElement | null; puck: HTMLImageElement | null; word: HTMLImageElement | null };
+type Stage = { word: HTMLImageElement | null };
 
 async function loadStage(): Promise<Stage> {
-  const [ribbonBody, ribbonEnd, puck, word] = await Promise.all([stage.ribbonBody, stage.ribbonEnd, stage.puck, stage.word].map(loadKitImage));
-  return { ribbonBody, ribbonEnd, puck, word };
+  return { word: await loadKitImage(stage.word) };
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -243,53 +239,72 @@ function topRibbon(story: boolean) {
 }
 
 /**
- * The yellow ribbon from the left edge with the word boks, ending in the red
- * knob: the same pieces as the link card (`public/share/curtain/stage/`).
- * `height` is the ribbon's; returns where it ends.
+ * The yellow ribbon from the left edge, flat, as the brand reference draws it
+ * (`docs/brand/boks-ribbon.png`, `docs/brand/README.md`): a yellow band with a
+ * rounded end, the word boks set right beside the red knob at that end. No
+ * shadow: it lies on the picture, it does not stand on it. `height` is the
+ * ribbon's; returns where it ends.
  */
+export const ribbonColors = { band: "#ffe43b", knob: "#e44730", rim: "#c63a28", word: "#202a23" } as const;
+
 function ribbon(context: Ctx, parts: Stage, y: number, length: number, height: number) {
   const top = y - height / 2;
-  const endWidth = height; // the rounded end is as wide as the ribbon is high
-  // The ribbon is put together first and casts one shadow, as one piece: two
-  // pieces each with its own shadow leave a dark step where they meet.
-  const strip = document.createElement("canvas");
-  strip.width = Math.ceil(length);
-  strip.height = Math.ceil(height);
-  const piece = strip.getContext("2d")!;
-  if (parts.ribbonBody) piece.drawImage(parts.ribbonBody, 0, 0, parts.ribbonBody.width, parts.ribbonBody.height, 0, 0, length - endWidth + 4, height);
-  else {
-    piece.fillStyle = "#ffd60a";
-    piece.fillRect(0, 0, length - endWidth + 4, height);
-  }
-  if (parts.ribbonEnd) piece.drawImage(parts.ribbonEnd, 0, 0, parts.ribbonEnd.width, parts.ribbonEnd.height * (128 / 144), length - endWidth, 0, endWidth, height);
-  else {
-    piece.fillStyle = "#ffd60a";
-    piece.beginPath();
-    piece.arc(length - endWidth / 2, height / 2, height / 2, -Math.PI / 2, Math.PI / 2);
-    piece.fill();
-  }
+  const radius = height / 2;
   context.save();
-  context.shadowColor = "rgba(0,0,0,.45)";
-  context.shadowBlur = height * 0.35;
-  context.shadowOffsetY = height * 0.12;
-  context.drawImage(strip, 0, top, length, height);
-  context.restore();
+  context.fillStyle = ribbonColors.band;
+  context.beginPath();
+  // From beyond the left edge, so only the right end shows its rounding.
+  context.moveTo(-radius, top);
+  context.lineTo(length - radius, top);
+  context.arc(length - radius, y, radius, -Math.PI / 2, Math.PI / 2);
+  context.lineTo(-radius, top + height);
+  context.closePath();
+  context.fill();
+
+  // The knob: 0.76 of the band's height, centred in its round end, with a thin darker rim.
+  const knobRadius = height * 0.38;
+  const knobX = length - radius;
+  const rim = Math.max(1, height * 0.028);
+  context.beginPath();
+  context.arc(knobX, y, knobRadius - rim / 2, 0, Math.PI * 2);
+  context.fillStyle = ribbonColors.knob;
+  context.fill();
+  context.lineWidth = rim;
+  context.strokeStyle = ribbonColors.rim;
+  context.stroke();
+
+  // The word, 0.585 of the band's height, a third of the height short of the knob.
+  const wordHeight = height * 0.585;
+  const wordRight = knobX - knobRadius - height * 0.333;
+  const wordTop = top + height * 0.167;
   if (parts.word) {
-    const wordHeight = height * 0.74;
     const wordWidth = (parts.word.width / parts.word.height) * wordHeight;
-    context.drawImage(parts.word, height * 0.62, top + (height - wordHeight) / 2 + height * 0.02, wordWidth, wordHeight);
+    context.drawImage(tinted(parts.word, ribbonColors.word), wordRight - wordWidth, wordTop, wordWidth, wordHeight);
   } else {
-    context.fillStyle = paperInk;
-    context.font = `italic ${Math.round(height * 0.6)}px KitTitle, Georgia, serif`;
+    context.fillStyle = ribbonColors.word;
+    context.font = `italic ${Math.round(height * 0.62)}px KitTitle, Georgia, serif`;
+    context.textAlign = "right";
     context.textBaseline = "middle";
-    context.fillText("boks", height * 0.62, y);
+    context.fillText("boks", wordRight, y);
+    context.textAlign = "left";
     context.textBaseline = "alphabetic";
   }
-  if (parts.puck) {
-    const size = height * 0.82;
-    context.drawImage(parts.puck, length - endWidth / 2 - size / 2 - height * 0.08, y - size / 2, size, size);
-  }
+  context.restore();
   return length;
+}
+
+/** The wordmark in one ink: its shape, filled with `color`. */
+function tinted(image: HTMLImageElement, color: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth || image.width;
+  canvas.height = image.naturalHeight || image.height;
+  const piece = canvas.getContext("2d");
+  if (!piece) return image;
+  piece.drawImage(image, 0, 0);
+  piece.globalCompositeOperation = "source-in";
+  piece.fillStyle = color;
+  piece.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 type Fitted = { size: number; lines: string[] };
@@ -722,15 +737,11 @@ async function drawShelf(context: Ctx, card: Extract<KitCard, { style: "shelf" }
     const radius = story ? 92 : 70;
     const cx = width - 96 - radius;
     const cy = top.y;
-    context.save();
-    context.shadowColor = "rgba(20,14,10,.3)";
-    context.shadowBlur = 24;
-    context.shadowOffsetY = 10;
+    // Flat on the paper, as the ribbon beside it: the band's yellow as a ring, no shadow.
     context.beginPath();
     context.arc(cx, cy, radius + 6, 0, Math.PI * 2);
-    context.fillStyle = "#ffd60a";
+    context.fillStyle = ribbonColors.band;
     context.fill();
-    context.restore();
     context.save();
     context.beginPath();
     context.arc(cx, cy, radius, 0, Math.PI * 2);
