@@ -254,7 +254,7 @@ describe.each(slugs)("the poem in public/poetry/%s", (slug) => {
 describe("the poem registry", () => {
   it("points every boks and the sandbox at a poem that exists", () => {
     const urls = [
-      ...sandboxPoems,
+      ...sandboxPoems(),
       poemManifestFor("202c3d9c-5a8e-4c91-8278-ab0fc4e602cf"),
       poemManifestFor("3056ee24-d8c0-4963-923f-967213a3ec34"),
     ];
@@ -272,7 +272,7 @@ describe("the poem registry", () => {
 
   it("offers every poem on disk in the sandbox", () => {
     for (const slug of slugs) {
-      expect(sandboxPoems).toContain(`/poetry/${slug}/manifest.json`);
+      expect(sandboxPoems()).toContain(`/poetry/${slug}/manifest.json`);
     }
   });
 });

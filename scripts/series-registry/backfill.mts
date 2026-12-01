@@ -9,8 +9,9 @@
  * the three places say now and exits 1 on any difference (a Series missing,
  * left over, or in another state).
  *
- * 1. Code: `poems.ts` (which boks open as poems, and where their manifest is)
- *    and `series-catalogue.ts` (their shelf cards; «Лев и собачка», cinema).
+ * 1. The registry itself, for what used to be registered in code (classics,
+ *    «Лев и собачка», Прохоров, Мальо-Субботина): written only there since
+ *    2026-12-02.
  * 2. The database: `author_space_works.series_piece` - authors who publish
  *    from their own page.
  * 3. The server's /opt/boks/link-only folders: everything else, which opens
@@ -21,10 +22,9 @@
  * pieces' links, so it goes to ~/boks-secrets, never into git.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { poemManifestFor, poemStoryIds, sandboxPoems } from "@/components/boks/poetry/poems";
-import { seriesPieces } from "@/components/boks/series/series-catalogue";
+import { sandboxOnlyPoems } from "@/components/boks/poetry/poems";
 import type { PoemManifest } from "@/lib/boks/poetry/manifest";
 
 const host = process.env.BOKS_HOST ?? "boks-app";
@@ -101,29 +101,38 @@ const put = (row: Row) => {
   if (!rows.has(key)) rows.set(key, row);
 };
 
-// 1. Code: every piece on the shelf in code. Published by definition.
-const cards = new Map(seriesPieces.map((piece) => [piece.storyId, piece]));
-for (const piece of seriesPieces) {
-  const where = piece.format === "cinema"
-    ? { storage: "public" as const, storage_key: "cinema/lion" }
-    : locate(poemManifestFor(piece.storyId) ?? "");
+// 1. The registry's own: the pieces that were registered in code until
+// 2026-12-02 (classics, «Лев и собачка», Прохоров, Мальо-Субботина). Since
+// then the registry is the only place they are written, so they are taken as
+// they stand; their files must exist.
+const own = sql(`
+  select coalesce(bok_id::text, '') as bok_id, format, storage, storage_key, state, language, title, author_name,
+         coalesce(author_space_id::text, '') as author_space_id, coalesce(duration_seconds::text, '') as duration_seconds,
+         coalesce(scenes::text, '') as scenes, coalesce(moments::text, '') as moments, coalesce(premiered_on::text, '') as premiered_on,
+         coalesce(cover, '') as cover, coalesce(cover_focus, '') as cover_focus, coalesce(note, '') as note
+  from public.series
+  where storage = 'public' or note like 'registered in code%'`);
+const number = (value: string) => (value === "" ? null : Number(value));
+for (const row of own) {
+  if (row.storage === "public" && row.format === "poem" && !existsSync(`public/${row.storage_key}/manifest.json`)) {
+    throw new Error(`${row.title}: no public/${row.storage_key}/manifest.json`);
+  }
   put({
-    bok_id: piece.storyId, format: piece.format, ...where, state: "published",
-    language: piece.language, title: piece.title, author_name: piece.author, author_space_id: null,
-    duration_seconds: piece.durationSeconds, scenes: piece.scenes, moments: piece.moments,
-    premiered_on: piece.premieredOn, cover: piece.cover, cover_focus: piece.coverFocus,
-    note: "registered in code (poems.ts, series-catalogue.ts)",
+    bok_id: row.bok_id || null, format: row.format as Row["format"], storage: row.storage as Row["storage"], storage_key: row.storage_key,
+    state: row.state as Row["state"], language: row.language, title: row.title, author_name: row.author_name,
+    author_space_id: row.author_space_id || null, duration_seconds: number(row.duration_seconds), scenes: number(row.scenes),
+    moments: number(row.moments), premiered_on: row.premiered_on || null, cover: row.cover || null, cover_focus: row.cover_focus || null,
+    note: row.note || null,
   });
 }
-for (const id of poemStoryIds) if (!cards.has(id)) throw new Error(`poems.ts has ${id} with no shelf card`);
-for (const manifest of sandboxPoems) {
+for (const manifest of sandboxOnlyPoems) {
   const where = locate(manifest);
   if (![...rows.values()].some((row) => row.storage === where.storage && row.storage_key === where.storage_key)) {
-    const manifest = JSON.parse(readFileSync(`public/${where.storage_key}/manifest.json`, "utf8")) as PoemManifest;
+    const poem = JSON.parse(readFileSync(`public/${where.storage_key}/manifest.json`, "utf8")) as PoemManifest;
     put({
-      bok_id: null, format: "poem", ...where, state: "draft", language: manifest.language || "ru",
-      title: manifest.title, author_name: manifest.author, author_space_id: null,
-      duration_seconds: Math.round(manifest.durationMs / 1000), scenes: manifest.scenes.length, moments: 0,
+      bok_id: null, format: "poem", ...where, state: "draft", language: poem.language || "ru",
+      title: poem.title, author_name: poem.author, author_space_id: null,
+      duration_seconds: Math.round(poem.durationMs / 1000), scenes: poem.scenes.length, moments: 0,
       premiered_on: null, cover: null, cover_focus: null, note: "admin sandbox only, no bok",
     });
   }

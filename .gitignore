@@ -56,3 +56,4 @@ tsconfig.tsbuildinfo
 /scripts/gutenberg/
 /.boks-local/
 /scripts/series-golden/node_modules
+/components/boks/series/registry-snapshot.json

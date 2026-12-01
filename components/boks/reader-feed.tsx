@@ -360,7 +360,8 @@ type GestureStart = {
 
 export type ReaderView = "feed" | "series";
 
-const seriesStoryIds = seriesPieces.map((piece) => piece.storyId);
+/** The Series on the shelf now (the registry), for the "new on the shelf" mark. */
+const seriesStoryIds = () => seriesPieces().map((piece) => piece.storyId);
 
 /** The shelf's filter: the same reading languages the feed uses. */
 function seriesContextFor(readerLanguages: readonly string[]) {
@@ -973,8 +974,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     const seriesTimer = window.setTimeout(() => {
       setSeriesHeard(readHeardSeries());
       refreshSeriesContext();
-      if (initialView === "series") rememberSeenSeries(seriesStoryIds);
-      else setSeriesIsNew(hasUnseenSeries(seriesStoryIds, readSeenSeries()));
+      if (initialView === "series") rememberSeenSeries(seriesStoryIds());
+      else setSeriesIsNew(hasUnseenSeries(seriesStoryIds(), readSeenSeries()));
     }, 0);
 
     loadFeed()
@@ -2392,7 +2393,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   function openSeries() {
     flushAftertaste();
     refreshSeriesContext();
-    rememberSeenSeries(seriesStoryIds);
+    rememberSeenSeries(seriesStoryIds());
     setSeriesIsNew(false);
     setCommentOpen(false);
     setBokMenuOpen(false);

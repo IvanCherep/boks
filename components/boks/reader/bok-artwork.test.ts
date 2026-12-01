@@ -5,7 +5,7 @@ import { bokArtworkFocus, bokArtworkStyle, getBokArtwork, getBokCoverAnimation, 
 
 describe("bok artwork", () => {
   it("preserves every registered Series image and reader crop", () => {
-    for (const piece of seriesPieces) {
+    for (const piece of seriesPieces()) {
       expect(getBokArtwork({ id: piece.storyId }), piece.title).toBe(piece.cover);
       expect(bokArtworkFocus(piece.storyId), piece.title).toBe("50% 50%");
       expect(bokArtworkStyle(piece.storyId)["--bok-art-focus"], piece.title).toBe("50% 50%");
@@ -21,7 +21,7 @@ describe("bok artwork", () => {
   });
 
   it("keeps typography for unregistered IDs and never guesses from a title", () => {
-    expect(getBokArtwork({ title: seriesPieces[0].title, authorName: seriesPieces[0].author })).toBeNull();
+    expect(getBokArtwork({ title: seriesPieces()[0].title, authorName: seriesPieces()[0].author })).toBeNull();
     for (const id of ["00000000-0000-0000-0000-000000000000", "__proto__", "constructor", "../series/lion"]) {
       expect(getBokArtwork({ id })).toBeNull();
       expect(getBokPosterArtwork(id)).toBeNull();
@@ -31,7 +31,7 @@ describe("bok artwork", () => {
   it("animates only the two selected covers while retaining their static poster paths", () => {
     const firstSnow = "7a67ce67-bceb-4e41-8f66-191718345880";
     const christmasBoy = "3def4114-623e-4633-968a-52dd0e7cdf9b";
-    for (const bokId of new Set([...seriesPieces.map(piece => piece.storyId), ...Object.keys(catalogueBokArtwork)])) {
+    for (const bokId of new Set([...seriesPieces().map(piece => piece.storyId), ...Object.keys(catalogueBokArtwork)])) {
       expect(getBokCoverAnimation(bokId)).toBe([firstSnow, christmasBoy].includes(bokId) ? `/covers/${bokId}.mp4` : null);
     }
     expect(getBokArtwork({ id: firstSnow })).toBe("/series/perviy-sneg.webp");

@@ -35,7 +35,7 @@ describe("the series shelf and the format registries", () => {
     // A piece that opens in a format but is not on the shelf has been made and
     // then hidden. Both registries are walked, so neither can be forgotten.
     const finished = [
-      ...poemStoryIds,
+      ...poemStoryIds(),
       ...storiesWithSceneArt.filter((storyId) => isBoksSeriesPiece(storyId)),
     ];
     for (const storyId of finished) {
@@ -44,17 +44,17 @@ describe("the series shelf and the format registries", () => {
   });
 
   it("lists nothing that would open as plain text", () => {
-    for (const piece of seriesPieces) {
+    for (const piece of seriesPieces()) {
       expect(seriesFormatOf(piece.storyId), piece.title).toBe(piece.format);
     }
   });
 
   it("lists each boks once", () => {
-    expect(new Set(seriesPieces.map((piece) => piece.storyId)).size).toBe(seriesPieces.length);
+    expect(new Set(seriesPieces().map((piece) => piece.storyId)).size).toBe(seriesPieces().length);
   });
 });
 
-describe.each(seriesPieces.map((piece) => [piece.title, piece] as const))("%s on the shelf", (_title, piece) => {
+describe.each(seriesPieces().map((piece) => [piece.title, piece] as const))("%s on the shelf", (_title, piece) => {
   it("has its cover, small enough for a card", () => {
     expect(piece.cover).toMatch(/^\/series\/.+\.webp$/);
     expect(existsSync(publicFile(piece.cover)), piece.cover).toBe(true);
@@ -217,11 +217,11 @@ describe("the words on a card", () => {
 });
 
 describe("seasonal collections", () => {
-  const halloween = seriesCollections.find((collection) => collection.id === "halloween")!;
-  const shelf = orderSeries(seriesPieces, [], new Set());
+  const halloween = seriesCollections().find((collection) => collection.id === "halloween")!;
+  const shelf = orderSeries(seriesPieces(), [], new Set());
 
   it("names only pieces on the shelf, each once", () => {
-    for (const collection of seriesCollections) {
+    for (const collection of seriesCollections()) {
       expect(new Set(collection.storyIds).size).toBe(collection.storyIds.length);
       for (const storyId of collection.storyIds) expect(seriesPieceFor(storyId), storyId).not.toBeNull();
       if (collection.until) expect(collection.from < collection.until).toBe(true);
@@ -245,23 +245,23 @@ describe("seasonal collections", () => {
   });
 
   it("draws several collections, each piece once, before the rest", () => {
-    const prokhorov = seriesCollections.find((collection) => collection.id === "prokhorov")!;
+    const prokhorov = seriesCollections().find((collection) => collection.id === "prokhorov")!;
     const arranged = arrangeSeriesShelf(shelf, [halloween, prokhorov]);
     expect(arranged.collections.map((collection) => collection.id)).toEqual(["halloween", "prokhorov"]);
     const drawn = [...halloween.storyIds, ...prokhorov.storyIds];
     expect(arranged.order.slice(0, drawn.length).map((piece) => piece.storyId)).toEqual(drawn);
     expect(new Set(arranged.order.map((piece) => piece.storyId)).size).toBe(arranged.order.length);
-    expect(arranged.order).toHaveLength(seriesPieces.length);
+    expect(arranged.order).toHaveLength(seriesPieces().length);
     expect(drawn).not.toContain(arranged.lead?.storyId);
   });
 
   it("comes first, in its own order, and its pieces appear nowhere else", () => {
     const heardPoe = new Set([halloween.storyIds[0]]);
-    const arranged = arrangeSeriesShelf(orderSeries(seriesPieces, [], heardPoe), halloween);
+    const arranged = arrangeSeriesShelf(orderSeries(seriesPieces(), [], heardPoe), halloween);
     expect(arranged.collection?.pieces.map((piece) => piece.storyId)).toEqual(halloween.storyIds);
     expect(arranged.order.slice(0, 3).map((piece) => piece.storyId)).toEqual(halloween.storyIds);
     expect(new Set(arranged.order.map((piece) => piece.storyId)).size).toBe(arranged.order.length);
-    expect(arranged.order).toHaveLength(seriesPieces.length);
+    expect(arranged.order).toHaveLength(seriesPieces().length);
     expect(halloween.storyIds).not.toContain(arranged.lead?.storyId);
   });
 
@@ -273,9 +273,9 @@ describe("seasonal collections", () => {
   });
 
   it("puts a section opened by its own address first, in every language", () => {
-    const prokhorov = seriesCollections.find((collection) => collection.id === "prokhorov")!;
-    const english = orderSeries(seriesPieces, ["en"], new Set());
-    const everything = orderSeries(seriesPieces, [], new Set());
+    const prokhorov = seriesCollections().find((collection) => collection.id === "prokhorov")!;
+    const english = orderSeries(seriesPieces(), ["en"], new Set());
+    const everything = orderSeries(seriesPieces(), [], new Set());
     expect(arrangeSeriesShelf(english, [prokhorov]).collections).toEqual([]);
     const arranged = arrangeSeriesShelf(english, [halloween, prokhorov], { id: "prokhorov", shelf: everything });
     expect(arranged.collections[0]?.id).toBe("prokhorov");
@@ -291,7 +291,7 @@ describe("seasonal collections", () => {
   });
 
   it("shows an author's photo from link-only storage, never from this public repository", () => {
-    for (const collection of seriesCollections) {
+    for (const collection of seriesCollections()) {
       if (!collection.author) continue;
       expect(collection.author.photo).toMatch(/^\/l\/[A-Za-z0-9_-]{22,}\/f\/[a-z0-9-]+\.webp$/);
       expect(collection.author.handle).toMatch(/^[a-z][a-z0-9_]{2,23}$/);
@@ -299,7 +299,7 @@ describe("seasonal collections", () => {
   });
 
   it("is not a collection with fewer than two of its pieces in the reader's languages", () => {
-    const russian = orderSeries(seriesPieces, ["ru"], new Set());
+    const russian = orderSeries(seriesPieces(), ["ru"], new Set());
     const arranged = arrangeSeriesShelf(russian, halloween);
     expect(arranged.collection).toBeNull();
     expect(arranged.order).toEqual(russian);

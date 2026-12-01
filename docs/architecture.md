@@ -58,7 +58,7 @@ The module map and the data flows. Terms are defined in `CONTEXT.md`; the decisi
 - `components/boks/interactions/` + `lib/boks/interactions/`: the story-moment scenes and their sound.
 - `components/boks/reading-finale.tsx`: the one ending HTML reading and both formats share; drafts/actions remain owned by the reader.
 - `components/boks/cinema/format-controls.tsx`, `media-level.ts`: shared real-position transport, Sound and media gain.
-- `components/boks/series/`: the series shelf - `series-catalogue.ts` (registry and published shelf projection, tested against both format registries), `series-view.tsx` (published shelf and Feed/Series/You tabs), `series-progress.ts` (heard marks in browser storage).
+- `components/boks/series/`: the series shelf - `series-catalogue.ts` (the shelf's projection of the Series registry, `docs/series-registry.md`), `live-series.ts` (the registry and authors' sections as the site holds them: build snapshot, then the live answer), `series-view.tsx` (published shelf and Feed/Series/You tabs), `series-progress.ts` (heard marks in browser storage).
 - How a piece is produced and added: `docs/reading-formats.md`.
 
 ### Author and admin

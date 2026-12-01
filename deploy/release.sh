@@ -69,6 +69,14 @@ else
   echo "warning: no remote for IvanCherep/boks; cannot check that this commit contains main" >&2
 fi
 
+# The Series registry as the site serves it, into the build
+# (components/boks/series/registry-snapshot.ts): first paint and link previews
+# know every Series without waiting. Taken before the checks, which read it.
+say "Series registry snapshot"
+ANON_KEY=$(remote 'sed -n "s/^ANON_KEY=//p" .env')
+[ -n "$ANON_KEY" ] || { echo "No ANON_KEY in $REMOTE/.env on $HOST" >&2; exit 1; }
+BOKS_REGISTRY_ORIGIN=$ORIGIN BOKS_ANON_KEY="$ANON_KEY" npx tsx --tsconfig tsconfig.json scripts/series-registry/snapshot.mts
+
 if [ "${SKIP_CHECKS:-}" != 1 ]; then
   say "Checks: lint, typecheck, tests"
   npm run check
@@ -80,8 +88,7 @@ if [ "${SKIP_CHECKS:-}" != 1 ]; then
 fi
 
 say "Build $id"
-ANON_KEY=$(remote 'sed -n "s/^ANON_KEY=//p" .env')
-[ -n "$ANON_KEY" ] || { echo "No ANON_KEY in $REMOTE/.env on $HOST" >&2; exit 1; }
+[ -s components/boks/series/registry-snapshot.json ] || { echo "No Series registry snapshot" >&2; exit 1; }
 # vinext builds a Cloudflare Worker whenever wrangler.jsonc exists; hide it.
 mv wrangler.jsonc wrangler.jsonc.release-off
 trap 'mv wrangler.jsonc.release-off wrangler.jsonc 2>/dev/null || true' EXIT

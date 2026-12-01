@@ -18,6 +18,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { sandboxPoems } from "@/components/boks/poetry/poems";
+import { readSeriesRegistry, setSeriesRegistry } from "@/components/boks/series/live-series";
 import type { PoemManifest } from "@/lib/boks/poetry/manifest";
 import { readPoemManifest } from "@/lib/boks/poetry/format-version";
 import { stanzaFitProblems } from "@/lib/boks/poetry/stanza-fit";
@@ -37,7 +38,28 @@ async function load(source: string): Promise<PoemManifest> {
   return readPoemManifest(await response.json());
 }
 
-const sources = process.argv.slice(2).length ? process.argv.slice(2) : [...new Set(sandboxPoems)];
+/**
+ * Every poem the registry has published, and the sandbox's own: from the
+ * build's snapshot when it has been taken (the release takes it first), else
+ * asked of the site (BOKS_ANON_KEY).
+ */
+async function registered(): Promise<string[]> {
+  const snapshot = "components/boks/series/registry-snapshot.json";
+  let answer: unknown = existsSync(snapshot) ? JSON.parse(readFileSync(snapshot, "utf8")) : null;
+  if (!answer) {
+    const key = process.env.BOKS_ANON_KEY;
+    if (!key) throw new Error(`No ${snapshot} and no BOKS_ANON_KEY to ask the registry`);
+    const response = await fetch(`${base}/rest/v1/rpc/get_boks_series_registry`, {
+      method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: "{}",
+    });
+    if (!response.ok) throw new Error(`registry: ${response.status}`);
+    answer = await response.json();
+  }
+  setSeriesRegistry(readSeriesRegistry(answer));
+  return sandboxPoems();
+}
+
+const sources = process.argv.slice(2).length ? process.argv.slice(2) : await registered();
 let failed = 0;
 let unread = 0;
 for (const source of sources) {

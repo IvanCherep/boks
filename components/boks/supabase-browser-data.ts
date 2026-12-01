@@ -1520,6 +1520,31 @@ export async function loadAdminSeries() {
   return (result.data ?? []) as AdminSeries[];
 }
 
+/** A section of the shelf as Studio orders it (`boks_admin_series_sections`). */
+export type AdminSeriesSection = {
+  id: string;
+  title: string | null;
+  author: { handle: string; name: string; photo: string | null } | null;
+  storyIds: string[] | null;
+  from: string;
+  until: string | null;
+  position: number | null;
+};
+
+export async function loadAdminSeriesSections() {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const result = await supabase.rpc("boks_admin_series_sections");
+  if (result.error) throw result.error;
+  return (result.data ?? []) as AdminSeriesSection[];
+}
+
+/** The shelf's sections in their new order, top first. Admin-only on the server. */
+export async function saveAdminSeriesSectionOrder(ids: string[]) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const result = await supabase.rpc("boks_admin_set_series_section_order", { p_ids: ids });
+  if (result.error) throw result.error;
+}
+
 /** Hide a Series on the shelf, or show a hidden one. Admin-only on the server. */
 export async function setAdminSeriesState(id: string, state: "hidden" | "published") {
   if (!supabase) throw new Error("Supabase is not configured.");

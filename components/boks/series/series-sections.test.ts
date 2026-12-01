@@ -20,7 +20,7 @@ describe("a series section's own address", () => {
 
   it("names a real section, and previews from link-only storage as a wide JPEG", () => {
     for (const page of seriesSectionPages) {
-      expect(seriesCollections.map((collection) => collection.id)).toContain(page.collection);
+      expect(seriesCollections().map((collection) => collection.id)).toContain(page.collection);
       expect(page.share.image).toMatch(/^\/l\/[A-Za-z0-9_-]{22,}\/f\/[a-z0-9-]+-share\.jpg$/);
       expect(page.share.description.length).toBeLessThanOrEqual(200);
       expect(`${page.share.title} ${page.share.description}`).not.toMatch(/—/);

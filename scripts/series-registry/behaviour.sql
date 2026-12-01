@@ -62,6 +62,26 @@ begin
   perform pg_temp.ok((select state from public.series where id = v_new) = 'published', 'and is published, as its work is');
   perform pg_temp.ok((select state = 'withdrawn' and replaced_by = v_new from public.series where id = v_row.id), 'the old one is withdrawn, replaced by the new');
 
+  -- The shelf's order: a reader cannot touch it; the admin moves a section and the registry follows.
+  perform pg_temp.login(v_reader);
+  begin perform public.boks_admin_set_series_section_order(array['halloween']); v_failed := false; exception when others then v_failed := true; end;
+  perform pg_temp.ok(v_failed, 'a reader cannot reorder the shelf');
+  begin perform public.boks_admin_series_sections(); v_failed := false; exception when others then v_failed := true; end;
+  perform pg_temp.ok(v_failed, 'a reader cannot list the sections');
+  perform pg_temp.login(v_admin);
+  declare
+    v_ids text[];
+    v_order text[];
+  begin
+    select array_agg(x ->> 'id' order by ord) into v_ids from jsonb_array_elements(public.boks_admin_series_sections()) with ordinality as e(x, ord);
+    perform pg_temp.ok(cardinality(v_ids) >= 2, format('the admin sees the sections (%s)', cardinality(v_ids)));
+    v_ids := array[v_ids[cardinality(v_ids)]] || v_ids[1:cardinality(v_ids) - 1];
+    perform public.boks_admin_set_series_section_order(v_ids);
+    select array_agg(x ->> 'id' order by (x ->> 'position')::int) into v_order
+      from jsonb_array_elements(public.get_boks_series_registry() -> 'sections') x where x ->> 'position' is not null;
+    perform pg_temp.ok(v_order = v_ids, 'the last section moved to the top, the registry says so');
+  end;
+
   -- A work that only gets ready: by its link only.
   select * into v_work from public.author_space_works where series_piece is null limit 1;
   if v_work.id is not null then

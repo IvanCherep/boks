@@ -535,8 +535,8 @@ check that it works.
    player, or a raised zone landing on another zone of the picture), give the
    picture fewer lines or lay its zones out again; do not lower `textScale`
    to squeeze it in.
-9. **Register it** in `components/boks/poetry/poems.ts` against the boks id.
-   One line. The sandbox lists it, the feed offers it, and the finale is
+9. **Register it** in the Series registry against the boks id
+   (`docs/series-registry.md`, "Registering a Series by hand"). One row. The sandbox lists it, the feed offers it, and the finale is
    shared, so a new poem has nothing to add there.
 10. **Look at it** at phone size in WebKit (§6) - the tests cannot tell whether
    words sit on a face. A zone the player had to rescue carries
@@ -798,13 +798,13 @@ Finishing a piece therefore has one more step:
 
 1. A cover: a frame of the piece's own art, downsized -
    `cwebp -q 80 -m 6 -sharp_yuv -resize 720 0 <frame>.png -o public/series/<name>.webp`.
-2. One entry in `components/boks/series/series-catalogue.ts`: format,
-   language, cover and focus, duration, scene and moment counts, premiere date.
+2. Its row in the Series registry (`public.series`): format, language, cover
+   and focus, duration, scene and moment counts, premiere date.
    Illustrated reader covers always use white wordmarks and controls. The
    upper browser edge stays black; the lower edge follows the interface theme.
    Neither colour depends on the piece's artwork.
 
-A **collection** (`seriesCollections` in the same file) puts a few
+A **collection** (a `series_shelf_sections` row with its own `story_ids`) puts a few
 pieces first on the shelf, in a set order. A seasonal one is up between two
 days of the reader's own calendar: Halloween is Poe, Dickinson, Hardy, 17
 October to 2 November. A poet's section has no `until` and stays: Алексей

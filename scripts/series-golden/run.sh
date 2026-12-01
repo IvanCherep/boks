@@ -28,6 +28,10 @@ for d in public/poetry/*/; do
   mkdir -p "$G/link-only/$t" && cp "$d/manifest.json" "$G/link-only/$t/"
 done
 
+# The Series registry from production, as deploy/release.sh takes it.
+anon=$(ssh boks-app 'sed -n "s/^ANON_KEY=//p" /opt/boks/.env' 2>/dev/null)
+BOKS_ANON_KEY="$anon" npx tsx --tsconfig tsconfig.json scripts/series-registry/snapshot.mts || echo "No registry snapshot: the /l/ pages captured here do not need it."
+
 # The production build, as deploy/release.sh makes it.
 mv wrangler.jsonc wrangler.jsonc.golden-off
 trap 'mv wrangler.jsonc.golden-off wrangler.jsonc 2>/dev/null || true; kill $(jobs -p) 2>/dev/null || true' EXIT

@@ -70,7 +70,7 @@ export function PoetrySandbox() {
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
-      Promise.all(sandboxPoems.map(loadPoemManifest)).then((items) => { setManifests(items); setError(""); }, (reason: Error) =>
+      Promise.all(sandboxPoems().map(loadPoemManifest)).then((items) => { setManifests(items); setError(""); }, (reason: Error) =>
         setError(reason.message)
       );
     }, 0);
@@ -124,7 +124,7 @@ export function PoetrySandbox() {
       ))}
 
       <section className="studio-editorial-section"><h2>{t.workshop}</h2><div className="studio-link-rows">{manifests.filter(manifest => manifest.id !== selected?.id).map(manifest => <button type="button" key={manifest.id} onClick={() => { setSelectedId(manifest.id); window.scrollTo({ top: 0 }); }}><span><strong>{manifest.title}</strong><small>{manifest.author} · {manifest.timingMode === "forced-alignment" ? t.alignedTimings : t.draftTimings}{manifest.id.startsWith("farewell-russia") ? t.notPublic : ""}</small></span><span>↗</span></button>)}</div></section>
-      {open && <ImmersivePoem manifest={open} coverArtwork={seriesPieces.find(piece => poemManifestFor(piece.storyId) === open.audio.replace(/[^/]+$/, "manifest.json"))?.cover} onClose={close} recording={recording} />}
+      {open && <ImmersivePoem manifest={open} coverArtwork={seriesPieces().find(piece => poemManifestFor(piece.storyId) === open.audio.replace(/[^/]+$/, "manifest.json"))?.cover} onClose={close} recording={recording} />}
     </section>
   );
 }

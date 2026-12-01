@@ -190,7 +190,7 @@ pages too, and Studio says while typing whether an address is free.
 The author changes it themselves: Workshop → «изменить адрес» (My page). No
 hand work follows: `/@old` and `/a/old/photo` lead to the new address, the
 previews and story cards are drawn from the current name, the shelf places a
-section by its Series (`seriesShelfPrints`), and the old name stays the
+section by the author's page (`series_shelf_sections`), and the old name stays the
 author's so nobody else can take it. Only files the team made by hand (share
 card pictures with a name drawn in) would need redoing.
 

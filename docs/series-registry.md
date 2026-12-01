@@ -64,13 +64,45 @@ Every step leaves the site exactly as it was; the golden frames
    Series before it, `replaced_by`). `scripts/series-registry/behaviour.sql`
    exercises all of it against a local database in a transaction it rolls
    back.
+5. **Classics leave the code** (2026-12-02, migration `20261202120000`).
+   `poems.ts` and `series-catalogue.ts` list nothing: the registry is the
+   only list of Series, and `series_shelf_sections` the only list of the
+   sections above the shelf and their order (Studio → All Series → Sections
+   on the shelf; an author's section is tied to their page, so a new @handle
+   keeps its place). Each release takes the registry as the site serves it
+   (`scripts/series-registry/snapshot.mts`) into the build
+   (`registry-snapshot.ts`, not in git), so the first paint and the server
+   (link previews, curtains) know every Series at once; the live answer
+   replaces it in the browser. Tests use `registry-fixture.json` (the code
+   lists of 2026-12-02, fake folders for living authors). The old lists are
+   kept, outside git, in `~/boks-secrets/series-registry/code-lists-2026-12-02.json`.
 4. **New Series as revisions**: `series/<id>/r<n>/`, immutable, an edit is a
    new revision and the registry points at it; rollback is pointing back.
    Old `/l/<token>` links keep working for ever.
-5. **Classics leave the code**: their rows in `poems.ts` and
-   `series-catalogue.ts` go, the registry is the only list.
 6. **Object storage and CDN** (Selectel S3) for media, when the server's
    disk or the catalogue's size asks for it (a Series is about 4 MB).
+
+## Registering a Series by hand
+
+An author's Series published from their page registers itself. Anything
+else - a classic in `public/poetry/<slug>/`, a piece the team publishes for an
+author - is one row, from a scratch SQL file through `deploy/sql.sh` (dry run
+first, then `--apply`). The bok must be published first.
+
+```sql
+insert into public.series (bok_id, format, storage, storage_key, state, language,
+  title, author_name, duration_seconds, scenes, moments, cover, cover_focus, premiered_on, note)
+values ('<bok id>', 'poem', 'public', 'poetry/<slug>', 'published', 'ru',
+  '<title>', '<author>', <seconds>, <pictures>, 0, '/series/<name>.webp', '50% 40%', current_date,
+  'registered by hand');
+-- a living author's: storage 'link-only', storage_key '<token>', cover '/l/<token>/f/cover.webp'
+```
+
+The site shows it on the next page load; the next release puts it in the
+snapshot. A section of its own: a `series_shelf_sections` row with
+`story_ids` in their order (`from_day`, `until_day` for a season). Check
+with `npx tsx --tsconfig tsconfig.json scripts/series-registry/backfill.mts --check`
+and `npm run check:poems`.
 
 ## States
 

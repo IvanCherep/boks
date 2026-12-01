@@ -6,7 +6,7 @@ import { getBokArtwork, getBokPosterArtwork } from "@/components/boks/reader/bok
 
 describe("share poster artwork", () => {
   it("has a WebP and a renderer-compatible JPEG for every registered cover", () => {
-    const bokIds = new Set([...seriesPieces.map(piece => piece.storyId), ...Object.keys(catalogueBokArtwork)]);
+    const bokIds = new Set([...seriesPieces().map(piece => piece.storyId), ...Object.keys(catalogueBokArtwork)]);
     for (const bokId of bokIds) {
       const cover = `public${getBokArtwork({ id: bokId })}`;
       const poster = `public${getBokPosterArtwork(bokId)}`;

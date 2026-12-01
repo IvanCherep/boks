@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { linkOnlyCover, linkOnlyFilePath } from "@/lib/boks/link-only";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
+import { seriesSnapshot } from "@/components/boks/series/registry-snapshot";
 
 /**
  * Authors' own Series sections, read from the database (`get_boks_series_shelf_authors`,
@@ -126,17 +127,35 @@ export type RegistryPiece = {
   manifest: string | null;
 };
 
+/**
+ * A section drawn above the shelf (`series_shelf_sections`): made by hand
+ * with its own pieces and days (Halloween; a poet's section), or an author's
+ * own section, placed. `position` orders the shelf from the top.
+ */
+export type RegistrySection = {
+  id: string;
+  title?: string;
+  author?: { handle: string; name: string; photo: string | null };
+  storyIds?: readonly string[];
+  from: string;
+  until?: string;
+  position: number | null;
+};
+
 export type SeriesRegistry = {
   pieces: ReadonlyMap<string, RegistryPiece>;
   /** Boks whose Series the team hid: read as ordinary texts. */
   hidden: ReadonlySet<string>;
+  sections: readonly RegistrySection[];
 };
 
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const manifestShape = /^\/(?:l\/[A-Za-z0-9_-]{22,64}\/f|poetry\/[a-z0-9-]+)\/manifest\.json$/;
 const coverShape = /^\/[A-Za-z0-9_./-]{3,160}$/;
 
-const emptyRegistry: SeriesRegistry = { pieces: new Map(), hidden: new Set() };
+const emptyRegistry: SeriesRegistry = { pieces: new Map(), hidden: new Set(), sections: [] };
+const dayShape = /^\d{4}-\d{2}-\d{2}$/;
+const sectionShape = /^[a-z0-9-]{2,60}$/;
 
 /** The answer, checked: nothing reaches a URL unless it has the expected shape. */
 export function readSeriesRegistry(answer: unknown): SeriesRegistry {
@@ -168,10 +187,32 @@ export function readSeriesRegistry(answer: unknown): SeriesRegistry {
   }
   const hidden = new Set((Array.isArray(raw.hidden) ? raw.hidden : []).map(String).filter((id) => uuidShape.test(id)));
   for (const id of hidden) pieces.delete(id);
-  return { pieces, hidden };
+  const sections: RegistrySection[] = [];
+  for (const item of Array.isArray((raw as { sections?: unknown }).sections) ? ((raw as { sections: Record<string, unknown>[] }).sections) : []) {
+    const id = String(item?.id ?? "");
+    if (!sectionShape.test(id)) continue;
+    const author = item.author as { handle?: unknown; name?: unknown; photo?: unknown } | null | undefined;
+    const handle = typeof author?.handle === "string" && handleShape.test(author.handle) ? author.handle : null;
+    sections.push({
+      id,
+      title: typeof item.title === "string" && item.title.trim() ? item.title.trim() : undefined,
+      author: handle ? {
+        handle,
+        name: typeof author?.name === "string" && author.name.trim() ? author.name.trim() : `@${handle}`,
+        photo: typeof author?.photo === "string" && coverShape.test(author.photo) ? author.photo : null,
+      } : undefined,
+      storyIds: Array.isArray(item.storyIds) ? item.storyIds.map(String).filter((story) => uuidShape.test(story)) : undefined,
+      from: dayShape.test(String(item.from ?? "")) ? String(item.from) : "2000-01-01",
+      until: dayShape.test(String(item.until ?? "")) ? String(item.until) : undefined,
+      position: typeof item.position === "number" && Number.isInteger(item.position) && item.position >= 0 ? item.position : null,
+    });
+  }
+  return { pieces, hidden, sections };
 }
 
-let registry: SeriesRegistry = emptyRegistry;
+/** What this build knew: the snapshot, until the live answer replaces it. */
+const builtRegistry: SeriesRegistry = readSeriesRegistry(seriesSnapshot);
+let registry: SeriesRegistry = builtRegistry;
 
 /** Replaces what is known of the registry (the loader, and tests). Notifies with the next `setLiveSeries`. */
 export function setSeriesRegistry(next: SeriesRegistry) {
@@ -246,7 +287,8 @@ export function loadLiveSeries(): Promise<readonly LiveSeriesSection[]> {
         ),
       ]);
       if (answer.error) throw answer.error;
-      setSeriesRegistry(offered.error ? emptyRegistry : readSeriesRegistry(offered.data));
+      // No answer: what this build knew stands.
+      if (!offered.error) setSeriesRegistry(readSeriesRegistry(offered.data));
       setLiveSeries(readLiveSeries(answer.data));
       return sections;
     } catch {
@@ -267,7 +309,7 @@ function subscribe(listener: () => void) {
 /** Re-renders when the sections arrive; `ready` is false until then. */
 export function useLiveSeries(): { sections: readonly LiveSeriesSection[]; registry: SeriesRegistry; ready: boolean } {
   const current = useSyncExternalStore(subscribe, () => sections, () => sections);
-  const offered = useSyncExternalStore(subscribe, () => registry, () => emptyRegistry);
+  const offered = useSyncExternalStore(subscribe, () => registry, () => builtRegistry);
   const done = useSyncExternalStore(subscribe, () => status === "ready" || status === "failed", () => false);
   return { sections: current, registry: offered, ready: done };
 }

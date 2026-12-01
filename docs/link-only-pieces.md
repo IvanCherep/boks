@@ -98,25 +98,22 @@ folder whose manifest a bok points at:
 2. Insert the bok and its `bok_rights` row (the note names the author's
    permission and the date) with a fixed id, from a scratch SQL file: the
    text is the author's too, so the SQL does not go in the repository.
-3. Register `"<bok id>": "/l/<token>/f/manifest.json"` in
-   `components/boks/poetry/poems.ts`, and the shelf entry with its cover in
-   `components/boks/series/series-catalogue.ts`. The cover is a frame of our
-   own illustration and lives in `public/series/` as usual. The shelf test
-   cannot read a manifest in storage, so it checks only the address; check the
-   duration and scene count against the manifest when the folder is made.
+3. Register it in the Series registry: one `public.series` row with
+   `storage 'link-only'` and the token (`docs/series-registry.md`,
+   "Registering a Series by hand"). Check the duration and scene count
+   against the manifest when the folder is made.
 
 **Or let the author publish it onto the shelf himself (2026-11-18).** For a
 page the team prepares in Studio, mark it `author_spaces.series_shelf = true`
 and give each work its shelf card (`author_space_works.series_card`:
 `{"seconds", "scenes", "moments", "focus"}` from the manifest), from a scratch
-SQL file. Nothing goes into `poems.ts` or `series-catalogue.ts`: the moment
+SQL file. Nothing is registered by hand: the moment
 the owner presses Publish in the cabinet, `get_boks_series_shelf_authors()`
 (migration `20261118170000`) returns his published works with their Series,
 in his page order, and `components/boks/series/live-series.ts` puts them as
 his own section on the shelf and makes the feed open them as Series. Where:
-`seriesShelfOrder` in `series-catalogue.ts` if he is listed there (with his
-folders' fingerprints in `seriesShelfPrints`, so a new @handle does not move
-him); otherwise, by default since 2026-11-23, at the bottom of the authors,
+the place Studio gave his section (All Series → Sections on the shelf; tied
+to his page, so a new @handle does not move him); otherwise, by default since 2026-11-23, at the bottom of the authors,
 after the last listed section, newcomers in the order they published. Hiding a work in the cabinet takes it off at once.
 Only published works of a published page are returned, so an unpublished
 token never leaves the database. The section photo is the page's photo.

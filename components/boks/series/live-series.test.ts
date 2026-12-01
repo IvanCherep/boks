@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { liveSeriesManifestFor, liveSeriesPieceFor, readLiveSeries, setLiveSeries } from "./live-series";
-import { activeCollections, arrangeSeriesShelf, liveCollections, withLivePieces, publishedSeriesShelf, seriesCollections, seriesPieceFor, seriesPieces, seriesShelfOrder, seriesShelfPrints, shelfSections, tokenPrint } from "./series-catalogue";
+import { activeCollections, arrangeSeriesShelf, liveCollections, withLivePieces, publishedSeriesShelf, seriesCollections, seriesPieceFor, seriesPieces, seriesShelfOrder, shelfSections, tokenPrint } from "./series-catalogue";
 import { poemManifestFor } from "@/components/boks/poetry/poems";
 
 const bokA = "11111111-1111-4111-8111-111111111111";
@@ -51,7 +51,7 @@ describe("live Series sections", () => {
   });
 
   it("never overrides a piece registered in code", () => {
-    const registered = seriesPieces[0];
+    const registered = seriesPieces()[0];
     setLiveSeries(readLiveSeries([{ handle: "someone", name: "S", pieces: [{ bokId: registered.storyId, token: tokenA, title: "Other" }] }]));
     expect(seriesPieceFor(registered.storyId)?.title).toBe(registered.title);
     expect(poemManifestFor(registered.storyId)).not.toBe(`/l/${tokenA}/f/manifest.json`);
@@ -60,11 +60,11 @@ describe("live Series sections", () => {
   it("draws the author's section first on the shelf, above the sections in code", () => {
     const sections = readLiveSeries(answer);
     setLiveSeries(sections);
-    const registry = [...seriesPieces, ...sections.flatMap((section) => section.pieces)];
+    const registry = [...seriesPieces(), ...sections.flatMap((section) => section.pieces)];
     const catalogue = new Map(registry.map((piece) => [piece.storyId, { title: piece.title, authorName: piece.author }]));
     const shelf = publishedSeriesShelf(catalogue, [], new Set(), registry);
     const live = liveCollections(sections);
-    const arranged = arrangeSeriesShelf(shelf, [...live, ...seriesCollections.filter((collection) => !collection.until)], null);
+    const arranged = arrangeSeriesShelf(shelf, [...live, ...seriesCollections().filter((collection) => !collection.until)], null);
     expect(arranged.collections[0].id).toBe("author-vodennikov");
     expect(arranged.collections[0].pieces.map((piece) => piece.storyId)).toEqual([bokB, bokA]);
     expect(arranged.collections[0].collection.author?.name).toBe("Дмитрий Воденников");
@@ -74,7 +74,7 @@ describe("live Series sections", () => {
   it("keeps an author's own section with a single published piece", () => {
     const sections = readLiveSeries([{ ...answer[0], pieces: [answer[0].pieces[0]] }]);
     setLiveSeries(sections);
-    const registry = [...seriesPieces, ...sections[0].pieces];
+    const registry = [...seriesPieces(), ...sections[0].pieces];
     const catalogue = new Map(registry.map((piece) => [piece.storyId, { title: piece.title, authorName: piece.author }]));
     const arranged = arrangeSeriesShelf(publishedSeriesShelf(catalogue, [], new Set(), registry), liveCollections(sections), null);
     expect(arranged.collections[0]?.id).toBe("author-vodennikov");
@@ -89,7 +89,7 @@ describe("live Series sections", () => {
   it("adds a Series the author published from their page to their section in code, after the listed ones", () => {
     const sections = readLiveSeries([{ handle: "prokhorov", name: "Алексей Прохоров", pieces: answer[0].pieces }]);
     setLiveSeries(sections);
-    const inCode = seriesCollections.filter((collection) => !collection.until);
+    const inCode = seriesCollections().filter((collection) => !collection.until);
     const merged = withLivePieces(inCode, sections);
     const prokhorov = merged.find((collection) => collection.id === "prokhorov")!;
     const listed = inCode.find((collection) => collection.id === "prokhorov")!.storyIds;
@@ -114,7 +114,7 @@ describe("live Series sections", () => {
       ...answer,
     ]);
     setLiveSeries(sections);
-    const registry = [...seriesPieces, ...sections.flatMap((section) => section.pieces)];
+    const registry = [...seriesPieces(), ...sections.flatMap((section) => section.pieces)];
     const catalogue = new Map(registry.map((piece) => [piece.storyId, { title: piece.title, authorName: piece.author }]));
     const shelf = publishedSeriesShelf(catalogue, [], new Set(), registry);
     const arranged = arrangeSeriesShelf(shelf, shelfSections(liveCollections(sections), activeCollections(new Date("2026-11-21T12:00:00Z"))), null);
@@ -160,13 +160,12 @@ describe("live Series sections", () => {
     expect(order([one, ...renamed]).at(-1)).toBe("author-newcomer");
     expect(order([two, one, ...renamed]).slice(-2)).toEqual(["author-newcomer", "author-later"]);
   });
-  it("puts the next listed author after Август, by the shelf's own fingerprints", () => {
-    // The real list: a section whose Series folders match an author's prints takes that author's place.
-    const sorokin = seriesShelfPrints["author-sorokin"];
-    const avgustAt = seriesShelfOrder.indexOf("author-avgust");
+  it("puts the next listed author after Август, in the registry's order", () => {
+    // The shelf's order is the registry's (series_shelf_sections.position):
+    // an author's section is tied to their page there, so a new @handle keeps its place.
+    const avgustAt = seriesShelfOrder().indexOf("author-avgust");
     expect(avgustAt).toBeGreaterThanOrEqual(0);
-    expect(seriesShelfOrder[avgustAt + 1]).toBe("author-sorokin");
-    expect(sorokin).toHaveLength(5);
-    expect(new Set(Object.values(seriesShelfPrints).flat()).size).toBe(Object.values(seriesShelfPrints).flat().length);
+    expect(seriesShelfOrder()[avgustAt + 1]).toBe("author-sorokin");
+    expect(new Set(seriesShelfOrder()).size).toBe(seriesShelfOrder().length);
   });
 });

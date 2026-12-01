@@ -134,9 +134,9 @@ assets plus registry lines, released as code:
 1. Produce it: `docs/reading-formats.md` §3 (cinema) or §4 "Adding a poem",
    audio by `docs/media-generation.md`. Loudness rules matter: the voice at
    -22 LUFS, the theme 13 dB under it.
-2. Register it (`components/boks/poetry/poems.ts`, or `components/boks/cinema/series.ts` for cinema) and
-   add the shelf entry and cover (`components/boks/series/series-catalogue.ts`,
-   `public/series/<name>.webp`), §5 of the same doc.
+2. Register it: one row in `public.series` (`docs/series-registry.md`,
+   "Registering a Series by hand"), with its cover in `public/series/<name>.webp`.
+   Cinema also needs its narration and scenes in `components/boks/cinema/`.
 3. Optionally a hand-made link-preview cover: `public/share/art/<name>.jpg`
    and a crop in `lib/boks/curtain.tsx` (`curtainPosition`).
 4. `npm run check` (the series tests catch a missing cover, a wrong duration,

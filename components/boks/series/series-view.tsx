@@ -84,7 +84,7 @@ const filterMessages = defineMessages({ title: "Series languages", hint: "Choose
 let catalogueAnswer: Promise<CatalogueAnswer> | null = null;
 
 function loadCatalogueOnce() {
-  catalogueAnswer ??= loadSeriesBoks(seriesPieces.map((piece) => piece.storyId)).catch(() => {
+  catalogueAnswer ??= loadSeriesBoks(seriesPieces().map((piece) => piece.storyId)).catch(() => {
     catalogueAnswer = null;
     return null;
   });
@@ -353,7 +353,7 @@ function SeriesCollectionRow({
   // An author's own section (from the database) is recorded in the Series recorder, in the author's voice.
   const noteKey = collectionNotes[id] ?? (collection.title ? "prokhorovNote" : undefined);
   const note = noteKey ? collectionWords[noteKey] : null;
-  const author = collection.author ?? seriesCollections.find((entry) => entry.id === id)?.author;
+  const author = collection.author ?? seriesCollections().find((entry) => entry.id === id)?.author;
   // Inside the button only phrasing content is allowed, so no h2 or p there.
   const linked = Boolean(author && onOpenAuthor);
   const Title = linked ? "span" : "h2";
