@@ -1,4 +1,5 @@
 import type { PoemManifest } from "@/lib/boks/poetry/manifest";
+import { readPoemManifest } from "@/lib/boks/poetry/format-version";
 import { liveSeriesManifestFor } from "@/components/boks/series/live-series";
 
 /**
@@ -141,7 +142,7 @@ export async function loadPoemManifest(url: string): Promise<PoemManifest> {
   try {
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) throw new Error(`Poem manifest ${url}: ${response.status}`);
-    return (await response.json()) as PoemManifest;
+    return readPoemManifest(await response.json());
   } finally {
     clearTimeout(timeout);
   }

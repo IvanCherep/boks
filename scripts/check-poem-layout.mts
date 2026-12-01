@@ -19,13 +19,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { sandboxPoems } from "@/components/boks/poetry/poems";
 import type { PoemManifest } from "@/lib/boks/poetry/manifest";
+import { readPoemManifest } from "@/lib/boks/poetry/format-version";
 import { stanzaFitProblems } from "@/lib/boks/poetry/stanza-fit";
 
 const base = (process.env.BOKS_POEMS_BASE ?? "https://tryboks.com").replace(/\/+$/, "");
 
 async function load(source: string): Promise<PoemManifest> {
-  if (existsSync(source)) return JSON.parse(readFileSync(source, "utf8"));
-  if (source.startsWith("/poetry/") && existsSync(`public${source}`)) return JSON.parse(readFileSync(`public${source}`, "utf8"));
+  if (existsSync(source)) return readPoemManifest(JSON.parse(readFileSync(source, "utf8")));
+  if (source.startsWith("/poetry/") && existsSync(`public${source}`)) return readPoemManifest(JSON.parse(readFileSync(`public${source}`, "utf8")));
   const url = /^[A-Za-z0-9_-]{22,64}$/.test(source)
     ? `${base}/l/${source}/f/manifest.json`
     : source.startsWith("/")
@@ -33,7 +34,7 @@ async function load(source: string): Promise<PoemManifest> {
       : source;
   const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  return (await response.json()) as PoemManifest;
+  return readPoemManifest(await response.json());
 }
 
 const sources = process.argv.slice(2).length ? process.argv.slice(2) : [...new Set(sandboxPoems)];

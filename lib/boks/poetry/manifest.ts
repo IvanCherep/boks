@@ -87,6 +87,11 @@ export type PoemLine = {
 };
 
 export type PoemManifest = {
+  /**
+   * The format this manifest was written in (`format-version.ts`). Left out
+   * by every manifest written before 2026-12-01: that is version 1.
+   */
+  formatVersion?: number;
   id: string;
   title: string;
   author: string;

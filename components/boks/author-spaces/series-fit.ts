@@ -1,5 +1,6 @@
 import { linkOnlyFilePath } from "@/lib/boks/link-only";
 import type { PoemManifest } from "@/lib/boks/poetry/manifest";
+import { readPoemManifest } from "@/lib/boks/poetry/format-version";
 import { stanzaFitProblems } from "@/lib/boks/poetry/stanza-fit";
 
 /**
@@ -19,7 +20,7 @@ export async function seriesFitProblems(link: string): Promise<string[]> {
   try {
     const response = await fetch(linkOnlyFilePath(token, "manifest.json"), { cache: "no-store" });
     if (!response.ok) return [];
-    manifest = (await response.json()) as PoemManifest;
+    manifest = readPoemManifest(await response.json());
   } catch {
     // Unreadable here: the database still checks the address, and the
     // release checks the manifest again before it reaches the shelf.

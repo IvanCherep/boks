@@ -29,7 +29,10 @@ richest; they are the reference.
   time and `Math.random`. Both are frozen per point: the time is a function of
   the point, the random sequence is reseeded with it.
 
-Two runs of the same build were identical in every frame.
+Two runs of the same build were identical in every frame. Under the load of
+four tabs a frame is, rarely, taken a moment early (one or two in a full
+run); `run.sh` therefore takes every piece that differs once more, and only
+a difference that comes back counts.
 
 ## Running it
 

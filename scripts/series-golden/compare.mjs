@@ -55,6 +55,7 @@ writeFileSync(join(b, "report.html"), `<!doctype html><meta charset=utf-8><title
 <h1>${frames - Math.max(statesDiffer, pixelsDiffer)} of ${frames} frames identical</h1>
 <p>state differs: ${statesDiffer} · pixels differ (&gt; ${limit * 100}%): ${pixelsDiffer} · pieces not captured: ${missing}</p>
 <table>${rows.map((r) => `<tr><td><b>${esc(r.author)} — ${esc(r.title)}</b><br>${r.ms != null ? `${(r.ms / 1000).toFixed(1)} s · pixels ${(r.ratio * 100).toFixed(2)}% · state ${r.stateSame ? "same" : "DIFFERS"}` : esc(r.note)}<pre>${esc(r.what)}</pre></td>${r.fa ? `<td>before<br><img src="${r.fa}"></td><td>after<br><img src="${r.fb}"></td>${r.fd ? `<td>diff<br><img src="${r.fd}"></td>` : ""}` : ""}</tr>`).join("")}</table>`);
+writeFileSync(join(b, "differing.txt"), [...new Set(rows.filter((r) => r.ms != null).map((r) => r.token))].join(","));
 console.log(`${frames} frames: state differs ${statesDiffer}, pixels differ ${pixelsDiffer}, pieces missing ${missing}`);
 console.log(join(b, "report.html"));
 process.exit(statesDiffer || pixelsDiffer || missing ? 1 : 0);

@@ -37,13 +37,15 @@ rights move.
 Every step leaves the site exactly as it was; the golden frames
 (`docs/series-golden.md`) and the registry check prove it before release.
 
-0. **Golden frames** of every Series, Воденников densely, as the reference.
-1. **The registry table** `public.series`, filled from the three places by
+0. **Golden frames** (done 2026-12-01, 1 172 frames) of every Series, Воденников densely, as the reference.
+1. **The registry table** (live 2026-12-01) `public.series`, filled from the three places by
    `scripts/series-registry/backfill.mts` (SQL kept in `~/boks-secrets`, it
    names unpublished links). `backfill.mts --check` compares it with what
    the site shows. Nothing reads it yet.
-2. **Format version.** A manifest without `formatVersion` is version 1. New
-   manifests write it. No stored file is ever rewritten; when the format
+2. **Format version** (done 2026-12-01, `lib/boks/poetry/format-version.ts`).
+   Every manifest is read through `readPoemManifest`: without
+   `formatVersion` it is version 1, a newer one than the player knows is
+   refused. New manifests write it. No stored file is ever rewritten; when the format
    changes, the player reads old versions through a pure, tested upgrade.
    Effects that change behaviour get a new name (`rain@2`); old pieces keep
    the old one.
