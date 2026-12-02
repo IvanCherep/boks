@@ -96,8 +96,11 @@ _Avoid_: anonymous user, visitor
 A permanent, email-verified identity that can like, comment, follow and publish.
 _Avoid_: profile, member, user
 
+**Reader profile**:
+What a person is to other readers (ADR 0018): first and last name, the place they live, optional literary interests, a house avatar, and whether their likes are shown. Signs comments and makes the reader's page `/r/<handle>`. **Complete** when there is a name and a place; an author's name is their author page's name. Stored in `reader_profiles`, resolved by `boks_reader_identities`.
+
 **Handle**:
-An account's unique public `@name`, the only way a person is identified anywhere in the product.
+An account's unique public `@name`: the address of a person (their reader page `/r/<handle>`, their author page `/@handle`). Comments are signed with the reader profile's name, not the handle (ADR 0018).
 _Avoid_: nickname, username, display name
 
 **Author**:
@@ -280,6 +283,7 @@ Names that predate this glossary and stay for compatibility (see `docs/adr/0007-
 | `Story`, `storyId`, `stories` (browser types, event payload) | Bok |
 | `author_name` / `authorName` | Byline |
 | `p_display_name`, `displayName` in some RPC results | Handle (the argument is accepted and ignored) |
-| `visitor_handle`, `visitorName` on comments | Handle |
+| `visitor_handle` on comments | Handle |
+| `visitorName`, `visitorDisplayName` on comments | Reader profile name (the handle when there is none) |
 | `strategy`, `strategies/` | Algorithm (the code contract one algorithm implements) |
 | status `archived` / `rejected` | Archived bok / refused submission |

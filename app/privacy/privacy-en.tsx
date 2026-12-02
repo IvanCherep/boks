@@ -3,13 +3,13 @@ import { supportEmail, supportMailto } from "@/lib/boks/contact";
 
 export const privacyEn: Omit<LegalDocumentProps, "page" | "language"> = {
   title: "Privacy",
-  effective: "Effective November 23, 2026",
+  effective: "Effective December 2, 2026",
   intro: "Who processes data in boks, which data and on what basis, what others can see, and how to ask for a copy, a correction or deletion. The policy covers readers and authors alike.",
   highlights: [
     { title: "Where data is kept", body: "Only in Russia: the boks database is in Moscow, and data is not transferred abroad." },
     {
       title: "What others see",
-      body: "Public comments and your @nickname, published texts and their bylines. An author page also shows a name and photo if you added them.",
+      body: "Your reader page (name, last name, where you live, interests and, if you allow it, the boks you liked), public comments, your @nickname, published texts and their bylines. An author page also shows a name and photo if you added them.",
     },
     {
       title: "Managing your data",
@@ -42,6 +42,12 @@ export const privacyEn: Omit<LegalDocumentProps, "page" | "language"> = {
           which starts from the part of your email before the @ and can be changed in Settings. Also the reading
           languages you choose and when you accepted the <a href="/terms">Terms</a>. If you publish, your author page
           keeps a name and photo if you added them.
+        </p>
+        <p>
+          <strong>Your reader profile:</strong> your first and last name, where you live (a city, a village or a
+          region, as you wrote it), literary interests if you wrote any, the boks avatar you chose and whether to show
+          the boks you liked. Commenting needs a name, a last name and a place. Readers do not upload photos; an
+          author may show the photo from their published author page.
         </p>
         <p>
           <strong>What you do in the reader:</strong> which boks you were shown and opened, how long each was on
@@ -136,9 +142,11 @@ export const privacyEn: Omit<LegalDocumentProps, "page" | "language"> = {
       id: "visible",
       title: "What others can see",
       body: <p>
-        Other readers can see your @nickname and your public comments, the texts you publish and their bylines. An
-        author page also shows a name and photo if you added them. Your email, likes, follows and reading activity
-        are not visible.
+        Other readers can see your @nickname and your public comments, the texts you publish and their bylines.
+        Comments are signed with your name and last name and the avatar you chose. Your reader page shows your name,
+        last name, where you live, your literary interests, since when you read boks and, if you allow it in your
+        profile, the boks you liked. An author page also shows a name and photo if you added them. Your email,
+        follows and reading activity are not visible. Reader pages are not shown to search engines.
       </p>,
     },
     {

@@ -1,0 +1,269 @@
+/*
+ * The reader's profile (ADR 0018): the page, the form, the invitation and the
+ * avatar circle every surface shares. The page is always night: its art is.
+ * Layout follows the Boks Pass handoff (2026-12-02): a full-bleed scene, the
+ * portrait in a gilt ring, the name in Source Serif, cards of dark glass.
+ */
+
+/* ------------------------------------------------------------ the circle */
+
+.reader-avatar {
+  --ring: #d9b46a;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #f6e7c4, #d8b77a 58%, #a9803f);
+  color: #4a2b14;
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+.reader-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Every author photo in the house is black and white. */
+.reader-avatar--photo img { filter: grayscale(1) brightness(.94); }
+.reader-avatar--small { width: 34px; height: 34px; font-size: 14px; letter-spacing: -.02em; }
+.reader-avatar--large { width: 100%; height: 100%; font-size: clamp(38px, 9vw, 64px); }
+.reader-avatar--initials { background: radial-gradient(circle at 32% 28%, #3c3a5c, #241f3d 62%, #17132a); color: #f1d9a0; }
+
+/* In the comments: the circle replaces the letter, and leads to the page. */
+.comments-sheet .comment-person { display: contents; }
+.comments-sheet .comment-person-avatar { flex: none; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+.comments-sheet .comment-person-avatar:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.comments-sheet .comment-row--reply .reader-avatar--small { width: 26px; height: 26px; font-size: 11px; }
+.comments-sheet .comment-name {
+  padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: left;
+  font: 600 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow-wrap: anywhere;
+}
+.comments-sheet .comment-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+.comments-sheet .comment-name small { margin-left: 5px; font-weight: 400; color: var(--muted-foreground); }
+
+/* In the composer: an invitation where the text field would be. */
+.comments-sheet .comment-profile-gate {
+  display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center;
+  width: 100%; padding: 12px 14px; border: 1px solid color-mix(in srgb, #c79a4a 55%, transparent); border-radius: 16px;
+  background: linear-gradient(135deg, color-mix(in srgb, #c79a4a 16%, var(--background)), var(--background));
+  color: var(--foreground); text-align: left; cursor: pointer;
+  font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.comments-sheet .comment-profile-gate .reader-profile-gate__faces { grid-row: span 3; display: flex; }
+.comments-sheet .comment-profile-gate .reader-profile-gate__faces img { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--background); margin-left: -10px; }
+.comments-sheet .comment-profile-gate .reader-profile-gate__faces img:first-child { margin-left: 0; }
+.comments-sheet .comment-profile-gate strong { font-weight: 650; }
+.comments-sheet .comment-profile-gate span { color: var(--muted-foreground); font-size: 13px; }
+.comments-sheet .comment-profile-gate em { font-style: normal; font-weight: 600; color: #a5742a; }
+:root[data-theme="dark"] .comments-sheet .comment-profile-gate em { color: #e2bb72; }
+
+/* ------------------------------------------------------------ the page */
+
+.reader-profile {
+  position: fixed; inset: 0; z-index: 900; overflow-y: auto; overscroll-behavior: contain;
+  color: #fbf4e6; background: #15131f;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: reader-profile-in .32s ease-out both;
+}
+@keyframes reader-profile-in { from { opacity: 0; transform: scale(1.015); } to { opacity: 1; transform: none; } }
+.reader-profile__backdrop, .reader-profile__shade { position: fixed; inset: 0; pointer-events: none; }
+.reader-profile__backdrop picture { display: block; width: 100%; height: 100%; }
+.reader-profile__backdrop img { width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
+.reader-profile__shade {
+  background:
+    radial-gradient(ellipse 60% 46% at 50% 36%, transparent 0 40%, #120f1c40 100%),
+    linear-gradient(180deg, #120f1c99 0, transparent 22%, transparent 42%, #120f1ccc 72%, #120f1cf2 100%);
+}
+.reader-profile__shell {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  min-height: 100%; width: min(100%, 880px); margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 18px max(40px, env(safe-area-inset-bottom));
+}
+.reader-profile__header {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; width: 100%;
+  font-size: 14px; font-weight: 600; text-shadow: 0 1px 8px #0009;
+}
+.reader-profile__back, .reader-profile__edit {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px;
+  border: 1px solid #fff3; background: #17142580; color: inherit; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  cursor: pointer; font: inherit;
+}
+.reader-profile__back { width: 44px; border-radius: 50%; }
+.reader-profile__back svg { width: 22px; height: 22px; }
+.reader-profile__edit { padding: 0 16px; border-radius: 12px; background: #3a1d22cc; }
+.reader-profile__edit svg { width: 15px; height: 15px; }
+.reader-profile__back:focus-visible, .reader-profile__edit:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 2px; }
+.reader-profile__status { margin: 30vh 0 0; text-align: center; font-size: 15px; text-shadow: 0 1px 8px #000; }
+.reader-profile__status button { margin-top: 12px; padding: 10px 18px; border-radius: 12px; border: 1px solid #fff5; background: #0006; color: inherit; font: inherit; }
+
+.reader-profile__identity { display: flex; flex-direction: column; align-items: center; margin-top: clamp(28px, 9vh, 120px); text-align: center; }
+.reader-profile__portrait {
+  position: relative; width: clamp(150px, 38vw, 214px); aspect-ratio: 1; padding: 9px; border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 63%, #6d1427 64% 71%, transparent 72%),
+    conic-gradient(from 210deg, #8a5a1d, #f6dc95, #b98536, #fff0b8, #9b6a26, #f3d585, #8a5a1d);
+  box-shadow: 0 18px 50px #0009, 0 0 0 1px #2a1408, inset 0 0 0 1px #fff3;
+  animation: reader-profile-portrait .6s .1s cubic-bezier(.2, .8, .2, 1.2) both;
+}
+.reader-profile__portrait::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; box-shadow: inset 0 0 0 3px #6d1427, inset 0 0 22px #0006; pointer-events: none; }
+@keyframes reader-profile-portrait { from { opacity: 0; transform: scale(.86) translateY(10px); } to { opacity: 1; transform: none; } }
+.reader-profile__name {
+  margin: 20px 0 0; max-width: 100%; overflow-wrap: anywhere;
+  font: 700 clamp(34px, 7.2vw, 58px)/1.02 var(--font-serif), Georgia, serif; letter-spacing: -.035em;
+  color: #fffaf0; text-shadow: 0 2px 2px #0008, 0 6px 30px #000c;
+}
+.reader-profile__place { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 16px; color: #f5e8cc; text-shadow: 0 1px 10px #000; }
+.reader-profile__place svg { width: 16px; height: 16px; color: #e8c37a; }
+.reader-profile__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.reader-profile__handle, .reader-profile__author {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid #ffffff2e; background: #120f1c99; color: #f6ead0; font: 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); text-decoration: none;
+}
+.reader-profile__author { border-color: #e2bb7299; color: #f4d48c; cursor: pointer; }
+.reader-profile__author svg { width: 14px; height: 14px; }
+.reader-profile__since { margin: 12px 0 0; font-size: 12px; letter-spacing: .02em; color: #e9dcc0b3; text-shadow: 0 1px 8px #000; }
+
+.reader-profile__card, .reader-profile__liked { width: min(100%, 620px); margin-top: 26px; }
+.reader-profile__card {
+  padding: 18px 20px; border-radius: 18px; border: 1px solid #ffffff24; background: #14111fcc;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 40px #0006;
+}
+.reader-profile__card h2, .reader-profile__section-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 650; color: #fff6e3; }
+.reader-profile__interests p { margin: 10px 0 0; white-space: pre-line; overflow-wrap: anywhere; font: italic 19px/1.45 var(--font-serif), Georgia, serif; color: #f9eedb; }
+.reader-profile__interests p::before { content: "«"; color: #e2bb72; }
+.reader-profile__interests p::after { content: "»"; color: #e2bb72; }
+.reader-profile__card--empty { text-align: center; }
+.reader-profile__card--empty p { margin: 0; font-size: 15px; line-height: 1.5; color: #f2e7d1; }
+.reader-profile__cta {
+  margin-top: 14px; min-height: 46px; padding: 0 22px; border: 0; border-radius: 14px;
+  background: linear-gradient(180deg, #fff6dd, #f0d593); color: #2d1a0c; font: 650 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer;
+}
+
+.reader-profile__section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 4px; text-shadow: 0 1px 8px #000; }
+.reader-profile__section-head h2 svg { width: 16px; height: 16px; color: #f08a77; fill: currentColor; }
+.reader-profile__section-head span { font-size: 13px; color: #eadfc8b3; }
+.reader-profile__note { display: flex; align-items: center; gap: 7px; margin: 12px 4px 0; font-size: 14px; color: #eadfc8cc; text-shadow: 0 1px 8px #000; }
+.reader-profile__note svg { width: 14px; height: 14px; flex: none; }
+.reader-profile__books { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+.reader-profile__books button, .reader-profile__books a {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; padding: 8px 8px 11px; border-radius: 16px;
+  border: 1px solid #ffffff1f; background: #14111fd9; color: inherit; text-align: left; text-decoration: none; cursor: pointer;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: transform .18s ease, border-color .18s ease;
+}
+.reader-profile__books button:hover, .reader-profile__books a:hover { transform: translateY(-2px); border-color: #e2bb7280; }
+.reader-profile__books button:focus-visible, .reader-profile__books a:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 2px; }
+.reader-profile__cover { display: grid; place-items: center; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 10px; margin-bottom: 6px; font: italic 34px/1 var(--font-serif), Georgia, serif; }
+.reader-profile__cover img { width: 100%; height: 100%; object-fit: cover; }
+.reader-profile__books strong { font: 600 15px/1.25 var(--font-serif), Georgia, serif; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.reader-profile__books small { font-size: 12px; color: #e7dbc2b3; overflow-wrap: anywhere; }
+
+@media (max-width: 700px) {
+  .reader-profile__identity { margin-top: clamp(40px, 16vh, 150px); }
+  .reader-profile__books { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-profile, .reader-profile__portrait { animation: none; }
+}
+
+/* ------------------------------------------------------------ the form */
+
+.reader-profile-editor-scrim, .reader-profile-invite-scrim {
+  position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; overflow-y: auto; padding: 16px;
+  background: #0d0b16b8; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: reader-profile-fade .25s ease-out both;
+}
+@keyframes reader-profile-fade { from { opacity: 0; } to { opacity: 1; } }
+.reader-profile-editor {
+  position: relative; width: min(100%, 460px); margin: auto; padding: 24px 24px 20px; border-radius: 22px;
+  border: 1px solid #ffffff24; background: #16141d; color: #f8f1e3; box-shadow: 0 30px 90px #000a;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.reader-profile-editor--welcome { background: linear-gradient(180deg, #221a2e, #16141d 40%); }
+.reader-profile-editor__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.reader-profile-editor__head h2 { margin: 0; font: italic 700 clamp(26px, 6vw, 32px)/1.1 var(--font-serif), Georgia, serif; letter-spacing: -.02em; }
+.reader-profile-editor__close { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; border: 1px solid #ffffff2e; background: #ffffff0f; color: inherit; cursor: pointer; }
+.reader-profile-editor__close svg { width: 18px; height: 18px; }
+.reader-profile-editor__lead { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: #ddd3c0; }
+
+.reader-profile-form { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.reader-profile-form__preview { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.reader-profile-form__preview .reader-avatar--large {
+  width: 104px; height: 104px; font-size: 38px;
+  box-shadow: 0 0 0 3px #6d1427, 0 0 0 6px #d9b46a, 0 10px 30px #0008;
+}
+.reader-profile-form__preview > span { font: 600 18px/1.2 var(--font-serif), Georgia, serif; min-height: 22px; text-align: center; overflow-wrap: anywhere; }
+.reader-profile-form__avatars { border: 0; margin: 0; padding: 0; min-width: 0; }
+.reader-profile-form__avatars legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #e9dfcc; }
+.reader-profile-form__avatars [role=radiogroup] { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: thin; scroll-snap-type: x proximity; }
+.reader-profile-form__avatar { position: relative; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; scroll-snap-align: start; }
+.reader-profile-form__avatar .reader-avatar--small { width: 52px; height: 52px; font-size: 17px; box-shadow: 0 0 0 2px #ffffff1f; transition: box-shadow .15s ease, transform .15s ease; }
+.reader-profile-form__avatar:hover .reader-avatar--small { transform: translateY(-1px); }
+.reader-profile-form__avatar.is-selected .reader-avatar--small { box-shadow: 0 0 0 2px #16141d, 0 0 0 4px #e2bb72; }
+.reader-profile-form__avatar:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 3px; }
+.reader-profile-form__avatar i { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #e2bb72; color: #2d1a0c; }
+.reader-profile-form__avatar i svg { width: 13px; height: 13px; stroke-width: 3; }
+.reader-profile-form__names { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 420px) { .reader-profile-form__names { grid-template-columns: 1fr; } }
+.reader-profile-form__field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #e9dfcc; }
+.reader-profile-form__field > span { display: flex; align-items: baseline; gap: 6px; }
+.reader-profile-form__field em { font-style: normal; font-weight: 400; color: #a9a092; }
+.reader-profile-form__field input, .reader-profile-form__field textarea {
+  width: 100%; padding: 12px 13px; border-radius: 12px; border: 1px solid #ffffff2b; background: #201d28; color: #fbf4e6;
+  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; resize: vertical;
+}
+.reader-profile-form__field input::placeholder, .reader-profile-form__field textarea::placeholder { color: #8d8579; }
+.reader-profile-form__field input:focus, .reader-profile-form__field textarea:focus { outline: none; border-color: #e2bb72; box-shadow: 0 0 0 3px #e2bb7233; }
+.reader-profile-form__field [aria-invalid=true] { border-color: #f08a77; }
+.reader-profile-form__field small { font-weight: 400; font-size: 12px; color: #a9a092; }
+.reader-profile-form__field small.is-over { color: #f08a77; }
+.reader-profile-form__error { margin: 0; font-size: 13px; font-weight: 500; color: #ffab9a; }
+.reader-profile-form__author-name { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; background: #201d28; border: 1px solid #ffffff1a; }
+.reader-profile-form__author-name span, .reader-profile-form__author-name small { font-size: 12px; color: #a9a092; }
+.reader-profile-form__author-name strong { font: 600 18px/1.25 var(--font-serif), Georgia, serif; }
+.reader-profile-form__toggle { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #e9dfcc; cursor: pointer; }
+.reader-profile-form__toggle input { width: 20px; height: 20px; accent-color: #e2bb72; flex: none; }
+.reader-profile-form__save {
+  min-height: 50px; margin-top: 4px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #fffaf0, #f3e2bb);
+  color: #241508; font: 650 16px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer;
+}
+.reader-profile-form__save:disabled { opacity: .6; cursor: progress; }
+.reader-profile-form__save:focus-visible, .reader-profile-form__later:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 2px; }
+.reader-profile-form__later { align-self: center; min-height: 40px; padding: 0 14px; border: 0; background: none; color: #d6ccb9; font: 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.reader-profile-form__note { margin: 0; font-size: 12px; line-height: 1.45; color: #a9a092; }
+
+/* ------------------------------------------------------------ the invitation */
+
+.reader-profile-invite {
+  position: relative; width: min(100%, 380px); margin: auto; padding: 26px 24px 18px; border-radius: 22px; text-align: center;
+  border: 1px solid #e2bb7255; background: radial-gradient(ellipse at 50% 0, #3a2440, #16141d 70%); color: #f8f1e3;
+  box-shadow: 0 30px 90px #000a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: reader-profile-portrait .45s cubic-bezier(.2, .8, .2, 1.1) both;
+}
+.reader-profile-invite__faces { display: flex; justify-content: center; }
+.reader-profile-invite__faces img { width: 52px; height: 52px; border-radius: 50%; margin-left: -12px; border: 3px solid #241a2c; box-shadow: 0 6px 16px #0008; }
+.reader-profile-invite__faces img:first-child { margin-left: 0; }
+.reader-profile-invite__badge { display: inline-block; margin-top: 14px; padding: 3px 9px; border-radius: 999px; background: #e2bb72; color: #2d1a0c; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.reader-profile-invite h2 { margin: 10px 0 0; font: italic 700 27px/1.1 var(--font-serif), Georgia, serif; }
+.reader-profile-invite p { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: #ddd3c0; }
+.reader-profile-invite__actions { display: flex; flex-direction: column; gap: 4px; margin-top: 18px; }
+.reader-profile-invite__go { min-height: 48px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #fffaf0, #f3e2bb); color: #241508; font: 650 15px/1 inherit; cursor: pointer; }
+.reader-profile-invite__later { min-height: 40px; border: 0; background: none; color: #d6ccb9; font: 14px/1 inherit; cursor: pointer; }
+.reader-profile-invite button:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 2px; }
+
+/* ------------------------------------------------------------ the You page */
+
+.you-reader-card {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; width: 100%;
+  margin: 4px 0 18px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--border);
+  background: var(--card, transparent); color: var(--foreground); text-align: left; cursor: pointer; font: inherit;
+}
+.you-reader-card .reader-avatar--small { width: 52px; height: 52px; font-size: 18px; box-shadow: 0 0 0 2px var(--background), 0 0 0 3.5px #d9b46a; }
+.you-reader-card strong { display: block; font: 600 18px/1.2 var(--font-serif), Georgia, serif; overflow-wrap: anywhere; }
+.you-reader-card small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted-foreground); }
+.you-reader-card > svg { width: 18px; height: 18px; color: var(--muted-foreground); }
+.you-reader-card--invite { border-color: color-mix(in srgb, #c79a4a 60%, transparent); background: linear-gradient(135deg, color-mix(in srgb, #c79a4a 14%, var(--background)), var(--background)); }
+.you-reader-card--invite small { color: var(--foreground); }
+.you-reader-card__badge { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: #c79a4a; color: #24160a; font: 700 10px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: .05em; text-transform: uppercase; vertical-align: 3px; }
+.reader-tabs__dot { position: absolute; top: -2px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: #d4a24c; box-shadow: 0 0 0 2px var(--background); }
+.reader-tabs__icon--you { position: relative; display: inline-grid; }

@@ -28,7 +28,7 @@ import { anonymousReadLimits } from "@/components/boks/reader-behavior";
 import { supportEmail, supportMailto } from "@/lib/boks/contact";
 import { getBrowserId } from "@/components/boks/reader-behavior";
 import { recordJourneyEvent, signupReason } from "@/lib/boks/journey";
-import type { BoksUserContext, ReaderLibraryItem } from "@/components/boks/client-types";
+import type { BoksUserContext, MyReaderProfile, ReaderLibraryItem } from "@/components/boks/client-types";
 import {
   loadBoksUserContext,
   loadFollowedAuthors,
@@ -185,6 +185,9 @@ type UserAuthPanelProps = {
   initialSection?: YouSection;
   /** The line of the day and the game, in the reader only. */
   daily?: Omit<DailyLinks, "onStatus">;
+  /** A reader's page over the reader (ADR 0018); elsewhere the page opens by its address. */
+  onOpenProfile?: (handle: string) => void;
+  onReaderProfileSaved?: (profile: MyReaderProfile) => void;
 };
 
 export function UserAuthPanel({
@@ -206,6 +209,8 @@ export function UserAuthPanel({
   onOpenIntroduction,
   initialSection,
   daily,
+  onOpenProfile,
+  onReaderProfileSaved,
 }: UserAuthPanelProps) {
   const { preferences, t } = useReaderPreferences();
   const activityWords = useMessages(activityMessages);
@@ -748,7 +753,12 @@ export function UserAuthPanel({
       onTouchStart={(event) => event.stopPropagation()} onTouchEnd={(event) => event.stopPropagation()}>
       <section className={`auth-panel social-page you-page${!showingAccount && authVisible ? " auth-v44-page" : ""}${gate ? " auth-v44-gate" : ""}`} ref={panelRef}>
         {settingsVisible ? <>
-          <YouSettings key={settingsSection ?? "home"} initialSection={settingsSection ?? initialSection} user={accountUser} busy={busy} handle={handle} setHandle={value => setHandle(normalizeHandleInput(value))} languages={readingLanguages} saveLanguages={saveLanguages} saveHandle={saveSettings} follows={follows} unfollowing={unfollowing} unfollow={unfollowAuthor} deleteConfirmation={deleteConfirmation} setDeleteConfirmation={setDeleteConfirmation} deleteError={deleteError} deleteAccount={deleteAccount} signOut={signOut} onSignIn={() => setShowAuth(true)} below={showingAccount ? (accountUser?.bannedAt ? <div className="you-activity-section">{bannedBlock}</div> : activityBlock(true)) : undefined} onClose={onClose} onFeed={surface === "reader" ? onOpenFeed : undefined} onSeries={surface === "reader" ? onOpenSeries : undefined} onIntroduction={surface === "reader" ? onOpenIntroduction : undefined} daily={daily && { ...daily, onStatus: setStatus }} />
+          <YouSettings key={settingsSection ?? "home"} initialSection={settingsSection ?? initialSection} user={accountUser} busy={busy} handle={handle} setHandle={value => setHandle(normalizeHandleInput(value))} languages={readingLanguages} saveLanguages={saveLanguages} saveHandle={saveSettings} follows={follows} unfollowing={unfollowing} unfollow={unfollowAuthor} deleteConfirmation={deleteConfirmation} setDeleteConfirmation={setDeleteConfirmation} deleteError={deleteError} deleteAccount={deleteAccount} signOut={signOut} onSignIn={() => setShowAuth(true)} below={showingAccount ? (accountUser?.bannedAt ? <div className="you-activity-section">{bannedBlock}</div> : activityBlock(true)) : undefined} onClose={onClose} onFeed={surface === "reader" ? onOpenFeed : undefined} onSeries={surface === "reader" ? onOpenSeries : undefined} onIntroduction={surface === "reader" ? onOpenIntroduction : undefined} daily={daily && { ...daily, onStatus: setStatus }} onOpenProfile={onOpenProfile} onReaderProfileSaved={(profile) => {
+            const next = user ? { ...user, readerProfile: profile } : user;
+            setUser(next);
+            if (onReaderProfileSaved) onReaderProfileSaved(profile);
+            else if (next) onUserChanged(next);
+          }} />
           {status && <p className="social-status" role="status">{status}</p>}
         </> : <>
           {gate ? <header className="auth-wall-mark">boks<span>{t("ALWAYS FREE", "ВСЕГДА БЕСПЛАТНО")}</span></header> : <header className="social-page-header">

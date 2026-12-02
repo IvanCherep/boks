@@ -30,6 +30,11 @@ import { ReceivedLines, SavedLines } from "./daily/lines-pages";
 import { AuthorGamePage } from "./daily/author-game";
 import type { DailyLetter } from "./daily/data";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
+import type { MyReaderProfile } from "./client-types";
+import { ReaderAvatar } from "./reader-profile/reader-avatar";
+import { ReaderProfileEditor } from "./reader-profile/profile-editor";
+import { readerProfilePath, readerSignature } from "./reader-profile/identity";
+import { readerProfileMessages } from "./reader-profile/messages";
 
 /** Where the line of the day and the game lead out of Settings; the reader owns them. */
 export type DailyLinks = {
@@ -48,7 +53,7 @@ export type YouSection = "home" | "typography" | "languages" | "feedback" | "let
 type Page = "home" | "app-language" | "typography" | "languages" | "appearance" | "handle" | "following" | "delete" | "feedback" | "feedback-sent" | "about" | "letters" | "saved" | "game" | "days";
 
 /** Presentation only: the parent retains every account and language controller. */
-export function YouSettings({ user, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSeries, onIntroduction, initialSection, daily, below }: {
+export function YouSettings({ user, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSeries, onIntroduction, initialSection, daily, below, onOpenProfile, onReaderProfileSaved }: {
   user: BoksUserContext | null; busy: boolean; handle: string; setHandle: (value: string) => void;
   languages: string[]; saveLanguages: (languages: string[]) => Promise<void>; saveHandle: () => Promise<void>;
   follows: FollowedAuthor[]; unfollowing: string | null; unfollow: (id: string) => Promise<void>;
@@ -62,8 +67,13 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   daily?: DailyLinks;
   /** Under the home page: the account's activity (or its restriction notice). */
   below?: ReactNode;
+  /** The reader's own page; without it, `/r/<handle>` opens it. */
+  onOpenProfile?: (handle: string) => void;
+  onReaderProfileSaved?: (profile: MyReaderProfile) => void;
 }) {
   const dailyWords = useMessages(dailyMessages);
+  const profileWords = useMessages(readerProfileMessages);
+  const [profileEditing, setProfileEditing] = useState(false);
   const signedIn = Boolean(user && !user.isAnonymous);
   const welcomeWords = useMessages(welcomeMessages);
   const letterWaiting = Boolean(daily?.status.letterWaiting);
@@ -102,11 +112,28 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   </>;
   const entry = (label: string, detail: string, next: Page, icon: ReactNode) => <button type="button" className="you-entry" onClick={() => setPage(next)}><span><strong>{label}</strong><small>{detail}</small></span>{icon}</button>;
   const bokCount = (count: number) => t(`${count} ${count === 1 ? "bok" : "boks"}`, `${count} ${plural("ru", count, { one: "бок", few: "бока", many: "боков", other: "бока" })}`);
+  // The reader's profile (ADR 0018): the page when it is filled in, an invitation while it is not.
+  const readerProfile = user?.readerProfile ?? null;
+  const readerComplete = Boolean(readerProfile?.complete);
+  const openOwnPage = () => {
+    if (!user?.handle) return;
+    if (onOpenProfile) onOpenProfile(user.handle);
+    else window.location.href = readerProfilePath(user.handle);
+  };
+  const readerCard = user && !user.bannedAt && readerProfile && <button type="button" className={`you-reader-card${readerComplete ? "" : " you-reader-card--invite"}`} onClick={readerComplete ? openOwnPage : () => setProfileEditing(true)}>
+    <ReaderAvatar size="small" look={{ handle: user.handle, displayName: readerComplete ? readerProfile.displayName : null, avatar: readerProfile.avatar, photoVersion: readerProfile.authorPhotoVersion }} />
+    <span>
+      <strong translate="no">{readerComplete ? readerSignature({ handle: user.handle, displayName: readerProfile.displayName }) : profileWords.profileCardTitle}{!readerComplete && <span className="you-reader-card__badge">{profileWords.newBadge}</span>}</strong>
+      <small>{readerComplete ? [readerProfile.place, profileWords.profileCardOpen].filter(Boolean).join(" · ") : profileWords.profileCardInvite}</small>
+    </span>
+    <ChevronRight aria-hidden="true" />
+  </button>;
   const backToReading = <Button className="you-wide-button" onClick={onClose}>{t("Back to reading", "Вернуться к чтению")}</Button>;
   return <div className={`you-settings-screen you-settings-screen--${page}`} ref={contentRef}>
     <header className="social-page-header"><button type="button" className="social-icon" aria-label={t("Back", "Назад")} onClick={() => page !== "home" ? setPage("home") : onClose()}><ArrowLeft /></button><span>{titles[page]}</span><span /></header>
+    {profileEditing && user && <ReaderProfileEditor handle={user.handle} profile={readerProfile} mode={readerComplete ? "edit" : "invite"} onClose={() => setProfileEditing(false)} onSaved={(profile) => { setProfileEditing(false); onReaderProfileSaved?.(profile); }} />}
     {page === "home" && <>
-      {user ? <div className="you-settings-identity"><span className="social-monogram" aria-hidden="true">{user.handle?.[0]?.toUpperCase()}</span><div><strong translate="no">@{user.handle}</strong><small>{user.email}</small></div><button type="button" onClick={() => setPage("handle")}>{t("Edit", "Изменить")}</button></div> : <><h1 className="social-display">{t("Settings.", "Настройки.")}</h1><p className="social-muted">{t("Your app and reading preferences.", "Приложение и удобство чтения.")}</p><div className="you-invitation"><h2>{t("Your account.", "Ваш аккаунт.")}</h2><p>{t("Sign in to keep your reading history, like boks and comment.", "Войдите, чтобы сохранять историю чтения, ставить лайки и общаться.")}</p><Button onClick={onSignIn}>{t("Create an account or sign in", "Создать аккаунт или войти")}</Button></div></>}
+      {user ? <>{readerCard}<div className="you-settings-identity"><span className="social-monogram" aria-hidden="true">@</span><div><strong translate="no">@{user.handle}</strong><small>{user.email}</small></div><button type="button" onClick={() => setPage("handle")}>{t("Edit", "Изменить")}</button></div></> : <><h1 className="social-display">{t("Settings.", "Настройки.")}</h1><p className="social-muted">{t("Your app and reading preferences.", "Приложение и удобство чтения.")}</p><div className="you-invitation"><h2>{t("Your account.", "Ваш аккаунт.")}</h2><p>{t("Sign in to keep your reading history, like boks and comment.", "Войдите, чтобы сохранять историю чтения, ставить лайки и общаться.")}</p><Button onClick={onSignIn}>{t("Create an account or sign in", "Создать аккаунт или войти")}</Button></div></>}
       {dailyEntries}
       {user && <span className="social-eyebrow you-section-label">{t("Preferences", "Настройки чтения")}</span>}
       {entry(t("App language", "Язык приложения"), preferences.locale === "ru" ? "Русский" : "English", "app-language", <Globe />)}

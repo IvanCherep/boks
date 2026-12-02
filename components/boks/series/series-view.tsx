@@ -490,6 +490,7 @@ export function ReaderTabs({
   onSeries,
   onYou,
   className = "",
+  youHasNews = false,
 }: {
   active: "feed" | "series" | "you";
   seriesIsNew: boolean;
@@ -497,6 +498,8 @@ export function ReaderTabs({
   onSeries: () => void;
   onYou?: () => void;
   className?: string;
+  /** A dot on You: the reader profile waits to be filled in (ADR 0018). */
+  youHasNews?: boolean;
 }) {
   const words = useSeriesWords();
   const { t } = useReaderPreferences();
@@ -523,7 +526,7 @@ export function ReaderTabs({
         </span>
         <span className="reader-tabs__series-word">{words.seriesTab}</span>
       </button>
-      {onYou && <button type="button" className={`reader-tabs__tab${active === "you" ? " is-active" : ""}`} aria-current={active === "you" ? "page" : undefined} onClick={onYou}><UserRound className="size-5" aria-hidden="true" /><span>{t("You", "Вы")}</span></button>}
+      {onYou && <button type="button" className={`reader-tabs__tab${active === "you" ? " is-active" : ""}`} aria-current={active === "you" ? "page" : undefined} onClick={onYou}><span className="reader-tabs__icon reader-tabs__icon--you"><UserRound className="size-5" aria-hidden="true" />{youHasNews && <span className="reader-tabs__dot" aria-hidden="true" />}</span><span>{t("You", "Вы")}</span>{youHasNews && <span className="sr-only">{t(": something to fill in", ": есть что заполнить")}</span>}</button>}
     </nav>
   );
 }

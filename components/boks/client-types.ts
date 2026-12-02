@@ -38,6 +38,12 @@ export type Comment = {
   storyId: string;
   visitorName: string;
   visitorHandle?: string | null;
+  /** "Имя Фамилия" from the reader profile; absent for a commenter who has not filled it in. */
+  visitorDisplayName?: string | null;
+  /** A house avatar id, `author` for an author's page photo, or none (initials). */
+  visitorAvatar?: string | null;
+  /** The author page photo's version, when `visitorAvatar` is `author`. */
+  visitorPhotoVersion?: number | null;
   body: string;
   createdAt: string;
   parentCommentId: number | null;
@@ -219,6 +225,31 @@ export type BoksPersonRow = {
   banReason: string | null;
 };
 
+/**
+ * The signed-in reader's profile, as `get_boks_user_context` returns it.
+ * An author's name is their page's name; `complete` means there is a name to
+ * sign comments with (and, for a reader, a place).
+ */
+export type MyReaderProfile = {
+  firstName: string | null;
+  lastName: string | null;
+  place: string | null;
+  interests: string | null;
+  /** What shows: a house avatar id, `author` (the page photo), or null. */
+  avatar: string | null;
+  /** What the reader chose, before the page photo default is applied. */
+  chosenAvatar: string | null;
+  likesPublic: boolean;
+  displayName: string | null;
+  complete: boolean;
+  /** A new account that has not filled it in yet: asked before anything else. */
+  required: boolean;
+  isAuthor: boolean;
+  authorName: string | null;
+  authorPagePublic: boolean;
+  authorPhotoVersion: number | null;
+};
+
 export type BoksContentRow = {
   id: string;
   title: string;
@@ -388,6 +419,8 @@ export type BoksUserContext = {
   /** A suspended account may continue reading, but cannot publish or interact. */
   bannedAt: string | null;
   banReason: string | null;
+  /** The reader's own profile (`reader-profile/`); null for a guest. */
+  readerProfile?: MyReaderProfile | null;
 };
 
 /** An author as the reader meets them: who they are, and what they have written. */

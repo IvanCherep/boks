@@ -1847,6 +1847,8 @@ begin
   );
 
   -- ------------------------------------------------ comment conversations
+  -- Comments are signed with a name since 20261202160000: this reader has one.
+  insert into public.reader_profiles (user_id, first_name, last_name, place) values (v_reader, 'Тест', 'Читатель', 'Москва') on conflict (user_id) do nothing;
   v_result := public.create_bok_comment(v_counted, 'A reply to the root.', v_root_comment);
   v_reply_comment := (v_result ->> 'id')::bigint;
   perform public.boks_assert(
@@ -6761,5 +6763,176 @@ begin
   perform public.boks_assert(not has_function_privilege('anon', 'public.boks_author_search_key(text)', 'execute')
       and not has_function_privilege('authenticated', 'public.boks_author_search_key(text)', 'execute'),
     'the key helper is not part of the Data API');
+end $$;
+rollback;
+
+-- The reader's profile (20261202160000, ADR 0018): a name to sign comments
+-- with, a place, optional interests, a house avatar; an author's name and
+-- photo come from their page; accounts made from now on must fill it in.
+begin;
+insert into auth.users (id, email, is_anonymous) values
+  ('7ead0000-0000-4000-8000-000000000001', 'reader-old@boks.test', false),
+  ('7ead0000-0000-4000-8000-000000000002', 'reader-new@boks.test', false),
+  ('7ead0000-0000-4000-8000-000000000003', 'reader-author@boks.test', false),
+  ('7ead0000-0000-4000-8000-000000000004', 'reader-guest@boks.test', true),
+  ('7ead0000-0000-4000-8000-000000000005', 'reader-private@boks.test', false);
+-- An account from before the release: the column existed with false.
+insert into public.user_profiles (user_id, handle, terms_accepted_at, terms_version, reader_profile_required) values
+  ('7ead0000-0000-4000-8000-000000000001', 'rp_old', now(), '2026-09-11', false)
+on conflict (user_id) do update set handle = excluded.handle, terms_accepted_at = excluded.terms_accepted_at, reader_profile_required = false;
+-- Accounts made after it take the column's default.
+insert into public.user_profiles (user_id, handle, terms_accepted_at, terms_version) values
+  ('7ead0000-0000-4000-8000-000000000002', 'rp_new', now(), '2026-09-11'),
+  ('7ead0000-0000-4000-8000-000000000003', 'rp_author', now(), '2026-09-11'),
+  ('7ead0000-0000-4000-8000-000000000005', 'rp_private', now(), '2026-09-11')
+on conflict (user_id) do update set handle = excluded.handle, terms_accepted_at = excluded.terms_accepted_at;
+insert into public.author_spaces (kind, status, name, owner_user_id, published_at, photo, photo_version) values
+  ('author', 'published', 'Вера Страницына', '7ead0000-0000-4000-8000-000000000003', now(),
+   '\xffd8ffe0'::bytea || convert_to(repeat('x', 200), 'UTF8'), 4);
+do $$
+declare
+  v jsonb;
+  v_reel uuid;
+  v_failed boolean;
+begin
+  select id into v_reel from public.reels where status = 'published' order by created_at limit 1;
+  perform public.boks_assert(v_reel is not null, 'reader profile checks have a published bok to comment on');
+
+  -- An account from before: invited, not required; cannot comment yet.
+  perform public.boks_test_login('7ead0000-0000-4000-8000-000000000001');
+  v := public.get_boks_user_context() -> 'readerProfile';
+  perform public.boks_assert(v is not null and (v ->> 'complete')::boolean = false and (v ->> 'required')::boolean = false,
+    'an older account sees an incomplete profile it is not forced to fill');
+  begin
+    perform public.create_bok_comment(v_reel, 'Без имени', null);
+    v_failed := false;
+  exception when others then
+    v_failed := sqlerrm = 'Fill in your name and city to comment.';
+  end;
+  perform public.boks_assert(v_failed, 'an account without a name and a city cannot comment');
+
+  -- The form refuses what is missing or malformed, field by field.
+  begin
+    perform public.save_my_reader_profile('Анна', '', 'Казань', null, null, true);
+    v_failed := false;
+  exception when others then v_failed := sqlerrm = 'Enter your last name.';
+  end;
+  perform public.boks_assert(v_failed, 'a last name is required');
+  begin
+    perform public.save_my_reader_profile('Анна', 'Иванова', '   ', null, null, true);
+    v_failed := false;
+  exception when others then v_failed := sqlerrm = 'Enter your city or the place you live.';
+  end;
+  perform public.boks_assert(v_failed, 'a place is required');
+  begin
+    perform public.save_my_reader_profile('Анна7', 'Иванова', 'Казань', null, null, true);
+    v_failed := false;
+  exception when others then v_failed := sqlerrm like 'A first name has letters only%';
+  end;
+  perform public.boks_assert(v_failed, 'a name with digits is refused');
+  begin
+    perform public.save_my_reader_profile('Анна', 'Иванова', 'Казань', '<script>', null, true);
+    v_failed := false;
+  exception when others then v_failed := sqlerrm like 'Literary interests%';
+  end;
+  perform public.boks_assert(v_failed, 'markup in interests is refused');
+  begin
+    perform public.save_my_reader_profile('Анна', 'Иванова', 'Казань', null, 'author', true);
+    v_failed := false;
+  exception when others then v_failed := sqlerrm = 'That avatar is not available.';
+  end;
+  perform public.boks_assert(v_failed, 'a reader cannot take the author photo');
+  begin
+    perform public.save_my_reader_profile('Анна', 'Иванова', 'Казань', null, 'dragon', true);
+    v_failed := false;
+  exception when others then v_failed := sqlerrm = 'That avatar is not available.';
+  end;
+  perform public.boks_assert(v_failed, 'an avatar outside the house set is refused');
+
+  v := public.save_my_reader_profile('  Анна ', 'Иванова-Петрова', 'с.  Кузьминское,   Рязанская обл.', E'Люблю фэнтези\r\n\n\n\nи Бродского', 'cat', true);
+  perform public.boks_assert((v ->> 'complete')::boolean and v ->> 'displayName' = 'Анна Иванова-Петрова'
+      and v ->> 'place' = 'с. Кузьминское, Рязанская обл.' and v ->> 'interests' = E'Люблю фэнтези\n\nи Бродского'
+      and v ->> 'avatar' = 'cat',
+    'a saved profile is tidied and complete: first name then last name');
+  perform public.boks_assert((select completed_at is not null from public.reader_profiles where user_id = '7ead0000-0000-4000-8000-000000000001'),
+    'completion is recorded');
+  v := public.create_bok_comment(v_reel, 'Теперь с именем', null);
+  perform public.boks_assert(v ->> 'visitorDisplayName' = 'Анна Иванова-Петрова' and v ->> 'visitorAvatar' = 'cat' and v ->> 'visitorHandle' = 'rp_old',
+    'a comment is signed with the name and the avatar');
+  insert into public.likes (user_id, reel_id) values ('7ead0000-0000-4000-8000-000000000001', v_reel) on conflict do nothing;
+
+  -- A new account must fill the profile in.
+  perform public.boks_test_login('7ead0000-0000-4000-8000-000000000002');
+  v := public.get_boks_user_context() -> 'readerProfile';
+  perform public.boks_assert((v ->> 'required')::boolean and not (v ->> 'complete')::boolean,
+    'an account made after the release is asked to fill its profile in');
+  v := public.save_my_reader_profile('Пётр', 'Сидоров', 'Тверь', null, null, true);
+  perform public.boks_assert(not (public.get_boks_user_context() #>> '{readerProfile,required}')::boolean,
+    'and is no longer asked once it has');
+
+  -- An author: the page's name, the page's photo, and a house avatar if chosen.
+  perform public.boks_test_login('7ead0000-0000-4000-8000-000000000003');
+  v := public.get_boks_user_context() -> 'readerProfile';
+  perform public.boks_assert((v ->> 'complete')::boolean and v ->> 'displayName' = 'Вера Страницына'
+      and v ->> 'avatar' = 'author' and (v ->> 'authorPhotoVersion')::int = 4 and (v ->> 'isAuthor')::boolean,
+    'an author is complete with the page name and shows the page photo by default');
+  v := public.save_my_reader_profile(null, null, null, 'Пишу о море', 'pushkin', true);
+  perform public.boks_assert(v ->> 'avatar' = 'pushkin' and v ->> 'displayName' = 'Вера Страницына',
+    'an author may choose a house avatar and still signs with the page name');
+  perform public.boks_assert((select name from public.author_spaces where owner_user_id = '7ead0000-0000-4000-8000-000000000003') = 'Вера Страницына'
+      and (select photo_version from public.author_spaces where owner_user_id = '7ead0000-0000-4000-8000-000000000003') = 4,
+    'the reader profile never changes the author page');
+  v := public.save_my_reader_profile(null, null, null, null, 'author', true);
+  perform public.boks_assert(v ->> 'avatar' = 'author', 'and may go back to the page photo');
+
+  -- A reader who keeps their likes to themselves.
+  perform public.boks_test_login('7ead0000-0000-4000-8000-000000000005');
+  perform public.save_my_reader_profile('Ольга', 'Тихая', 'Омск', null, null, false);
+  insert into public.likes (user_id, reel_id) values ('7ead0000-0000-4000-8000-000000000005', v_reel) on conflict do nothing;
+  v := public.get_boks_reader_profile('rp_private');
+  perform public.boks_assert((v ->> 'isMe')::boolean and jsonb_array_length(v -> 'likes') = 1,
+    'the owner sees their own likes even when they are private');
+
+  -- What a guest sees.
+  perform public.boks_test_logout();
+  v := public.get_boks_reader_profile('@RP_OLD');
+  perform public.boks_assert(v ->> 'displayName' = 'Анна Иванова-Петрова' and v ->> 'place' = 'с. Кузьминское, Рязанская обл.'
+      and jsonb_array_length(v -> 'likes') = 1 and (v ->> 'likesCount')::int = 1 and not (v ->> 'isMe')::boolean
+      and not v ? 'email' and not v ? 'firstName',
+    'a guest sees a reader''s page: name, place, likes; never the email');
+  v := public.get_boks_reader_profile('rp_private');
+  perform public.boks_assert(jsonb_array_length(v -> 'likes') = 0 and (v ->> 'likesCount')::int = 0,
+    'private likes stay private');
+  v := public.get_boks_reader_profile('rp_author');
+  perform public.boks_assert((v ->> 'isAuthor')::boolean and v ->> 'avatar' = 'author' and (v ->> 'photoVersion')::int = 4,
+    'an author''s reader page links their author page and shows the photo');
+  perform public.boks_assert(public.get_boks_reader_profile('nobody_here') is null, 'an unknown handle has no page');
+  v := (select c from jsonb_array_elements(public.get_bok_comments(v_reel)) c where c ->> 'visitorHandle' = 'rp_old' limit 1);
+  perform public.boks_assert(v ->> 'visitorDisplayName' = 'Анна Иванова-Петрова' and v ->> 'visitorName' = 'Анна Иванова-Петрова',
+    'comments read back with the name');
+
+  -- A suspended reader's page disappears.
+  update public.user_profiles set banned_at = now() where user_id = '7ead0000-0000-4000-8000-000000000005';
+  perform public.boks_assert(public.get_boks_reader_profile('rp_private') is null, 'a suspended account has no public page');
+
+  -- A guest cannot write a profile.
+  perform public.boks_test_login('7ead0000-0000-4000-8000-000000000004', true);
+  begin
+    perform public.save_my_reader_profile('Гость', 'Гостев', 'Город', null, null, true);
+    v_failed := false;
+  exception when others then v_failed := true;
+  end;
+  perform public.boks_assert(v_failed, 'a guest cannot save a profile');
+  perform public.boks_test_logout();
+
+  perform public.boks_assert(not has_table_privilege('authenticated', 'public.reader_profiles', 'select')
+      and not has_table_privilege('anon', 'public.reader_profiles', 'select')
+      and not has_table_privilege('authenticated', 'public.boks_reader_identities', 'select'),
+    'reader profiles are reachable only through functions');
+  perform public.boks_assert(has_function_privilege('anon', 'public.get_boks_reader_profile(text)', 'execute')
+      and not has_function_privilege('anon', 'public.save_my_reader_profile(text, text, text, text, text, boolean)', 'execute')
+      and has_function_privilege('authenticated', 'public.save_my_reader_profile(text, text, text, text, text, boolean)', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_my_reader_profile_json(uuid)', 'execute'),
+    'the profile functions are granted exactly as meant');
 end $$;
 rollback;

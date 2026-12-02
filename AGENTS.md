@@ -46,7 +46,7 @@ Before shipping anything that calls an outside service, writes files or adds ser
 - There is no "finished" button. Read, skip and drop-off are inferred from foreground time, scroll progress and swipe timing.
 - Guests get one welcome on their first bok (what an account adds: the line of the day, Guess the author, a kept history), a reminder every two boks read (2, 4, 6, 8, each with its own reason), and must sign up after 10 (`lib/boks/daily/days.ts`; changed from 5 / 10 / 15 on 2026-11-15 at the owner's request). Guests may read comments; liking, commenting and following need an account.
 - Sign-in is passwordless: Supabase email OTP - a magic link or the 6-digit code from the same email (`docs/adr/0006-passwordless-email-sign-in.md`). Never add password fields, reset or change-password UI.
-- A person is identified only by their unique `@handle`; comments are attributed to it and nobody types a commenter name. A bok's byline is a per-bok pen name chosen when publishing (`docs/adr/0005-handle-is-identity-byline-is-pen-name.md`).
+- A person's unique address is their `@handle`; a comment is signed with the reader profile's name (first name, last name) and avatar, and leads to the reader's page `/r/<handle>`. Commenting needs a complete profile (name and place; an author's name comes from their page). A bok's byline is a per-bok pen name chosen when publishing (`docs/adr/0005-handle-is-identity-byline-is-pen-name.md`, `docs/adr/0018-reader-profile-names-comments.md`).
 - Navigate between reader, author and admin with plain `<a>` anchors: vinext's `next/link` client navigation silently does nothing in this build.
 
 ## Business rules
@@ -76,7 +76,7 @@ Before shipping anything that calls an outside service, writes files or adds ser
 | **A new Series** (any author, any format) | `docs/agents/new-series.md` | `docs/series-registry.md`, `docs/link-only-pieces.md` |
 | Reading formats (cinema, immersive poem), series shelf | `docs/reading-formats.md` | `components/boks/cinema/`, `poetry/`, `series/` |
 | Generating any audio | `docs/media-generation.md` | - |
-| Accounts, handles, comments | `components/boks/user-auth-panel.tsx`, `comments-sheet.tsx` | `components/boks/supabase-browser-data.ts`, migrations |
+| Accounts, handles, comments, reader profiles | `components/boks/user-auth-panel.tsx`, `comments-sheet.tsx`, `components/boks/reader-profile/` | `components/boks/supabase-browser-data.ts`, migrations |
 | Author cabinet and uploads | `components/boks/author-cabinet/author-cabinet.tsx` | `lib/boks/author/author-files.ts`, `lib/boks/contracts.ts` |
 | Admin console | `components/boks/admin-dashboard.tsx`, `components/boks/admin/` | `docs/admin-metrics.md` before adding a metric |
 | Thesis studies (`/study/<key>`, Studio → Studies) | `docs/studies.md` | `lib/boks/studies/`, `components/boks/studies/` |

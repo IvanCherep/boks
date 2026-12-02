@@ -24,6 +24,7 @@ import type {
 } from "@/components/boks/client-types";
 import {
   anonymousReadLimits,
+  clearLocalReaderState,
   guestReadDwellMs,
   expectedReadingSeconds,
   getAnonymousBoksReadCount,
@@ -179,6 +180,10 @@ import { CoverHeading } from "@/components/boks/reader/cover-heading";
 import { textReadingState, type TextReadingPhase } from "@/components/boks/reader/text-reading-state";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { ShareCard } from "@/components/boks/share-card";
+import { ReaderProfileView } from "@/components/boks/reader-profile/reader-profile-view";
+import { ReaderProfilePrompt } from "@/components/boks/reader-profile/profile-prompt";
+import type { MyReaderProfile } from "@/components/boks/client-types";
+import { signOutBoksUser } from "@/lib/boks/supabase-client";
 
 
 /** Drops focus after a mouse click so the reader's Space cannot press the button again. */
@@ -606,6 +611,10 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   // The author search panel (the magnifier). An author opened from it covers
   // it, and Back from the author returns to the same list.
   const [searchOpen, setSearchOpen] = useState(false);
+  // A reader's page (ADR 0018), opened from a comment, the You page or `/r/<handle>`.
+  const [readerProfileHandle, setReaderProfileHandle] = useState<string | null>(null);
+  // The profile form or its invitation is up (`ReaderProfilePrompt`).
+  const [profilePromptOpen, setProfilePromptOpen] = useState(false);
   const searchWords = useMessages(authorSearchMessages);
   // The address bar follows the view (`lib/boks/reader-address.ts`): whether an
   // author page is open, and which bok has its own address right now.
@@ -964,9 +973,11 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     const shared = params.get("bok");
     const sharedLine = params.get("line");
     const sharedAuthor = params.get("author");
+    // `/r/<handle>` hands a reader's page to the reader (`app/r/[handle]`).
+    const sharedReader = params.get("reader");
     // A tracked link on its own (`/?link=…`, `/series?link=…`) is cleaned too:
     // a refresh is a new page load, and it should not arrive through the link twice.
-    if (shared || sharedAuthor || params.has("link")) window.history.replaceState(null, "", window.location.pathname);
+    if (shared || sharedAuthor || sharedReader || params.has("link")) window.history.replaceState(null, "", window.location.pathname);
 
     // The filter has to be in place before the first feed request, or the
     // reader's first page is unfiltered and then changes under them.
@@ -1017,6 +1028,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           if (opened && sharedLine && lineCodePattern.test(sharedLine)) setPendingLineCode(sharedLine);
         }
         // A shared author link names an account, so it opens the publisher.
+        if (sharedReader) setReaderProfileHandle(bareHandle(sharedReader).toLowerCase());
         if (sharedAuthor) {
           setAuthorSheet({ handle: bareHandle(sharedAuthor) });
           window.history.replaceState({ boksView: "author", landed: true }, "", authorPath(bareHandle(sharedAuthor)));
@@ -1612,9 +1624,11 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       setAftertastes(current => ({ ...current, [currentStory.id]: tags }));
     },
   };
-  const readerOverlayOpen = Boolean(onboardingOpen || whatToReadOpen || authPanelOpen || commentOpen || authorSheet || searchOpen || bokMenuOpen || shareOpen || hideTarget || openIssue || formatLoading || feedbackMilestone !== null || letterView || lineDraft);
+  // A signed-in reader without a name yet: a dot on You until they give one.
+  const profileWaiting = Boolean(hasSignedInAccount && user?.readerProfile && !user.readerProfile.complete && !user.bannedAt);
+  const readerOverlayOpen = Boolean(onboardingOpen || whatToReadOpen || authPanelOpen || commentOpen || authorSheet || searchOpen || readerProfileHandle || profilePromptOpen || bokMenuOpen || shareOpen || hideTarget || openIssue || formatLoading || feedbackMilestone !== null || letterView || lineDraft);
   const readerInteractionBlocked = Boolean(
-    onboardingOpen || whatToReadOpen || ribbonPlaying || authPanelOpen || commentOpen || authorSheet || searchOpen || bokMenuOpen || shareOpen || hideTarget || cinemaOpen || poem || seriesOpen || openIssue || formatLoading || feedbackMilestone !== null || letterView || lineDraft
+    onboardingOpen || whatToReadOpen || ribbonPlaying || authPanelOpen || commentOpen || authorSheet || searchOpen || readerProfileHandle || profilePromptOpen || bokMenuOpen || shareOpen || hideTarget || cinemaOpen || poem || seriesOpen || openIssue || formatLoading || feedbackMilestone !== null || letterView || lineDraft
   );
   const coverInspection = useCoverInspection(coverRef, currentStoryId,
     Boolean(currentStory && getBokArtwork(currentStory) && !readerInteractionBlocked && storyTransition.phase === "idle"),
@@ -1886,14 +1900,14 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   // Visibility may resume a clock only when its reading surface is eligible.
   // Settings, decorative covers, final actions and paused audio are all holds.
   useEffect(() => {
-    const overlay = onboardingOpen || whatToReadOpen || ribbonPlaying || authPanelOpen || commentOpen || authorSheet || searchOpen || bokMenuOpen || shareOpen || hideTarget || openIssue || feedbackMilestone !== null || formatLoading;
+    const overlay = onboardingOpen || whatToReadOpen || ribbonPlaying || authPanelOpen || commentOpen || authorSheet || searchOpen || readerProfileHandle || profilePromptOpen || bokMenuOpen || shareOpen || hideTarget || openIssue || feedbackMilestone !== null || formatLoading;
     const reading = formatOnScreen ? formatPlaying : !seriesOpen && readingPhase === "reading";
     if (overlay || !reading) readingClock.current.hold();
     else {
       readingClock.current.release();
       if (document.visibilityState === "visible") readingClock.current.resume();
     }
-  }, [onboardingOpen, whatToReadOpen, ribbonPlaying, authPanelOpen, commentOpen, authorSheet, searchOpen, bokMenuOpen, shareOpen, hideTarget, openIssue, feedbackMilestone, formatLoading, formatOnScreen, formatPlaying, seriesOpen, readingPhase]);
+  }, [onboardingOpen, whatToReadOpen, ribbonPlaying, authPanelOpen, commentOpen, authorSheet, searchOpen, readerProfileHandle, profilePromptOpen, bokMenuOpen, shareOpen, hideTarget, openIssue, feedbackMilestone, formatLoading, formatOnScreen, formatPlaying, seriesOpen, readingPhase]);
 
   // Start is measured in foreground reading seconds, never cover dwell.
   useEffect(() => {
@@ -2927,6 +2941,22 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     // reloads the page, and a sign-in arrives as an auth state change.
   }, []);
 
+  /** A saved reader profile, folded into the account everyone reads. */
+  const adoptReaderProfile = useCallback((profile: MyReaderProfile) => {
+    setUser((current) => current ? { ...current, readerProfile: profile } : current);
+  }, []);
+
+  const openReaderProfile = useCallback((handle: string) => {
+    const bare = bareHandle(handle).toLowerCase();
+    if (bare) setReaderProfileHandle(bare);
+  }, []);
+
+  const signOutFromPrompt = useCallback(async () => {
+    await signOutBoksUser().catch(() => undefined);
+    clearLocalReaderState();
+    window.location.reload();
+  }, []);
+
   const closeAccount = useCallback(() => {
     commentAuthOpen.current = false;
     setAuthPanelOpen(false);
@@ -3411,6 +3441,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           onOpenFeed={() => { setAuthPanelOpen(false); openFeed(); }}
           onOpenSeries={() => { setAuthPanelOpen(false); openSeries(); }}
           onOpenIntroduction={isSupabaseReader ? () => { setAuthPanelOpen(false); setOnboardingOpen(true); } : undefined}
+          onOpenProfile={isSupabaseReader ? openReaderProfile : undefined}
+          onReaderProfileSaved={adoptReaderProfile}
           daily={{
             openToday: () => void openTodayLetter(),
             openLetter: showLetter,
@@ -3426,6 +3458,30 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           }}
         />
         <InviteNudge userId={hasSignedInAccount ? user?.userId ?? null : null} />
+        <ReaderProfilePrompt
+          user={hasSignedInAccount ? user : null}
+          calm={!readerOverlayOpen && !dayCardVisible && !formatOnScreen && !seriesOpen && readingPhase !== "reading"}
+          idle={!readerOverlayOpen && !dayCardVisible && !formatOnScreen && !seriesOpen && storyTransition.phase === "idle"}
+          storyKey={currentStoryId}
+          onSaved={adoptReaderProfile}
+          onSignOut={() => void signOutFromPrompt()}
+          onOpenChange={setProfilePromptOpen}
+        />
+        {readerProfileHandle && <ReaderProfileView
+          key={readerProfileHandle}
+          handle={readerProfileHandle}
+          viewer={hasSignedInAccount ? user : null}
+          onClose={() => setReaderProfileHandle(null)}
+          onProfileSaved={adoptReaderProfile}
+          onOpenAuthor={(handle) => { setReaderProfileHandle(null); setAuthPanelOpen(false); openAuthor(handle); }}
+          onOpenBok={(storyId) => {
+            setReaderProfileHandle(null);
+            setCommentOpen(false);
+            setAuthPanelOpen(false);
+            if (seriesOpen) openFeed();
+            void openReadBoks(storyId, "library");
+          }}
+        />}
         </>
   );
 
@@ -3525,7 +3581,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           seriesIsNew={false}
           onFeed={openFeed}
           onSeries={openSeries}
-          onYou={() => openAccount("manual")}
+          onYou={() => openAccount("manual")} youHasNews={profileWaiting}
         />}
         {searchPanel}
         {authorPanel}
@@ -3554,7 +3610,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
             onRetry={() => void retryFeed()}
           />
         </div>
-        {!readerOverlayOpen && <ReaderTabs className="reader-tabs--pinned" active="feed" seriesIsNew={seriesIsNew} onFeed={openFeed} onSeries={openSeries} onYou={() => openAccount("manual")} />}
+        {!readerOverlayOpen && <ReaderTabs className="reader-tabs--pinned" active="feed" seriesIsNew={seriesIsNew} onFeed={openFeed} onSeries={openSeries} onYou={() => openAccount("manual")} youHasNews={profileWaiting} />}
         {searchPanel}
         {authorPanel}
         {accountPanel}
@@ -3726,7 +3782,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
               seriesIsNew={seriesIsNew}
             onFeed={openFeed}
             onSeries={openSeries}
-            onYou={() => openAccount("manual")}
+            onYou={() => openAccount("manual")} youHasNews={profileWaiting}
           />
         )}
 
@@ -3777,6 +3833,9 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
             onStatus={notify}
             canModerate={isAdminReader}
             onDeleted={(removed) => adjustCommentCount(currentStory, -removed)}
+            viewerProfile={hasSignedInAccount ? user?.readerProfile ?? null : null}
+            onProfileSaved={adoptReaderProfile}
+            onOpenProfile={openReaderProfile}
           />
         )}
 

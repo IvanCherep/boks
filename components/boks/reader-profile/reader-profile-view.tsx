@@ -1,0 +1,202 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ArrowUpRight, Heart, Lock, MapPin, PenLine } from "lucide-react";
+import { ReaderBackIcon } from "@/components/boks/reader/reader-icons";
+import type { BoksUserContext, MyReaderProfile } from "@/components/boks/client-types";
+import { bokArtworkFocus, getBokArtwork } from "@/components/boks/reader/bok-artwork";
+import { bokCoverPalette } from "@/components/boks/reader/bok-cover-palette";
+import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
+import { readerBackground } from "./catalog";
+import { loadReaderProfile, type ReaderProfilePage } from "./data";
+import { readerSignature } from "./identity";
+import { likedBoksLabel, readerProfileMessages, readingSinceDate } from "./messages";
+import { ReaderProfileEditor } from "./profile-editor";
+import { ReaderAvatar } from "./reader-avatar";
+
+type Loaded = { state: "loading" } | { state: "failed" } | { state: "missing" } | { state: "ready"; page: ReaderProfilePage };
+
+/**
+ * A reader's page (ADR 0018): who they are, where they are from, what they
+ * love to read and what they liked. Full screen over the reader, or the whole
+ * page at `/r/<handle>`. The owner edits it in place.
+ */
+export function ReaderProfileView({
+  handle,
+  viewer,
+  onClose,
+  onOpenBok,
+  onOpenAuthor,
+  onProfileSaved,
+}: {
+  handle: string;
+  viewer: BoksUserContext | null;
+  onClose: () => void;
+  /** Read a liked bok; without it the bok opens by its link. */
+  onOpenBok?: (storyId: string) => void;
+  /** Open the author's page; without it, by its link. */
+  onOpenAuthor?: (handle: string) => void;
+  onProfileSaved?: (profile: MyReaderProfile) => void;
+}) {
+  const words = useMessages(readerProfileMessages);
+  const language = useUiLanguage();
+  const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    loadReaderProfile(handle)
+      .then((page) => live && setLoaded(page ? { state: "ready", page } : { state: "missing" }))
+      .catch(() => live && setLoaded({ state: "failed" }));
+    return () => { live = false; };
+  }, [handle, attempt]);
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const timer = window.setTimeout(() => rootRef.current?.querySelector<HTMLElement>(".reader-profile__back")?.focus({ preventScroll: true }), 0);
+    return () => { window.clearTimeout(timer); previous?.focus?.({ preventScroll: true }); };
+  }, []);
+
+  useEffect(() => {
+    if (editing) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [editing, onClose]);
+
+  const saved = useCallback((profile: MyReaderProfile) => {
+    setEditing(false);
+    onProfileSaved?.(profile);
+    setAttempt((value) => value + 1);
+  }, [onProfileSaved]);
+
+  const page = loaded.state === "ready" ? loaded.page : null;
+  const mine = Boolean(page?.isMe);
+  const myProfile = mine ? viewer?.readerProfile ?? null : null;
+  const name = page ? (page.complete ? readerSignature({ handle: page.handle, displayName: page.displayName }) : `@${page.handle}`) : "";
+
+  if (typeof document === "undefined") return null;
+  // Above everything, outside any sheet's transform or inert region.
+  return createPortal(
+    <div
+      ref={rootRef}
+      className="reader-profile"
+      role="dialog"
+      aria-modal="true"
+      aria-label={mine ? words.yourProfile : name || words.readerProfile}
+      onKeyDown={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+      onPointerUp={(event) => event.stopPropagation()}
+      onTouchStart={(event) => event.stopPropagation()}
+      onTouchEnd={(event) => event.stopPropagation()}
+      onWheel={(event) => event.stopPropagation()}
+    >
+      <div className="reader-profile__backdrop" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 700px)" srcSet={readerBackground.tall} />
+          <img src={readerBackground.wide} alt="" decoding="async" />
+        </picture>
+      </div>
+      <div className="reader-profile__shade" aria-hidden="true" />
+
+      <div className="reader-profile__shell">
+        <header className="reader-profile__header">
+          <button type="button" className="reader-profile__back" onClick={onClose} aria-label={words.back}><ReaderBackIcon /></button>
+          <span>{mine ? words.yourProfile : words.readerProfile}</span>
+          {mine ? <button type="button" className="reader-profile__edit" onClick={() => setEditing(true)}><PenLine aria-hidden="true" />{words.edit}</button> : <span />}
+        </header>
+
+        {loaded.state === "loading" && <p className="reader-profile__status" role="status">{words.loading}</p>}
+        {loaded.state === "failed" && <div className="reader-profile__status" role="status"><p>{words.loadFailed}</p><button type="button" onClick={() => { setLoaded({ state: "loading" }); setAttempt((value) => value + 1); }}>{words.retry}</button></div>}
+        {loaded.state === "missing" && <p className="reader-profile__status" role="status">{words.notFound}</p>}
+
+        {page && <>
+          <section className="reader-profile__identity" aria-label={name}>
+            <div className="reader-profile__portrait">
+              <ReaderAvatar size="large" look={{ handle: page.handle, displayName: page.displayName, avatar: page.avatar, photoVersion: page.photoVersion }} />
+            </div>
+            <h1 className="reader-profile__name" translate="no">{name}</h1>
+            {page.complete && page.place && <p className="reader-profile__place"><MapPin aria-hidden="true" /><span translate="no">{page.place}</span></p>}
+            <div className="reader-profile__chips">
+              {page.complete && <span className="reader-profile__handle" translate="no">@{page.handle}</span>}
+              {page.isAuthor && (onOpenAuthor
+                ? <button type="button" className="reader-profile__author" onClick={() => onOpenAuthor(page.handle)}>{words.authorPage}<ArrowUpRight aria-hidden="true" /></button>
+                : <a className="reader-profile__author" href={`/@${page.handle}`}>{words.authorPage}<ArrowUpRight aria-hidden="true" /></a>)}
+            </div>
+            {page.complete && page.readingSince && <p className="reader-profile__since">{words.readingSince(readingSinceDate(page.readingSince, language))}</p>}
+          </section>
+
+          {!page.complete && (
+            <section className="reader-profile__card reader-profile__card--empty">
+              <p>{mine ? words.notYetMine : words.notYet}</p>
+              {mine && <button type="button" className="reader-profile__cta" onClick={() => setEditing(true)}>{words.fillIn}</button>}
+            </section>
+          )}
+
+          {page.complete && page.interests && (
+            <section className="reader-profile__card reader-profile__interests" aria-labelledby="reader-profile-interests">
+              <h2 id="reader-profile-interests">{words.interests}</h2>
+              <p>{page.interests}</p>
+            </section>
+          )}
+
+          {page.complete && (
+            <section className="reader-profile__liked" aria-labelledby="reader-profile-liked">
+              <div className="reader-profile__section-head">
+                <h2 id="reader-profile-liked"><Heart aria-hidden="true" />{words.liked}</h2>
+                {(page.likesPublic || mine) && page.likesCount > 0 && <span>{likedBoksLabel(language, page.likesCount)}</span>}
+              </div>
+              {mine && !page.likesPublic && <p className="reader-profile__note"><Lock aria-hidden="true" />{words.likedPrivateMine}</p>}
+              {!page.likesPublic && !mine ? (
+                <p className="reader-profile__note"><Lock aria-hidden="true" />{words.likedPrivate}</p>
+              ) : page.likes.length ? (
+                <ul className="reader-profile__books">
+                  {page.likes.map((bok) => {
+                    const art = getBokArtwork({ id: bok.storyId, title: bok.title, authorName: bok.authorName ?? undefined });
+                    const palette = bokCoverPalette(bok.storyId);
+                    const inner = <>
+                      <span className="reader-profile__cover" style={{ backgroundColor: palette.paper, color: palette.ink }} aria-hidden="true">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {art ? <img src={art} alt="" loading="lazy" style={{ objectPosition: bokArtworkFocus(bok.storyId) }} /> : <i translate="no">{bok.title.charAt(0)}</i>}
+                      </span>
+                      <strong translate="no">{bok.title}</strong>
+                      <small translate="no">{bok.authorName || (bok.authorHandle ? `@${bok.authorHandle}` : "")}{bok.minutes ? ` · ${words.minutes(bok.minutes)}` : ""}</small>
+                    </>;
+                    return (
+                      <li key={bok.storyId}>
+                        {onOpenBok
+                          ? <button type="button" aria-label={words.openBok(bok.title)} onClick={() => onOpenBok(bok.storyId)}>{inner}</button>
+                          : <a href={`/b/${bok.storyId}`} aria-label={words.openBok(bok.title)}>{inner}</a>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="reader-profile__note">{mine ? words.likedEmptyMine : words.likedEmpty}</p>
+              )}
+            </section>
+          )}
+        </>}
+      </div>
+
+      {editing && mine && (
+        <ReaderProfileEditor
+          handle={page?.handle ?? viewer?.handle ?? null}
+          profile={myProfile}
+          mode={myProfile?.complete ? "edit" : "invite"}
+          onSaved={saved}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </div>,
+    document.body,
+  );
+}
