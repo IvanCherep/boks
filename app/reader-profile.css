@@ -229,6 +229,46 @@
 .reader-profile-form__avatar:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 3px; }
 .reader-profile-form__avatar i { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #e2bb72; color: #2d1a0c; }
 .reader-profile-form__avatar i svg { width: 13px; height: 13px; stroke-width: 3; }
+
+/* The wardrobe: what is held is chosen above; what is not yet held is shown
+   below it, dimmed and locked, saying how it is earned. */
+.reader-profile-form__preview.has-background { padding: 16px 12px 12px; border-radius: 18px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 999px #120f1c73; }
+.reader-profile-form__preview.has-background > span { text-shadow: 0 1px 8px #000; }
+.reader-profile-form__locked { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: thin; }
+.reader-profile-form__locked::before { content: attr(aria-label); align-self: center; flex: none; margin-right: 2px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: #a99f8e; }
+.reader-profile-form__avatar.is-locked .reader-avatar--small { filter: grayscale(.85) brightness(.55); box-shadow: 0 0 0 1.5px #ffffff17; }
+.reader-profile-form__avatar.is-locked:hover .reader-avatar--small { filter: grayscale(.35) brightness(.8); }
+.reader-profile-form__lock { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #f1d9a0; }
+.reader-profile-form__avatar .reader-profile-form__lock { inset: 0; width: auto; height: auto; border-radius: 50%; background: none; color: #f1d9a0; }
+.reader-profile-form__lock svg { width: 16px; height: 16px; stroke-width: 2.2; filter: drop-shadow(0 1px 3px #000); }
+.reader-profile-form__locked-note { margin: 4px 2px 0; font-size: 12.5px; line-height: 1.4; color: #e9cf96; }
+
+.reader-profile-form__backgrounds { border: 0; margin: 0; padding: 0; min-width: 0; }
+.reader-profile-form__backgrounds legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #e9dfcc; }
+.reader-profile-form__backgrounds [role=radiogroup] { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: thin; scroll-snap-type: x proximity; }
+.reader-profile-form__background {
+  position: relative; flex: none; width: 88px; height: 56px; padding: 0; border: 0; border-radius: 12px; overflow: hidden;
+  background: #221d2c; cursor: pointer; scroll-snap-align: start; box-shadow: 0 0 0 1.5px #ffffff1f; transition: box-shadow .15s ease, transform .15s ease;
+}
+.reader-profile-form__background img, .reader-profile-form__house-background { display: block; width: 100%; height: 100%; object-fit: cover; }
+.reader-profile-form__background:hover { transform: translateY(-1px); }
+.reader-profile-form__background.is-selected { box-shadow: 0 0 0 2px #16141d, 0 0 0 4px #e2bb72; }
+.reader-profile-form__background:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 3px; }
+.reader-profile-form__background > i:not(.reader-profile-form__lock) { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #e2bb72; color: #2d1a0c; }
+.reader-profile-form__background > i:not(.reader-profile-form__lock) svg { width: 13px; height: 13px; stroke-width: 3; }
+.reader-profile-form__background.is-locked img { filter: grayscale(.8) brightness(.5); }
+.reader-profile-form__background.is-locked:hover img { filter: grayscale(.3) brightness(.75); }
+
+/* The house background: everybody has it. Night ink, a gilt glow behind the
+   portrait, a faint engraved pattern; no picture that belongs to the pass. */
+.reader-profile-form__house-background, .reader-profile__backdrop--house {
+  background:
+    radial-gradient(ellipse 42% 30% at 50% 30%, #d9b46a38 0, transparent 70%),
+    radial-gradient(ellipse 80% 60% at 50% 110%, #5b2a4a66 0, transparent 70%),
+    repeating-linear-gradient(45deg, #ffffff06 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(-45deg, #ffffff06 0 1px, transparent 1px 14px),
+    linear-gradient(180deg, #1d1830 0, #15121f 55%, #110e19 100%);
+}
 .reader-profile-form__names { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 420px) { .reader-profile-form__names { grid-template-columns: 1fr; } }
 .reader-profile-form__field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #e9dfcc; }

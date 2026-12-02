@@ -13,6 +13,8 @@ export type ReaderProfilePage = {
   interests: string | null;
   avatar: string | null;
   photoVersion: number | null;
+  /** A background they hold and chose; null is the house background. */
+  background: string | null;
   /** Links to their author page. */
   isAuthor: boolean;
   readingSince: string | null;
@@ -56,6 +58,7 @@ export async function saveMyReaderProfile(draft: ReaderProfileDraft): Promise<My
     p_place: tidyLine(draft.place),
     p_interests: tidyParagraph(draft.interests),
     p_avatar: draft.avatar ?? "",
+    p_background: draft.background ?? "",
   });
   if (result.error) throw result.error;
   return result.data as MyReaderProfile;

@@ -53,6 +53,7 @@ export type ReaderProfileDraft = {
   place: string;
   interests: string;
   avatar: string | null;
+  background: string | null;
 };
 
 export type ReaderProfileField = "firstName" | "lastName" | "place" | "interests";

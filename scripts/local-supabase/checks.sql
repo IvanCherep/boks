@@ -6839,17 +6839,50 @@ begin
   begin
     perform public.save_my_reader_profile('Анна', 'Иванова', 'Казань', null, 'author');
     v_failed := false;
-  exception when others then v_failed := sqlerrm = 'That avatar is not available.';
+  exception when others then v_failed := sqlerrm = 'That avatar is not yours yet.';
   end;
   perform public.boks_assert(v_failed, 'a reader cannot take the author photo');
   begin
     perform public.save_my_reader_profile('Анна', 'Иванова', 'Казань', null, 'dragon');
     v_failed := false;
-  exception when others then v_failed := sqlerrm = 'That avatar is not available.';
+  exception when others then v_failed := sqlerrm = 'That avatar is not yours yet.';
   end;
-  perform public.boks_assert(v_failed, 'an avatar outside the house set is refused');
+  perform public.boks_assert(v_failed, 'an avatar outside the catalogue is refused');
 
-  v := public.save_my_reader_profile('  Анна ', 'Иванова-Петрова', 'с.  Кузьминское,   Рязанская обл.', E'Люблю фэнтези\r\n\n\n\nи Бродского', 'cat');
+  -- The wardrobe: pass rewards are not anybody's by default.
+  v := public.get_boks_user_context() #> '{readerProfile,wardrobe}';
+  perform public.boks_assert(jsonb_array_length(v) = 16
+      and not exists (select 1 from jsonb_array_elements(v) e where (e ->> 'held')::boolean)
+      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'cat' and e ->> 'tier' = 'pass_paid' and (e ->> 'passLevel')::int = 2),
+    'a new wardrobe shows all eight avatars and eight backgrounds, none held, with their pass level');
+  begin
+    perform public.save_my_reader_profile('Анна', 'Иванова', 'Казань', null, 'cat');
+    v_failed := false;
+  exception when others then v_failed := sqlerrm = 'That avatar is not yours yet.' ;
+  end;
+  perform public.boks_assert(v_failed, 'a premium avatar cannot be put on without holding it');
+  begin
+    perform public.save_my_reader_profile('Анна', 'Иванова', 'Казань', null, null, 'pink-bakhchisaray');
+    v_failed := false;
+  exception when others then v_failed := sqlerrm = 'That background is not yours yet.';
+  end;
+  perform public.boks_assert(v_failed, 'nor a background');
+  begin
+    perform public.grant_reader_item('rp_old', 'cat', 'попытка');
+    v_failed := false;
+  exception when others then v_failed := sqlstate = '42501';
+  end;
+  perform public.boks_assert(v_failed, 'a reader cannot give items, not even to themselves');
+
+  -- The team gives the cat and a background.
+  insert into public.reader_item_grants (user_id, item_id, source, note)
+  values ('7ead0000-0000-4000-8000-000000000001', 'cat', 'pass', 'уровень 2'),
+         ('7ead0000-0000-4000-8000-000000000001', 'pink-bakhchisaray', 'gift', 'за отзыв');
+
+  v := public.save_my_reader_profile('  Анна ', 'Иванова-Петрова', 'с.  Кузьминское,   Рязанская обл.', E'Люблю фэнтези\r\n\n\n\nи Бродского', 'cat', 'pink-bakhchisaray');
+  perform public.boks_assert(v ->> 'background' = 'pink-bakhchisaray'
+      and (select (e ->> 'held')::boolean from jsonb_array_elements(v -> 'wardrobe') e where e ->> 'id' = 'cat'),
+    'a held avatar and background can be worn');
   perform public.boks_assert((v ->> 'complete')::boolean and v ->> 'displayName' = 'Анна Иванова-Петрова'
       and v ->> 'place' = 'с. Кузьминское, Рязанская обл.' and v ->> 'interests' = E'Люблю фэнтези\n\nи Бродского'
       and v ->> 'avatar' = 'cat',
@@ -6889,15 +6922,22 @@ begin
   exception when others then v_failed := sqlerrm = 'Enter your city or the place you live.';
   end;
   perform public.boks_assert(v_failed, 'an author must give a place too');
+  insert into public.reader_item_grants (user_id, item_id, source) values ('7ead0000-0000-4000-8000-000000000003', 'pushkin', 'team');
   v := public.save_my_reader_profile(null, null, 'Севастополь', 'Пишу о море', 'pushkin');
   perform public.boks_assert((v ->> 'complete')::boolean, 'an author with a place is complete without first and last name');
   perform public.boks_assert(v ->> 'avatar' = 'pushkin' and v ->> 'displayName' = 'Вера Страницына',
-    'an author may choose a house avatar and still signs with the page name');
+    'an author may wear an avatar they hold and still signs with the page name');
   perform public.boks_assert((select name from public.author_spaces where owner_user_id = '7ead0000-0000-4000-8000-000000000003') = 'Вера Страницына'
       and (select photo_version from public.author_spaces where owner_user_id = '7ead0000-0000-4000-8000-000000000003') = 4,
     'the reader profile never changes the author page');
   v := public.save_my_reader_profile(null, null, 'Севастополь', null, 'author');
   perform public.boks_assert(v ->> 'avatar' = 'author', 'and may go back to the page photo');
+  v := public.save_my_reader_profile(null, null, 'Севастополь', null, 'initials');
+  perform public.boks_assert(v ->> 'avatar' is null, 'an author who chooses initials gets initials, not the photo');
+  v := public.save_my_reader_profile(null, null, 'Севастополь', null, 'pushkin');
+  delete from public.reader_item_grants where user_id = '7ead0000-0000-4000-8000-000000000003';
+  perform public.boks_assert(public.get_boks_user_context() #>> '{readerProfile,avatar}' = 'author',
+    'an author whose avatar is taken back shows the page photo again');
 
   -- A reader who follows an author, both as a page and (an older follow) as
   -- an account: one entry, by the page's name and photo.
@@ -6934,8 +6974,24 @@ begin
     'an author''s reader page links their author page and shows the photo');
   perform public.boks_assert(public.get_boks_reader_profile('nobody_here') is null, 'an unknown handle has no page');
   v := (select c from jsonb_array_elements(public.get_bok_comments(v_reel)) c where c ->> 'visitorHandle' = 'rp_old' limit 1);
-  perform public.boks_assert(v ->> 'visitorDisplayName' = 'Анна Иванова-Петрова' and v ->> 'visitorName' = 'Анна Иванова-Петрова',
-    'comments read back with the name');
+  perform public.boks_assert(v ->> 'visitorDisplayName' = 'Анна Иванова-Петрова' and v ->> 'visitorName' = 'Анна Иванова-Петрова'
+      and v ->> 'visitorAvatar' = 'cat',
+    'comments read back with the name and the held avatar');
+
+  v := public.get_boks_reader_profile('rp_old');
+  perform public.boks_assert(v ->> 'avatar' = 'cat' and v ->> 'background' = 'pink-bakhchisaray',
+    'a guest sees the avatar and background the reader holds');
+
+  -- Taken back: it leaves the page and the comments, and the choice is kept
+  -- in case it is given again.
+  delete from public.reader_item_grants where user_id = '7ead0000-0000-4000-8000-000000000001';
+  v := public.get_boks_reader_profile('rp_old');
+  perform public.boks_assert(v ->> 'avatar' is null and v ->> 'background' is null,
+    'a revoked avatar and background disappear from the page');
+  v := (select c from jsonb_array_elements(public.get_bok_comments(v_reel)) c where c ->> 'visitorHandle' = 'rp_old' limit 1);
+  perform public.boks_assert(v ->> 'visitorAvatar' is null, 'and from the comments');
+  perform public.boks_assert((select avatar = 'cat' and background = 'pink-bakhchisaray' from public.reader_profiles where user_id = '7ead0000-0000-4000-8000-000000000001'),
+    'the choice itself is kept');
 
   -- A suspended reader's page disappears.
   update public.user_profiles set banned_at = now() where user_id = '7ead0000-0000-4000-8000-000000000005';
@@ -6955,9 +7011,13 @@ begin
       and not has_table_privilege('anon', 'public.reader_profiles', 'select')
       and not has_table_privilege('authenticated', 'public.boks_reader_identities', 'select'),
     'reader profiles are reachable only through functions');
+  perform public.boks_assert(not has_table_privilege('authenticated', 'public.reader_items', 'select')
+      and not has_table_privilege('authenticated', 'public.reader_item_grants', 'insert')
+      and not has_table_privilege('anon', 'public.reader_item_grants', 'select'),
+    'nobody writes or reads grants except through functions');
   perform public.boks_assert(has_function_privilege('anon', 'public.get_boks_reader_profile(text)', 'execute')
-      and not has_function_privilege('anon', 'public.save_my_reader_profile(text, text, text, text, text)', 'execute')
-      and has_function_privilege('authenticated', 'public.save_my_reader_profile(text, text, text, text, text)', 'execute')
+      and not has_function_privilege('anon', 'public.save_my_reader_profile(text, text, text, text, text, text)', 'execute')
+      and has_function_privilege('authenticated', 'public.save_my_reader_profile(text, text, text, text, text, text)', 'execute')
       and not has_function_privilege('authenticated', 'public.boks_my_reader_profile_json(uuid)', 'execute'),
     'the profile functions are granted exactly as meant');
 end $$;

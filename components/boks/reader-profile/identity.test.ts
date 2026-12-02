@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { readerAvatars } from "./catalog";
+import { readerAvatars, readerBackgrounds } from "./catalog";
 import {
   fieldFromServerHint,
   isIncompleteProfileError,
@@ -21,6 +21,7 @@ const draft = (patch: Partial<ReaderProfileDraft> = {}): ReaderProfileDraft => (
   place: "Казань",
   interests: "",
   avatar: null,
+  background: null,
   ...patch,
 });
 
@@ -97,25 +98,40 @@ describe("the profile form", () => {
   });
 });
 
-describe("the house avatars", () => {
-  it("are the same set the database allows", () => {
+describe("the wardrobe", () => {
+  // The rows the migration seeds into `reader_items`: (id, kind, tier, pass id, level, title).
+  function databaseItems() {
     const migrations = path.join(process.cwd(), "supabase", "migrations");
-    const latest = readdirSync(migrations)
+    const sql = readdirSync(migrations)
       .filter((file) => file.endsWith(".sql"))
       .sort()
       .map((file) => readFileSync(path.join(migrations, file), "utf8"))
-      .filter((sql) => sql.includes("function public.boks_reader_starter_avatars"))
-      .pop();
-    const body = latest?.split("function public.boks_reader_starter_avatars")[1] ?? "";
-    const ids = [...(body.match(/array\[([^\]]*)\]/)?.[1] ?? "").matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1]);
-    expect(ids.sort()).toEqual(readerAvatars.map((avatar) => avatar.id).sort());
+      .filter((text) => text.includes("insert into public.reader_items"))
+      // Only the seeded rows, not the table's own check constraint.
+      .map((text) => text.split("insert into public.reader_items")[1].split("on conflict")[0])
+      .join("\n");
+    return [...sql.matchAll(/\('([a-z0-9-]+)', '(avatar|background|frame|name_icon)', '([a-z_]+)'/g)].map((match) => ({ id: match[1], kind: match[2], tier: match[3] }));
+  }
+
+  it("draws exactly the avatars and backgrounds the database knows", () => {
+    const items = databaseItems();
+    expect(items.filter((item) => item.kind === "avatar").map((item) => item.id).sort()).toEqual(readerAvatars.map((avatar) => avatar.id).sort());
+    expect(items.filter((item) => item.kind === "background").map((item) => item.id).sort()).toEqual(readerBackgrounds.map((background) => background.id).sort());
   });
 
-  it("each has both picture sizes", () => {
-    const files = readdirSync(path.join(process.cwd(), "public", "reader-profile", "avatars"));
+  it("gives none of the pass rewards away by default", () => {
+    expect(databaseItems().filter((item) => item.tier === "starter")).toEqual([]);
+  });
+
+  it("has every picture an item needs", () => {
+    const avatars = readdirSync(path.join(process.cwd(), "public", "reader-profile", "avatars"));
     for (const { id } of readerAvatars) {
-      expect(files).toContain(`${id}.webp`);
-      expect(files).toContain(`${id}-128.webp`);
+      expect(avatars).toContain(`${id}.webp`);
+      expect(avatars).toContain(`${id}-128.webp`);
+    }
+    const backgrounds = readdirSync(path.join(process.cwd(), "public", "reader-profile", "backgrounds"));
+    for (const { id } of readerBackgrounds) {
+      for (const size of ["wide", "tall", "thumb"]) expect(backgrounds).toContain(`${id}-${size}.webp`);
     }
   });
 });

@@ -228,17 +228,22 @@ export type BoksPersonRow = {
 /**
  * The signed-in reader's profile, as `get_boks_user_context` returns it.
  * An author's name is their page's name; `complete` means there is a name to
- * sign comments with (and, for a reader, a place).
+ * sign comments with and a place.
  */
 export type MyReaderProfile = {
   firstName: string | null;
   lastName: string | null;
   place: string | null;
   interests: string | null;
-  /** What shows: a house avatar id, `author` (the page photo), or null. */
+  /** What shows: a held avatar id, `author` (the page photo), or null. */
   avatar: string | null;
-  /** What the reader chose, before the page photo default is applied. */
+  /** What the reader chose, before the page photo default and ownership apply. */
   chosenAvatar: string | null;
+  /** A held background id, or null for the house background. */
+  background: string | null;
+  chosenBackground: string | null;
+  /** Every avatar and background, held or not: the form shows the locked ones too. */
+  wardrobe: ReaderWardrobeItem[];
   displayName: string | null;
   complete: boolean;
   /** A new account that has not filled it in yet: asked before anything else. */
@@ -247,6 +252,16 @@ export type MyReaderProfile = {
   authorName: string | null;
   authorPagePublic: boolean;
   authorPhotoVersion: number | null;
+};
+
+/** One item of the reader's wardrobe as the database sees it for this account. */
+export type ReaderWardrobeItem = {
+  id: string;
+  kind: "avatar" | "background";
+  /** `starter`: everyone; `pass_free` / `pass_paid`: a Boks Pass reward; `gift`: from the team. */
+  tier: "starter" | "pass_free" | "pass_paid" | "gift";
+  passLevel: number | null;
+  held: boolean;
 };
 
 export type BoksContentRow = {

@@ -3,14 +3,19 @@
 -- Until now a person in boks was only their @handle. A reader now also has a
 -- name (first and last), where they live, and, if they like, a line about what
 -- they read. Comments are signed with that name and lead to the reader's page,
--- which shows what they liked when they allow it.
+-- which shows what they liked and whom they read.
 --
 -- Three rules shape the schema:
 --
 -- * An author's name comes from their author page (`author_spaces.name`), so
 --   an author is never asked for it twice and the two never disagree. Only an
---   author may show their page photo as a reader; everyone else chooses from
---   the house avatars, or none. The reader profile never changes the page.
+--   author may show their page photo as a reader. The reader profile never
+--   changes the page.
+-- * Avatars, backgrounds, frames and name icons are not free for all: most
+--   are Boks Pass rewards, some premium. A person shows only what they hold
+--   (`reader_item_grants`, or an item the house gives everyone, tier
+--   `starter`). Ownership is checked when saving and again when shown, so a
+--   grant taken back takes the picture off the page and the comments.
 -- * Accounts made from now on fill the profile in right after signing up
 --   (`user_profiles.reader_profile_required`). Accounts that already exist are
 --   invited, and need it only to comment.
@@ -34,9 +39,11 @@ create table if not exists public.reader_profiles (
   interests text check (interests is null or (
     char_length(interests) between 1 and 280 and interests !~ '[<>]' and interests !~ E'[\\x01-\\x09\\x0b-\\x1f\\x7f]'
   )),
-  -- A house avatar id, 'author' for an author's page photo, or null for initials.
+  -- A held avatar item, 'author' for an author's page photo, 'initials' when
+  -- chosen on purpose, or null (never chosen: an author's photo, else initials).
   avatar text check (avatar is null or avatar ~ '^[a-z][a-z0-9-]{1,31}$'),
-  -- Whether the reader's page lists what they liked. Asked in the form itself.
+  -- A held background item, or null for the house background.
+  background text check (background is null or background ~ '^[a-z][a-z0-9-]{1,31}$'),
   completed_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -57,20 +64,128 @@ alter table public.user_profiles
 comment on column public.user_profiles.reader_profile_required is
   'Set for accounts created after the reader profile shipped: they fill it in right after signing up. Older accounts are only invited.';
 
--- ------------------------------------------------------------------ avatars
+-- ------------------------------------------------------------------ items
 
--- The house avatars anyone may choose today. Rewards (a pass, tasks) will
--- decide availability per account later; until then this list is the gate,
--- and `components/boks/reader-profile/catalog.ts` must name the same ids.
-create or replace function public.boks_reader_starter_avatars()
-returns text[]
+-- Everything a reader can wear on their page. Ids are the site's; `pass_id`
+-- and `pass_level` are the Boks Pass reward this item is (catalogue v47).
+-- `components/boks/reader-profile/catalog.ts` draws the avatars and
+-- backgrounds and must name the same ids (a test reads this list).
+-- Tiers: `starter` (every account holds it), `pass_free` and `pass_paid`
+-- (earned on the free or paid track), `gift` (given by the team only).
+create table if not exists public.reader_items (
+  id text primary key check (id ~ '^[a-z][a-z0-9-]{1,31}$' and id not in ('author', 'initials')),
+  kind text not null check (kind in ('avatar', 'background', 'frame', 'name_icon')),
+  tier text not null check (tier in ('starter', 'pass_free', 'pass_paid', 'gift')),
+  pass_id text unique,
+  pass_level integer check (pass_level is null or pass_level between 1 and 200),
+  title text not null,
+  active boolean not null default true
+);
+alter table public.reader_items enable row level security;
+revoke all on table public.reader_items from public, anon, authenticated;
+comment on table public.reader_items is
+  'What a reader can wear: avatars, backgrounds, frames, name icons. Held through reader_item_grants or tier starter.';
+
+insert into public.reader_items (id, kind, tier, pass_id, pass_level, title) values
+  ('p01', 'name_icon', 'pass_paid', 'p01', 1, 'Заветная лира'),
+  ('cat', 'avatar', 'pass_paid', 'p02', 2, 'Учёный кот'),
+  ('f03', 'name_icon', 'pass_free', 'f03', 3, 'Сухой цветок'),
+  ('p05', 'frame', 'pass_paid', 'p05', 5, 'Учёная цепь'),
+  ('p07', 'name_icon', 'pass_paid', 'p07', 7, 'Якорь странствий'),
+  ('leshy', 'avatar', 'pass_paid', 'p08', 8, 'Леший'),
+  ('chernomor-gardens', 'background', 'pass_paid', 'p09', 9, 'Сады Черномора'),
+  ('p12', 'name_icon', 'pass_paid', 'p12', 12, 'Хранитель тайны'),
+  ('p13', 'frame', 'pass_paid', 'p13', 13, 'Осенний дуб'),
+  ('p14', 'name_icon', 'pass_paid', 'p14', 14, 'Брегет Онегина'),
+  ('p15', 'name_icon', 'pass_paid', 'p15', 15, 'Изумрудный орех'),
+  ('balda', 'avatar', 'pass_free', 'f16', 16, 'Балда'),
+  ('balda-rope', 'background', 'pass_paid', 'p16', 16, 'Балда и верёвка'),
+  ('chernomor', 'avatar', 'pass_paid', 'p17', 17, 'Черномор'),
+  ('kazan-turn', 'background', 'pass_paid', 'p18', 18, 'Казанский поворот'),
+  ('p21', 'name_icon', 'pass_paid', 'p21', 21, 'Шмель Гвидона'),
+  ('p22', 'frame', 'pass_paid', 'p22', 22, 'Морская пена'),
+  ('p23', 'frame', 'pass_paid', 'p23', 23, 'Мох и дерево'),
+  ('belogorsk-night', 'background', 'pass_paid', 'p27', 27, 'Ночь у Белогорской'),
+  ('f28', 'name_icon', 'pass_free', 'f28', 28, 'Шлем витязя'),
+  ('p31', 'name_icon', 'pass_paid', 'p31', 31, 'Попутный ветер'),
+  ('p34', 'frame', 'pass_paid', 'p34', 34, 'Чистый лёд'),
+  ('dream-bear', 'background', 'pass_paid', 'p35', 35, 'Медведь из сна'),
+  ('p37', 'name_icon', 'pass_paid', 'p37', 37, 'Золотой петушок'),
+  ('f39', 'name_icon', 'pass_free', 'f39', 39, 'Театральный взгляд'),
+  ('shamakhan', 'avatar', 'pass_paid', 'p39', 39, 'Шамаханская царица'),
+  ('p40', 'name_icon', 'pass_paid', 'p40', 40, 'Спелый соблазн'),
+  ('yaga', 'avatar', 'pass_paid', 'p41', 41, 'Баба-яга'),
+  ('p42', 'frame', 'pass_paid', 'p42', 42, 'Открытый занавес'),
+  ('dadon', 'avatar', 'pass_free', 'f44', 44, 'Царь Дадон'),
+  ('p44', 'name_icon', 'pass_paid', 'p44', 44, 'Кольцо Маши'),
+  ('cockerel-dawn', 'background', 'pass_paid', 'p46', 46, 'Петушок на заре'),
+  ('p48', 'name_icon', 'pass_paid', 'p48', 48, 'Перо вдохновения'),
+  ('f49', 'name_icon', 'pass_free', 'f49', 49, 'Карта странствий'),
+  ('pink-bakhchisaray', 'background', 'pass_paid', 'p49', 49, 'Розовый Бахчисарай'),
+  ('p50', 'name_icon', 'pass_paid', 'p50', 50, 'Месяц и звезда'),
+  ('p51', 'name_icon', 'pass_paid', 'p51', 51, 'Багряный лист'),
+  ('p54', 'frame', 'pass_paid', 'p54', 54, 'Лебединое перо'),
+  ('giant-level', 'background', 'pass_paid', 'p55', 55, 'Уровень великана'),
+  ('p57', 'frame', 'pass_paid', 'p57', 57, 'Петербургский бал'),
+  ('pushkin', 'avatar', 'pass_paid', 'p59', 59, 'Пушкин.')
+on conflict (id) do nothing;
+
+-- Who holds what. Written by the pass when it gives a reward, or by the team
+-- (`grant_reader_item`). Taking a grant back is deleting the row.
+create table if not exists public.reader_item_grants (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  item_id text not null references public.reader_items (id) on delete cascade,
+  source text not null check (source in ('pass', 'team', 'gift')),
+  note text check (note is null or char_length(note) <= 200),
+  granted_by uuid references auth.users (id) on delete set null,
+  granted_at timestamptz not null default now(),
+  primary key (user_id, item_id)
+);
+alter table public.reader_item_grants enable row level security;
+revoke all on table public.reader_item_grants from public, anon, authenticated;
+comment on table public.reader_item_grants is
+  'Items a reader holds. Never granted to clients; read by the reader profile functions.';
+
+-- Whether an account may wear an item of a kind now.
+create or replace function public.boks_reader_holds(p_user_id uuid, p_item text, p_kind text)
+returns boolean
 language sql
-immutable
+stable
+security definer
 set search_path = ''
 as $$
-  select array['cat', 'leshy', 'balda', 'chernomor', 'shamakhan', 'yaga', 'dadon', 'pushkin']::text[];
+  select exists (
+    select 1 from public.reader_items it
+    where it.id = p_item and it.kind = p_kind and it.active
+      and (it.tier = 'starter' or exists (
+        select 1 from public.reader_item_grants g where g.user_id = p_user_id and g.item_id = it.id
+      ))
+  );
 $$;
-revoke all on function public.boks_reader_starter_avatars() from public, anon, authenticated;
+revoke all on function public.boks_reader_holds(uuid, text, text) from public, anon, authenticated;
+
+-- The wardrobe the form shows: every active avatar and background, held or
+-- not, with what it takes to get one. Locked items are part of the picture
+-- (they say what the pass gives); only held ones can be chosen.
+create or replace function public.boks_reader_wardrobe_json(p_user_id uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', it.id,
+    'kind', it.kind,
+    'tier', it.tier,
+    'passLevel', it.pass_level,
+    'held', it.tier = 'starter' or g.user_id is not null
+  ) order by it.kind, (it.tier = 'starter' or g.user_id is not null) desc, it.pass_level nulls first, it.id), '[]'::jsonb)
+  from public.reader_items it
+  left join public.reader_item_grants g on g.user_id = p_user_id and g.item_id = it.id
+  where it.active and it.kind in ('avatar', 'background');
+$$;
+revoke all on function public.boks_reader_wardrobe_json(uuid) from public, anon, authenticated;
 
 -- ------------------------------------------------------------------ identity
 
@@ -97,13 +212,15 @@ select
     nullif(btrim(s.name), ''),
     case when r.first_name is not null and r.last_name is not null then r.first_name || ' ' || r.last_name end
   ) as display_name,
-  -- What shows in the circle: the page photo for an author who chose it, or
-  -- chose nothing yet; a house avatar; or nothing (initials).
+  -- What shows in the circle: initials when chosen on purpose; an avatar
+  -- they still hold; else an author's public page photo; else initials.
   case
-    when s.status = 'published' and s.photo is not null and (r.avatar is null or r.avatar = 'author') then 'author'
-    when r.avatar = 'author' then null
-    else r.avatar
+    when r.avatar = 'initials' then null
+    when r.avatar is not null and r.avatar <> 'author' and public.boks_reader_holds(p.user_id, r.avatar, 'avatar') then r.avatar
+    when s.status = 'published' and s.photo is not null then 'author'
   end as avatar,
+  r.background as chosen_background,
+  case when public.boks_reader_holds(p.user_id, r.background, 'background') then r.background end as background,
   -- Complete: a name to sign with (an author's page name, or first and
   -- last name) and a place, for everyone.
   (
@@ -137,6 +254,9 @@ as $$
     'interests', i.interests,
     'avatar', i.avatar,
     'chosenAvatar', i.chosen_avatar,
+    'background', i.background,
+    'chosenBackground', i.chosen_background,
+    'wardrobe', public.boks_reader_wardrobe_json(i.user_id),
     'displayName', i.display_name,
     'complete', i.complete,
     'required', i.reader_profile_required and not i.complete,
@@ -222,7 +342,8 @@ create or replace function public.save_my_reader_profile(
   p_last_name text,
   p_place text,
   p_interests text,
-  p_avatar text
+  p_avatar text,
+  p_background text default null
 )
 returns jsonb
 language plpgsql
@@ -239,6 +360,7 @@ declare
   -- Interests keep their line breaks, at most one empty line between paragraphs.
   v_interests text := nullif(btrim(regexp_replace(regexp_replace(replace(coalesce(p_interests, ''), E'\r', ''), '[ \t]+', ' ', 'g'), E'\n{3,}', E'\n\n', 'g')), '');
   v_avatar text := nullif(btrim(coalesce(p_avatar, '')), '');
+  v_background text := nullif(btrim(coalesce(p_background, '')), '');
   v_name_problem text := '[<>@#$%^&*_=+{}|\\/:;"!?[:digit:][:cntrl:]]';
 begin
   if v_uid is null or v_anonymous then
@@ -280,21 +402,28 @@ begin
   if v_interests is not null and (char_length(v_interests) > 280 or v_interests ~ '[<>]') then
     raise exception 'Literary interests fit in 280 characters.' using errcode = '22023', hint = 'reader_profile_interests';
   end if;
+  -- Only what this account holds: an author's own photo, or an item granted
+  -- to it (or given to everyone). A locked reward cannot be put on by hand.
   if v_avatar is not null and not (
-    v_avatar = any (public.boks_reader_starter_avatars())
+    v_avatar = 'initials'
     or (v_avatar = 'author' and coalesce(v_is_author, false))
+    or public.boks_reader_holds(v_uid, v_avatar, 'avatar')
   ) then
-    raise exception 'That avatar is not available.' using errcode = '22023', hint = 'reader_profile_avatar';
+    raise exception 'That avatar is not yours yet.' using errcode = '22023', hint = 'reader_profile_avatar';
+  end if;
+  if v_background is not null and not public.boks_reader_holds(v_uid, v_background, 'background') then
+    raise exception 'That background is not yours yet.' using errcode = '22023', hint = 'reader_profile_background';
   end if;
 
-  insert into public.reader_profiles as r (user_id, first_name, last_name, place, interests, avatar)
-  values (v_uid, v_first, v_last, v_place, v_interests, v_avatar)
+  insert into public.reader_profiles as r (user_id, first_name, last_name, place, interests, avatar, background)
+  values (v_uid, v_first, v_last, v_place, v_interests, v_avatar, v_background)
   on conflict (user_id) do update set
     first_name = excluded.first_name,
     last_name = excluded.last_name,
     place = excluded.place,
     interests = excluded.interests,
     avatar = excluded.avatar,
+    background = excluded.background,
     updated_at = now();
 
   update public.reader_profiles r
@@ -305,8 +434,8 @@ begin
   return public.boks_my_reader_profile_json(v_uid);
 end;
 $$;
-revoke all on function public.save_my_reader_profile(text, text, text, text, text) from public, anon, authenticated;
-grant execute on function public.save_my_reader_profile(text, text, text, text, text) to authenticated;
+revoke all on function public.save_my_reader_profile(text, text, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.save_my_reader_profile(text, text, text, text, text, text) to authenticated;
 
 -- ------------------------------------------------------------------ the public page
 
@@ -412,6 +541,7 @@ begin
     'interests', case when v_identity.complete then v_identity.interests end,
     'avatar', v_identity.avatar,
     'photoVersion', case when v_identity.avatar = 'author' then v_identity.author_photo_version end,
+    'background', v_identity.background,
     'isAuthor', v_identity.is_author and v_identity.author_page_public,
     'readingSince', v_identity.created_at,
     'likesCount', v_like_count,
@@ -423,6 +553,65 @@ end;
 $$;
 revoke all on function public.get_boks_reader_profile(text) from public, anon, authenticated;
 grant execute on function public.get_boks_reader_profile(text) to anon, authenticated;
+
+-- ------------------------------------------------------------------ giving items
+
+-- The team gives an item to a reader by @handle (a gift, a prize, a pass
+-- reward granted by hand until the pass writes its own). Admins only.
+create or replace function public.grant_reader_item(p_handle text, p_item text, p_note text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_user uuid;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if not public.is_boks_admin(v_uid) then
+    raise exception 'Only the boks team can give items.' using errcode = '42501';
+  end if;
+  select p.user_id into v_user from public.user_profiles p where lower(p.handle) = lower(btrim(ltrim(coalesce(p_handle, ''), '@')));
+  if v_user is null then
+    raise exception 'There is no such reader.' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.reader_items it where it.id = p_item and it.active) then
+    raise exception 'There is no such item.' using errcode = '22023';
+  end if;
+  insert into public.reader_item_grants (user_id, item_id, source, note, granted_by)
+  values (v_user, p_item, 'team', left(v_note, 200), v_uid)
+  on conflict (user_id, item_id) do nothing;
+  return public.boks_reader_wardrobe_json(v_user);
+end;
+$$;
+revoke all on function public.grant_reader_item(text, text, text) from public, anon, authenticated;
+grant execute on function public.grant_reader_item(text, text, text) to authenticated;
+
+-- And takes it back. What was worn disappears from the page and comments at once.
+create or replace function public.revoke_reader_item(p_handle text, p_item text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_user uuid;
+begin
+  if not public.is_boks_admin(v_uid) then
+    raise exception 'Only the boks team can take items back.' using errcode = '42501';
+  end if;
+  select p.user_id into v_user from public.user_profiles p where lower(p.handle) = lower(btrim(ltrim(coalesce(p_handle, ''), '@')));
+  if v_user is null then
+    raise exception 'There is no such reader.' using errcode = '22023';
+  end if;
+  delete from public.reader_item_grants g where g.user_id = v_user and g.item_id = p_item;
+  return public.boks_reader_wardrobe_json(v_user);
+end;
+$$;
+revoke all on function public.revoke_reader_item(text, text) from public, anon, authenticated;
+grant execute on function public.revoke_reader_item(text, text) to authenticated;
 
 -- ------------------------------------------------------------------ comments
 

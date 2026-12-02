@@ -9,7 +9,7 @@ import { bokArtworkFocus, getBokArtwork } from "@/components/boks/reader/bok-art
 import { bokCoverPalette } from "@/components/boks/reader/bok-cover-palette";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
-import { readerBackground } from "./catalog";
+import { isReaderBackground, readerBackgroundSrc } from "./catalog";
 import { loadReaderProfile, type ReaderProfilePage } from "./data";
 import { readerSignature } from "./identity";
 import { followedAuthorsLabel, likedBoksLabel, readerProfileMessages, readingSinceDate } from "./messages";
@@ -47,13 +47,16 @@ export function ReaderProfileView({
   const [editing, setEditing] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
+  // Again when the account changes: a page opened while the session was still
+  // being restored was read as a guest's and would not know it is the owner's.
+  const viewerId = viewer?.userId ?? null;
   useEffect(() => {
     let live = true;
     loadReaderProfile(handle)
       .then((page) => live && setLoaded(page ? { state: "ready", page } : { state: "missing" }))
       .catch(() => live && setLoaded({ state: "failed" }));
     return () => { live = false; };
-  }, [handle, attempt]);
+  }, [handle, attempt, viewerId]);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -84,6 +87,8 @@ export function ReaderProfileView({
   const myProfile = mine ? viewer?.readerProfile ?? null : null;
   const name = page ? (page.complete ? readerSignature({ handle: page.handle, displayName: page.displayName }) : `@${page.handle}`) : "";
 
+  const backdrop = page && isReaderBackground(page.background) ? readerBackgroundSrc(page.background) : null;
+
   if (typeof document === "undefined") return null;
   // Above everything, outside any sheet's transform or inert region.
   return createPortal(
@@ -100,11 +105,12 @@ export function ReaderProfileView({
       onTouchEnd={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
     >
-      <div className="reader-profile__backdrop" aria-hidden="true">
-        <picture>
-          <source media="(max-width: 700px)" srcSet={readerBackground.tall} />
-          <img src={readerBackground.wide} alt="" decoding="async" />
-        </picture>
+      {/* A background the reader holds and chose, or the house one everybody has. */}
+      <div className={`reader-profile__backdrop${backdrop ? "" : " reader-profile__backdrop--house"}`} aria-hidden="true">
+        {backdrop && <picture key={backdrop.wide}>
+          <source media="(max-width: 700px)" srcSet={backdrop.tall} />
+          <img src={backdrop.wide} alt="" decoding="async" />
+        </picture>}
       </div>
       <div className="reader-profile__shade" aria-hidden="true" />
 

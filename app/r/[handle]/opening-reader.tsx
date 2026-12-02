@@ -15,7 +15,8 @@ export function OpeningReader() {
   const words = useMessages(messages);
   useEffect(() => {
     const handle = window.location.pathname.split("/").filter(Boolean).pop() ?? "";
-    window.location.replace(handle ? `/?reader=${encodeURIComponent(decodeURIComponent(handle))}` : "/");
+    // The hash goes along: a sign-in link may carry the session there.
+    window.location.replace(`${handle ? `/?reader=${encodeURIComponent(decodeURIComponent(handle))}` : "/"}${window.location.hash}`);
   }, []);
 
   return (
