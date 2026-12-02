@@ -124,7 +124,7 @@ describe("the wardrobe", () => {
   });
 
   it("makes the two quest rewards earnable, not gifts", () => {
-    expect(databaseItems().filter((item) => item.tier === "quest").map((item) => item.id).sort()).toEqual(["gift-21", "gift-23"]);
+    expect(databaseItems().filter((item) => item.tier === "quest").map((item) => item.id).sort()).toEqual(["gift-21", "gift-23", "rain-kiosk", "roofs-at-dusk"]);
   });
 
   it("has every picture an item needs", () => {

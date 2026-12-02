@@ -6851,11 +6851,12 @@ begin
 
   -- The wardrobe: only the two plain avatars are anybody's by default.
   v := public.get_boks_user_context() #> '{readerProfile,wardrobe}';
-  perform public.boks_assert(jsonb_array_length(v) = 41
+  perform public.boks_assert(jsonb_array_length(v) = 43
       and (select array_agg(e ->> 'id' order by e ->> 'id') from jsonb_array_elements(v) e where (e ->> 'held')::boolean) = array['reader-man', 'reader-woman']
       and v -> 0 ->> 'id' in ('reader-woman', 'reader-man')
       and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'cat' and e ->> 'tier' = 'pass_paid' and (e ->> 'passLevel')::int = 2)
-      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'gift-23' and e ->> 'tier' = 'quest' and not (e ->> 'held')::boolean),
+      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'gift-23' and e ->> 'tier' = 'quest' and not (e ->> 'held')::boolean)
+      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'rain-kiosk' and e ->> 'kind' = 'background' and not (e ->> 'held')::boolean),
     'a new wardrobe holds the two plain avatars first; pass, gift and quest avatars are shown, not held');
   begin
     perform public.save_my_reader_profile('Анна', 'Иванова', 'Казань', null, 'cat');
@@ -7064,15 +7065,18 @@ begin
   select id into v_draft from public.author_spaces where name = 'Черновой автор';
   perform public.boks_assert(cardinality(v_boks) = 6 and cardinality(v_pages) = 6, 'quest checks have boks and pages to work with');
 
-  -- A new reader: both quests open, nothing waiting.
+  -- A new reader: every quest open, nothing waiting.
   perform public.boks_test_login(me);
   v := public.get_my_reader_profile();
-  perform public.boks_assert(jsonb_array_length(v -> 'quests') = 2
+  perform public.boks_assert(jsonb_array_length(v -> 'quests') = 4
       and v #>> '{quests,0,id}' = 'bookworm' and v #>> '{quests,0,reward}' = 'gift-23'
       and v #>> '{quests,1,id}' = 'guide' and v #>> '{quests,1,reward}' = 'gift-21'
+      and v #>> '{quests,2,id}' = 'guide-30' and v #>> '{quests,2,reward}' = 'rain-kiosk'
+      and v #>> '{quests,3,id}' = 'guide-100' and v #>> '{quests,3,reward}' = 'roofs-at-dusk'
+      and v #>> '{quests,1,goals,0,step}' = 'arrived'
       and (v ->> 'rewardsWaiting')::int = 0
       and not exists (select 1 from jsonb_array_elements(v -> 'quests') q, jsonb_array_elements(q -> 'goals') g where (g ->> 'count')::int <> 0),
-    'a new reader starts both quests at zero');
+    'a new reader starts every quest at zero');
   perform public.boks_assert((public.get_boks_user_context() #> '{readerProfile,quests}') is not null, 'the page context carries the quests too');
 
   -- Claiming early is refused with a reason the page can read.
@@ -7152,7 +7156,7 @@ begin
   -- or unknown code is ignored without an error; the referrer's own devices never count.
   perform public.boks_test_login('9e570000-0000-4000-8000-000000000003', true);
   perform public.boks_assert(public.get_my_referral_code('device-guest') is null, 'a guest has no referral code');
-  perform public.record_reader_referral_visit(v_code, 'device-a', v_boks[1], '{"r":"spoofed","via":"line"}'::jsonb);
+  perform public.record_reader_referral_visit(v_code, 'device-a', v_boks[1], 'f3k9m2');
   perform public.record_reader_referral_visit(v_code, 'device-a', v_boks[2], null);
   perform public.record_reader_referral_visit('zzzzzzzz', 'device-b', null, null);
   perform public.record_reader_referral_visit('not a code', 'device-b', null, null);
@@ -7161,12 +7165,12 @@ begin
   perform public.record_reader_referral_visit(v_code, 'device-me-laptop', null, null);
   perform public.boks_assert((select count(*) from public.reader_referral_visits where referrer_user_id = me) = 1,
     'one new device counted once; broken codes, empty devices and the referrer''s own devices are not');
-  perform public.boks_assert((select meta from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-a') = '{"via":"line"}'::jsonb
+  perform public.boks_assert((select share_id from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-a') = 'f3k9m2'
       and (select landing_bok from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-a') = v_boks[1],
-    'the visit keeps where it landed and the link''s metadata, without the code');
-  perform public.record_reader_referral_visit(v_code, 'device-big', null, jsonb_build_object('x', repeat('y', 900)));
-  perform public.boks_assert((select meta from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-big') is null,
-    'oversized metadata is dropped, the visit still counts');
+    'the visit keeps where it landed and which share brought it');
+  perform public.record_reader_referral_visit(v_code, 'device-big', null, 'not a share!');
+  perform public.boks_assert((select share_id from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-big') is null,
+    'a malformed share id is dropped, the visit still counts');
   perform public.record_reader_referral_visit(v_code, 'device-c', '00000000-0000-4000-8000-00000000dead', null);
   perform public.boks_assert((select landing_bok from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-c') is null,
     'an unknown bok is not kept, the visit still counts');
@@ -7243,7 +7247,81 @@ begin
       and not has_table_privilege('authenticated', 'public.reader_own_devices', 'select')
       and not has_table_privilege('authenticated', 'public.reader_quest_claims', 'insert'),
     'quest and referral tables are reachable only through functions');
-  perform public.boks_assert(has_function_privilege('anon', 'public.record_reader_referral_visit(text, text, uuid, jsonb)', 'execute')
+  -- Shares: the sharer says what a share was; odd values are dropped, not refused.
+  perform public.boks_test_login('9e570000-0000-4000-8000-000000000002');
+  perform public.register_reader_share('f3k9m2', 'Telegram', 'bok', v_boks[1], null, '{"card":"portrait"}'::jsonb);
+  perform public.register_reader_share('f3k9m2', 'vk', null, null, null, null);
+  perform public.register_reader_share('x', 'vk', null, null, null, null);
+  perform public.register_reader_share('g7h8j9', 'not a channel!', 'bok', '00000000-0000-4000-8000-00000000dead', repeat('t', 500), jsonb_build_object('x', repeat('y', 900)));
+  perform public.boks_assert((select count(*) from public.reader_shares where user_id = '9e570000-0000-4000-8000-000000000002') = 2
+      and (select channel = 'telegram' and kind = 'bok' and bok_id = v_boks[1] and detail = '{"card":"portrait"}'::jsonb
+           from public.reader_shares where share_id = 'f3k9m2')
+      and (select channel is null and bok_id is null and char_length(target) = 200 and detail is null
+           from public.reader_shares where share_id = 'g7h8j9'),
+    'a share is kept once under its id; a bad id is ignored, bad fields are dropped');
+
+  -- Limits: five a day from one network address, thirty a day in all, five
+  -- hundred kept. Past them a visit is dropped quietly. The address is the
+  -- last X-Forwarded-For entry (our proxy's); what the client wrote before it
+  -- does not matter.
+  v_code_again := public.get_my_referral_code(null);
+  perform public.boks_test_logout();
+  for i in 1..6 loop
+    perform set_config('request.headers', jsonb_build_object('x-forwarded-for', '10.0.0.' || i || ', 203.0.113.7')::text, false);
+    perform public.record_reader_referral_visit(v_code_again, 'net-' || i, null, null);
+  end loop;
+  perform public.boks_assert((select count(*) from public.reader_referral_visits where referrer_user_id = '9e570000-0000-4000-8000-000000000002') = 5
+      and (select count(distinct net_hash) from public.reader_referral_visits where referrer_user_id = '9e570000-0000-4000-8000-000000000002') = 1
+      and not exists (select 1 from public.reader_referral_visits where net_hash like '%203.0.113%'),
+    'five a day from one address, whatever the client claims before it; kept only as a hash');
+  perform set_config('request.headers', '', false);
+  insert into public.reader_referral_visits (referrer_user_id, visitor_id)
+  select '9e570000-0000-4000-8000-000000000002', 'today-' || g from generate_series(1, 25) g;
+  perform public.record_reader_referral_visit(v_code_again, 'day-31', null, null);
+  perform public.boks_assert(not exists (select 1 from public.reader_referral_visits where visitor_id = 'day-31'), 'thirty a day at most');
+  update public.reader_referral_visits set created_at = now() - interval '2 days' where referrer_user_id = '9e570000-0000-4000-8000-000000000002';
+  perform public.record_reader_referral_visit(v_code_again, 'day-31', null, null);
+  perform public.boks_assert(exists (select 1 from public.reader_referral_visits where visitor_id = 'day-31'), 'the next day counts again');
+  insert into public.reader_referral_visits (referrer_user_id, visitor_id, created_at)
+  select '9e570000-0000-4000-8000-000000000002', 'old-' || g, now() - interval '30 days' from generate_series(1, 469) g;
+  perform public.record_reader_referral_visit(v_code_again, 'past-500', null, null);
+  perform public.boks_assert((select count(*) from public.reader_referral_visits where referrer_user_id = '9e570000-0000-4000-8000-000000000002') = 500,
+    'five hundred kept per reader at most');
+
+  -- Sign-ups: a guest who arrived by a link and then made an account credits
+  -- that link once; an account that existed before the visit does not.
+  perform public.record_reader_referral_visit(v_code, 'device-newcomer', null, 'f3k9m2');
+  insert into public.user_profiles (user_id, handle, terms_accepted_at, terms_version)
+  values ('9e570000-0000-4000-8000-000000000003', 'qr_newcomer', now(), '2026-09-11');
+  update auth.users set is_anonymous = false where id = '9e570000-0000-4000-8000-000000000003';
+  perform public.boks_test_login('9e570000-0000-4000-8000-000000000003');
+  perform public.get_my_referral_code('device-newcomer');
+  perform public.get_my_referral_code('device-newcomer');
+  perform public.boks_test_logout();
+  perform public.boks_assert((select count(*) from public.reader_referral_steps where step = 'signed_up' and person_user_id = '9e570000-0000-4000-8000-000000000003') = 1
+      and (select referrer_user_id from public.reader_referral_steps where person_user_id = '9e570000-0000-4000-8000-000000000003') = me
+      and (select visitor_user_id from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-newcomer') = '9e570000-0000-4000-8000-000000000003',
+    'a sign-up after arriving by a link is credited to that link, once');
+  update public.user_profiles set created_at = now() - interval '1 day' where user_id = '9e570000-0000-4000-8000-000000000002';
+  perform public.record_reader_referral_visit(v_code, 'device-old-friend', null, null);
+  perform public.boks_test_login('9e570000-0000-4000-8000-000000000002');
+  perform public.get_my_referral_code('device-old-friend');
+  perform public.boks_test_logout();
+  perform public.boks_assert(not exists (select 1 from public.reader_referral_steps where person_user_id = '9e570000-0000-4000-8000-000000000002'),
+    'an account older than the visit is not a sign-up');
+  perform public.boks_test_login(me);
+  v := public.get_my_reader_profile();
+  perform public.boks_assert((v #>> '{referrals,signedUp}')::int = 1 and (v #>> '{referrals,arrived}')::int >= 5,
+    'the reader sees how far their link went, step by step');
+  perform public.boks_test_logout();
+
+  perform public.boks_assert(not has_table_privilege('anon', 'public.reader_referral_steps', 'select')
+      and not has_table_privilege('authenticated', 'public.reader_shares', 'select')
+      and not has_table_privilege('authenticated', 'public.reader_referral_secret', 'select')
+      and not has_function_privilege('authenticated', 'public.boks_note_referral_signup(uuid, text)', 'execute')
+      and not has_function_privilege('anon', 'public.register_reader_share(text, text, text, uuid, text, jsonb)', 'execute'),
+    'referral steps, shares and the salt are reachable only through functions');
+  perform public.boks_assert(has_function_privilege('anon', 'public.record_reader_referral_visit(text, text, uuid, text)', 'execute')
       and not has_function_privilege('anon', 'public.claim_reader_quest(text)', 'execute')
       and has_function_privilege('authenticated', 'public.claim_reader_quest(text)', 'execute')
       and not has_function_privilege('anon', 'public.get_my_referral_code(text)', 'execute')

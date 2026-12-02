@@ -390,13 +390,15 @@ begin
     raise exception 'Enter your city or the place you live.' using errcode = '22023', hint = 'reader_profile_place';
   end if;
 
-  if v_first is not null and (char_length(v_first) > 40 or v_first ~ v_name_problem) then
+  -- A name is a word: at least two characters with a letter among them, not
+  -- a dash or a dot standing in for one.
+  if v_first is not null and (char_length(v_first) not between 2 and 40 or v_first ~ v_name_problem or v_first !~ '[[:alpha:]]') then
     raise exception 'A first name has letters only, up to 40.' using errcode = '22023', hint = 'reader_profile_first_name';
   end if;
-  if v_last is not null and (char_length(v_last) > 40 or v_last ~ v_name_problem) then
+  if v_last is not null and (char_length(v_last) not between 2 and 40 or v_last ~ v_name_problem or v_last !~ '[[:alpha:]]') then
     raise exception 'A last name has letters only, up to 40.' using errcode = '22023', hint = 'reader_profile_last_name';
   end if;
-  if v_place is not null and (char_length(v_place) not between 2 and 80 or v_place ~ '[<>[:cntrl:]]') then
+  if v_place is not null and (char_length(v_place) not between 2 and 80 or v_place ~ '[<>[:cntrl:]]' or v_place !~ '[[:alpha:]]') then
     raise exception 'A place is 2 to 80 characters.' using errcode = '22023', hint = 'reader_profile_place';
   end if;
   if v_interests is not null and (char_length(v_interests) > 280 or v_interests ~ '[<>]') then
@@ -459,6 +461,8 @@ declare
   v_like_count integer := 0;
   v_following jsonb := '[]'::jsonb;
   v_following_count integer := 0;
+  v_quotes jsonb := '[]'::jsonb;
+  v_quote_count integer := 0;
 begin
   if v_handle = '' then
     return null;
@@ -530,6 +534,13 @@ begin
         from (select * from followed order by created_at desc limit 48) q
       ), '[]'::jsonb)
     into v_following_count, v_following;
+
+    -- Lines the reader saved, from boks still published: the newest three
+    -- on the page, the rest through `get_boks_reader_quotes`.
+    select count(*)::integer into v_quote_count
+    from public.saved_lines sl join public.published_boks b on b.id = sl.bok_id
+    where sl.user_id = v_identity.user_id;
+    v_quotes := public.get_boks_reader_quotes(v_identity.handle, null, 3);
   end if;
 
   return jsonb_build_object(
@@ -547,12 +558,47 @@ begin
     'likesCount', v_like_count,
     'likes', v_likes,
     'followingCount', v_following_count,
-    'following', v_following
+    'following', v_following,
+    'quotesCount', v_quote_count,
+    'quotes', v_quotes
   );
 end;
 $$;
 revoke all on function public.get_boks_reader_profile(text) from public, anon, authenticated;
 grant execute on function public.get_boks_reader_profile(text) to anon, authenticated;
+
+-- A reader's saved lines, newest first, a page at a time (before a time,
+-- at most 30). Public like their likes, and only once the profile is complete.
+create or replace function public.get_boks_reader_quotes(p_handle text, p_before timestamptz default null, p_limit integer default 20)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', q.id::text,
+    'passage', q.passage,
+    'storyId', q.bok_id::text,
+    'slug', q.slug,
+    'title', q.title,
+    'authorName', q.author_name,
+    'savedAt', q.created_at
+  ) order by q.created_at desc, q.id), '[]'::jsonb)
+  from (
+    select sl.id, sl.passage, sl.bok_id, sl.created_at, b.slug, b.title, b.author_name
+    from public.boks_reader_identities i
+    join public.saved_lines sl on sl.user_id = i.user_id
+    join public.published_boks b on b.id = sl.bok_id
+    where lower(i.handle) = lower(btrim(ltrim(coalesce(p_handle, ''), '@')))
+      and i.complete and i.banned_at is null and not public.is_boks_user_blocked(i.user_id)
+      and (p_before is null or sl.created_at < p_before)
+    order by sl.created_at desc, sl.id
+    limit greatest(1, least(coalesce(p_limit, 20), 30))
+  ) q;
+$$;
+revoke all on function public.get_boks_reader_quotes(text, timestamptz, integer) from public, anon, authenticated;
+grant execute on function public.get_boks_reader_quotes(text, timestamptz, integer) to anon, authenticated;
 
 -- ------------------------------------------------------------------ giving items
 

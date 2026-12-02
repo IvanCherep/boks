@@ -23,6 +23,19 @@ export type ReaderProfilePage = {
   /** Published author and editorial pages they follow, newest first (≤ 48). */
   followingCount: number;
   following: ReaderProfileFollow[];
+  /** Lines they saved, from boks still published: how many, and the newest three. */
+  quotesCount: number;
+  quotes: ReaderProfileQuote[];
+};
+
+export type ReaderProfileQuote = {
+  id: string;
+  passage: string;
+  storyId: string;
+  slug: string | null;
+  title: string;
+  authorName: string | null;
+  savedAt: string;
 };
 
 export type ReaderProfileFollow = {
@@ -89,5 +102,25 @@ export async function wearReaderAvatar(profile: MyReaderProfile, avatar: string)
     interests: profile.interests ?? "",
     avatar,
     background: profile.background,
+  });
+}
+
+/** More of a reader's saved lines, older than the last one shown. */
+export async function loadReaderQuotes(handle: string, before: string | null, limit = 20): Promise<ReaderProfileQuote[]> {
+  if (!supabase) return [];
+  const result = await supabase.rpc("get_boks_reader_quotes", { p_handle: handle, p_before: before, p_limit: limit });
+  if (result.error) throw result.error;
+  return (result.data ?? []) as ReaderProfileQuote[];
+}
+
+/** Puts up a background the reader holds (or none: the house one), keeping the rest. */
+export async function wearReaderBackground(profile: MyReaderProfile, background: string | null): Promise<MyReaderProfile> {
+  return saveMyReaderProfile({
+    firstName: profile.firstName ?? "",
+    lastName: profile.lastName ?? "",
+    place: profile.place ?? "",
+    interests: profile.interests ?? "",
+    avatar: profile.chosenAvatar ?? profile.avatar,
+    background,
   });
 }

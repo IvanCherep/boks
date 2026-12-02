@@ -1567,6 +1567,24 @@ export async function setTrackedLinkArchived(code: string, archived: boolean) {
 }
 
 /** Keeps this browser out of the guest numbers. Admin-only on the server. */
+/**
+ * What one press of a share button was, under the id its link carries
+ * (`?s=<code>.<share>`, `lib/boks/referral.ts`). Fire and forget: the share
+ * sheet must not wait on the network, and a link whose share never got here
+ * still credits the reader's code.
+ */
+export function registerReaderShare(share: { shareId: string; channel?: string; kind?: string; bokId?: string | null; target?: string; detail?: Record<string, string | number | boolean> }) {
+  if (!supabase) return;
+  void supabase.rpc("register_reader_share", {
+    p_share_id: share.shareId,
+    p_channel: share.channel ?? null,
+    p_kind: share.kind ?? null,
+    p_bok: share.bokId ?? null,
+    p_target: share.target ?? null,
+    p_detail: share.detail ?? null,
+  }).then(() => undefined, () => undefined);
+}
+
 export async function markTeamDevice(visitorId: string, label?: string) {
   if (!supabase) throw new Error("Supabase is not configured.");
   const result = await supabase.rpc("mark_team_device", { p_visitor_id: visitorId, p_label: label ?? null });

@@ -35,6 +35,16 @@ export function authorShareUrl(handle: string, origin: string, { referral = true
   return referral ? withReferral(url, rememberedReferralCode()) : url;
 }
 
+/**
+ * `go.tryboks.com/r/anna`: a reader's cabinet. An author's page is `/@anna`;
+ * the same person's reader cabinet is `/r/anna` - two places, two addresses.
+ * Carries the sharer's referral, whoever's cabinet it is.
+ */
+export function readerShareUrl(handle: string, origin: string) {
+  const url = new URL(`/r/${encodeURIComponent(handle.replace(/^@+/, ""))}`, shareOrigin(origin)).href;
+  return withReferral(url, rememberedReferralCode());
+}
+
 /** boks itself, for a reader with no bok in hand: the feed, with their referral. */
 export function homeShareUrl(origin: string) {
   return withReferral(new URL("/", shareOrigin(origin)).href, rememberedReferralCode());

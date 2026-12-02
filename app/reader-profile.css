@@ -473,3 +473,151 @@
   .reader-quest__prize img, .reader-quest__claim::after, .reader-reveal__rays, .reader-reveal__stage img, .reader-reveal__spark, .you-reader-card__gifts img { animation: none !important; }
   .reader-reveal__spark { display: none; }
 }
+
+/* ------------------------------------------------------------ header actions */
+.reader-profile__actions { display: flex; justify-content: flex-end; gap: 8px; min-width: 0; }
+@media (max-width: 420px) {
+  /* Two buttons in a phone's header: the share one becomes an icon. */
+  .reader-profile__actions:has(> :nth-child(2)) .reader-profile__share { font-size: 0; gap: 0; padding-inline: 11px; }
+}
+
+/* ------------------------------------------------------------ quotes */
+.reader-profile__quotes { width: min(100%, 620px); margin-top: 14px; display: grid; gap: 10px; }
+.reader-profile__quotes .reader-profile__section-head { padding: 10px 16px; border-radius: 14px; background: #14111fcc; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.reader-quote {
+  display: grid; gap: 10px; width: 100%; padding: 16px 18px; border-radius: 18px; border: 1px solid #ffffff1f;
+  background: #14111fd9; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  color: #f8f1e3; text-align: left; text-decoration: none; cursor: pointer; font: inherit;
+  transition: transform .2s ease, border-color .2s ease;
+}
+.reader-quote:hover { border-color: #e2bb7266; }
+.reader-quote:active { transform: scale(.99); }
+.reader-quote:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 3px; }
+.reader-quote blockquote {
+  margin: 0; font: italic 400 16px/1.5 var(--font-serif), Georgia, serif; white-space: pre-line;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+}
+.reader-quote--featured { position: relative; padding: 44px 22px 20px; background: linear-gradient(160deg, #2a1f33f0, #14111fe6 60%); border-color: #e2bb7240; }
+.reader-quote--featured::before {
+  content: "«"; position: absolute; top: 4px; left: 18px; font: 700 64px/1 var(--font-serif), Georgia, serif; color: #e2bb72; opacity: .55; pointer-events: none;
+}
+.reader-quote--featured blockquote { font-size: 20px; line-height: 1.45; -webkit-line-clamp: 7; }
+.reader-quote__source { display: block; font-size: 12.5px; color: #b9ad97; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-quote__source strong { color: #e9cf96; font-weight: 600; }
+.reader-quotes__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.reader-quotes__pair .reader-quote blockquote { font-size: 14.5px; -webkit-line-clamp: 5; }
+@media (max-width: 520px) { .reader-quotes__pair { grid-template-columns: 1fr; } .reader-quotes__pair .reader-quote blockquote { -webkit-line-clamp: 3; } }
+.reader-quotes__all {
+  justify-self: center; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #e2bb7288;
+  background: #14111fd9; color: #f6e2b0; font: 600 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.reader-quotes__all:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 3px; }
+.reader-profile__liked .reader-quotes__all { margin-top: 12px; display: block; margin-inline: auto; }
+.reader-quotes__empty { padding: 16px 18px; border-radius: 18px; background: #14111fd9; }
+
+/* ------------------------------------------------------------ sheets over the page */
+.reader-sheet-scrim {
+  position: fixed; inset: 0; z-index: 1150; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; justify-items: center;
+  background: #0b0912cc; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: reader-reveal-fade .2s ease-out both;
+}
+.reader-sheet {
+  width: min(100%, 560px); max-height: min(88dvh, 860px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 18px calc(20px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; border: 1px solid #ffffff1f; border-bottom: 0;
+  background: #16141d; color: #f8f1e3; box-shadow: 0 -20px 60px #0009; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: reader-sheet-up .28s cubic-bezier(.2, .9, .3, 1) both;
+}
+@media (min-width: 700px) { .reader-sheet-scrim { align-items: center; } .reader-sheet { border-radius: 22px; border-bottom: 1px solid #ffffff1f; } }
+@keyframes reader-sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.reader-sheet__head { position: sticky; top: -18px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -18px -18px 12px; padding: 16px 18px 12px; background: #16141d; }
+.reader-sheet__head h2 { margin: 0; display: flex; align-items: baseline; gap: 8px; font: italic 600 22px/1.2 var(--font-serif), Georgia, serif; min-width: 0; }
+.reader-sheet__head h2 small { font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #b9ad97; font-style: normal; }
+.reader-sheet__close { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; border: 1px solid #ffffff2e; background: #ffffff0f; color: inherit; cursor: pointer; }
+.reader-sheet__close svg { width: 18px; height: 18px; }
+.reader-sheet__quotes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.reader-sheet__quotes .reader-quote blockquote { -webkit-line-clamp: unset; display: block; }
+.reader-sheet .reader-quotes__all { display: block; margin: 14px auto 0; }
+.reader-sheet__status { text-align: center; color: #b9ad97; }
+
+.reader-share__card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: #ffffff0a; border: 1px solid #ffffff14; }
+.reader-share__card > span { display: grid; gap: 2px; min-width: 0; }
+.reader-share__card strong { font: 600 17px/1.2 var(--font-serif), Georgia, serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-share__card small { font-size: 12.5px; color: #b9ad97; }
+.reader-share__switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 12px; padding: 4px; border-radius: 12px; background: #ffffff0d; }
+.reader-share__switch button { min-height: 38px; border: 0; border-radius: 9px; background: none; color: #d6ccb9; font: 600 13.5px/1.2 inherit; font-family: inherit; cursor: pointer; }
+.reader-share__switch button.is-on { background: #e2bb72; color: #2d1a0c; }
+.reader-share__url { margin: 12px 0 10px; padding: 10px 12px; border-radius: 10px; background: #0d0b14; font: 13.5px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: #f3e7cc; overflow-wrap: anywhere; }
+.reader-sheet--share .share-pair__row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.reader-share__lead { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 0; font-size: 13px; line-height: 1.45; color: #e9dfcc; }
+.reader-share__lead img { flex: none; width: 22px; height: 22px; border-radius: 50%; }
+.reader-share__note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: #b9ad97; }
+
+/* ------------------------------------------------------------ a cabinet of your own */
+.reader-join { display: grid; justify-items: center; text-align: center; gap: 8px; margin-top: 14px; }
+.reader-join__faces { display: flex; }
+.reader-join__faces img { width: 44px; height: 44px; border-radius: 50%; box-shadow: 0 0 0 3px #14111f; }
+.reader-join__faces img + img { margin-left: -10px; }
+.reader-join h2 { margin: 4px 0 0; font: italic 600 21px/1.2 var(--font-serif), Georgia, serif; color: #fff6e3; }
+.reader-join p { margin: 0; font-size: 14px; line-height: 1.45; color: #e2d8c4; }
+.reader-join .reader-profile__cta { margin-top: 6px; }
+
+@media (prefers-reduced-motion: reduce) { .reader-sheet, .reader-sheet-scrim { animation: none; } }
+
+/* A quest already collected steps back: a small line, not a big card. */
+.reader-quest--claimed { grid-template-columns: auto 1fr; justify-items: start; text-align: left; align-items: center; gap: 14px; padding: 12px 16px; }
+.reader-quest--claimed .reader-quest__prize { width: 56px; height: 56px; }
+.reader-quest--claimed .reader-quest__got { width: 22px; height: 22px; }
+.reader-quest--claimed .reader-quest__got svg { width: 13px; height: 13px; }
+.reader-quest--claimed .reader-quest__task, .reader-quest--claimed .reader-quest__goals { display: none; }
+.reader-quest--claimed .reader-quest__body h3 { font-size: 17px; }
+.reader-quest--claimed .reader-quest__wearing { margin-top: 4px; }
+.reader-quest--claimed .reader-quest__wear { width: auto; min-height: 36px; margin-top: 6px; padding: 0 14px; font-size: 13.5px; }
+
+/* ------------------------------------------------------------ the road of friends */
+.reader-ladder { display: block; text-align: left; padding: 20px; }
+.reader-ladder__head h3 { margin: 0; font: 600 21px/1.15 var(--font-serif), Georgia, serif; color: #fff6e3; }
+.reader-ladder__road { position: relative; margin: 18px 0 4px; }
+.reader-ladder__track { position: absolute; left: 8%; right: 8%; top: 40px; height: 6px; border-radius: 3px; background: #ffffff1a; }
+.reader-ladder__track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f0d593, #d9a64e); box-shadow: 0 0 10px #e2bb7266; transition: width .6s ease; }
+.reader-ladder__stops { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.reader-ladder__stop { display: grid; justify-items: center; gap: 4px; text-align: center; min-width: 0; }
+.reader-ladder__prize { position: relative; display: block; width: 86px; height: 86px; border-radius: 50%; }
+.reader-ladder__prize img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; box-shadow: 0 0 0 3px #14111f, 0 0 0 5px #8a7550, 0 8px 22px #000a; }
+.reader-ladder__stop.is-background .reader-ladder__prize { width: 100px; border-radius: 16px; }
+.reader-ladder__stop--open .reader-ladder__prize img { filter: saturate(.75) brightness(.8); }
+.reader-ladder__stop--ready .reader-ladder__prize img { animation: reader-quest-glow 1.8s ease-in-out infinite; }
+.reader-ladder__stop--claimed .reader-ladder__prize img { box-shadow: 0 0 0 3px #14111f, 0 0 0 5px #e2bb72, 0 8px 22px #000a; }
+.reader-ladder__mark { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #2a2433; color: #e9dfcc; box-shadow: 0 0 0 3px #14111f; }
+.reader-ladder__mark svg { width: 13px; height: 13px; }
+.reader-ladder__mark.is-got { background: #e2bb72; color: #2d1a0c; }
+.reader-ladder__mark.is-got svg { stroke-width: 3; }
+.reader-ladder__stop strong { margin-top: 6px; font-size: 13.5px; font-weight: 700; color: #f3e7cc; font-variant-numeric: tabular-nums; }
+.reader-ladder__stop small { font-size: 11.5px; line-height: 1.3; color: #b9ad97; overflow-wrap: anywhere; }
+.reader-ladder__stop--ready strong, .reader-ladder__stop--claimed strong { color: #e2bb72; }
+.reader-ladder__now { display: flex; align-items: flex-start; gap: 8px; margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: #ffffff0a; font-size: 13.5px; line-height: 1.4; color: #e9dfcc; }
+.reader-ladder__now svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: #e2bb72; }
+.reader-ladder__now em { font-style: normal; color: #e9cf96; }
+.reader-ladder .reader-quest__claim { width: 100%; }
+.reader-ladder__owned { display: grid; gap: 6px; margin-top: 10px; }
+.reader-ladder__owned .reader-quest__wearing, .reader-ladder__owned .reader-quest__wear { margin-top: 0; }
+.reader-ladder__owned .reader-quest__wear { justify-self: start; min-height: 38px; padding: 0 14px; font-size: 13.5px; width: auto; }
+@media (max-width: 520px) {
+  .reader-ladder { text-align: left; }
+  .reader-ladder__prize { width: 72px; height: 72px; }
+  .reader-ladder__stop.is-background .reader-ladder__prize { width: 84px; }
+  .reader-ladder__track { top: 33px; }
+}
+@media (max-width: 340px) {
+  .reader-ladder__prize { width: 60px; height: 60px; }
+  .reader-ladder__stop.is-background .reader-ladder__prize { width: 70px; }
+  .reader-ladder__track { top: 27px; }
+}
+
+/* A background revealed: the scene itself, tall like a phone, in the gold. */
+.reader-reveal__card.is-background .reader-reveal__stage { height: 300px; }
+.reader-reveal__stage img.reader-reveal__scene {
+  position: relative; width: 150px; height: 260px; object-fit: cover; border-radius: 20px;
+  box-shadow: 0 0 0 4px #14111f, 0 0 0 7px #e2bb72, 0 0 60px 14px #e2bb7266;
+  animation: reader-reveal-rise .7s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+@media (prefers-reduced-motion: reduce) { .reader-reveal__scene, .reader-ladder__stop--ready .reader-ladder__prize img { animation: none !important; } }

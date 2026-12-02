@@ -16,6 +16,8 @@ import { readerSignature } from "./identity";
 import { followedAuthorsLabel, likedBoksLabel, readerProfileMessages, readingSinceDate } from "./messages";
 import { ReaderProfileEditor } from "./profile-editor";
 import { ReaderAvatar } from "./reader-avatar";
+import { ReaderJoinCard, ReaderQuotesSection, ReaderShareButton, ReaderShareSheet } from "./reader-page-parts";
+import { readerPageMessages } from "./page-messages";
 
 type Loaded = { state: "loading" } | { state: "failed" } | { state: "missing" } | { state: "ready"; page: ReaderProfilePage };
 
@@ -31,6 +33,7 @@ export function ReaderProfileView({
   onOpenBok,
   onOpenAuthor,
   onProfileSaved,
+  onJoin,
 }: {
   handle: string;
   viewer: BoksUserContext | null;
@@ -40,8 +43,13 @@ export function ReaderProfileView({
   /** Open the author's page; without it, by its link. */
   onOpenAuthor?: (handle: string) => void;
   onProfileSaved?: (profile: MyReaderProfile) => void;
+  /** A visitor without a complete cabinet asks for one: sign in, or their own page to fill in. */
+  onJoin?: () => void;
 }) {
   const words = useMessages(readerProfileMessages);
+  const pageWords = useMessages(readerPageMessages);
+  const [sharing, setSharing] = useState(false);
+  const [allLikes, setAllLikes] = useState(false);
   const language = useUiLanguage();
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -65,8 +73,17 @@ export function ReaderProfileView({
     return () => { window.clearTimeout(timer); previous?.focus?.({ preventScroll: true }); };
   }, []);
 
+  const page = loaded.state === "ready" ? loaded.page : null;
+  const mine = Boolean(page?.isMe);
+
+  // An owner arriving at a cabinet that has only a @handle: the form is open
+  // at once, since there is nothing else to do here first; closed, it stays closed.
+  const [autoFormDismissed, setAutoFormDismissed] = useState(false);
+  const incompleteMine = mine && page ? !page.complete : false;
+  const formOpen = editing || (incompleteMine && !autoFormDismissed);
+
   useEffect(() => {
-    if (editing) return;
+    if (formOpen || sharing) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
@@ -75,7 +92,7 @@ export function ReaderProfileView({
     }
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [editing, onClose]);
+  }, [formOpen, sharing, onClose]);
 
   const saved = useCallback((profile: MyReaderProfile) => {
     setEditing(false);
@@ -83,8 +100,6 @@ export function ReaderProfileView({
     setAttempt((value) => value + 1);
   }, [onProfileSaved]);
 
-  const page = loaded.state === "ready" ? loaded.page : null;
-  const mine = Boolean(page?.isMe);
 
   // The owner's quests as they stand now: a like or a comment made since the
   // reader loaded counts the moment the cabinet opens.
@@ -95,6 +110,7 @@ export function ReaderProfileView({
     return () => { live = false; };
   }, [mine, onProfileSaved]);
   const myProfile = mine ? viewer?.readerProfile ?? null : null;
+
   const name = page ? (page.complete ? readerSignature({ handle: page.handle, displayName: page.displayName }) : `@${page.handle}`) : "";
 
   const backdrop = page && isReaderBackground(page.background) ? readerBackgroundSrc(page.background) : null;
@@ -128,7 +144,10 @@ export function ReaderProfileView({
         <header className="reader-profile__header">
           <button type="button" className="reader-profile__back" onClick={onClose} aria-label={words.back}><ReaderBackIcon /></button>
           <span>{mine ? words.yourProfile : words.readerProfile}</span>
-          {mine ? <button type="button" className="reader-profile__edit" onClick={() => setEditing(true)}><PenLine aria-hidden="true" />{words.edit}</button> : <span />}
+          <span className="reader-profile__actions">
+            {page?.complete && <ReaderShareButton onClick={() => setSharing(true)} />}
+            {mine && <button type="button" className="reader-profile__edit" onClick={() => setEditing(true)}><PenLine aria-hidden="true" />{words.edit}</button>}
+          </span>
         </header>
 
         {loaded.state === "loading" && <p className="reader-profile__status" role="status">{words.loading}</p>}
@@ -151,6 +170,13 @@ export function ReaderProfileView({
             {page.complete && page.readingSince && <p className="reader-profile__since">{words.readingSince(readingSinceDate(page.readingSince, language))}</p>}
           </section>
 
+          {!page.complete && (
+            <section className="reader-profile__card reader-profile__card--empty">
+              <p>{mine ? words.notYetMine : words.notYet}</p>
+              {mine && <button type="button" className="reader-profile__cta" onClick={() => setEditing(true)}>{words.fillIn}</button>}
+            </section>
+          )}
+
           {mine && myProfile && (
             <ReaderQuests
               profile={myProfile}
@@ -160,19 +186,14 @@ export function ReaderProfileView({
             />
           )}
 
-          {!page.complete && (
-            <section className="reader-profile__card reader-profile__card--empty">
-              <p>{mine ? words.notYetMine : words.notYet}</p>
-              {mine && <button type="button" className="reader-profile__cta" onClick={() => setEditing(true)}>{words.fillIn}</button>}
-            </section>
-          )}
-
           {page.complete && page.interests && (
             <section className="reader-profile__card reader-profile__interests" aria-labelledby="reader-profile-interests">
               <h2 id="reader-profile-interests">{words.interests}</h2>
               <p>{page.interests}</p>
             </section>
           )}
+
+          {page.complete && <ReaderQuotesSection page={page} name={name} mine={mine} onOpenBok={onOpenBok} />}
 
           {page.complete && (
             <section className="reader-profile__card reader-profile__following" aria-labelledby="reader-profile-following">
@@ -215,7 +236,7 @@ export function ReaderProfileView({
               </div>
               {page.likes.length ? (
                 <ul className="reader-profile__books">
-                  {page.likes.map((bok) => {
+                  {(allLikes ? page.likes : page.likes.slice(0, 6)).map((bok) => {
                     const art = getBokArtwork({ id: bok.storyId, title: bok.title, authorName: bok.authorName ?? undefined });
                     const palette = bokCoverPalette(bok.storyId);
                     const inner = <>
@@ -238,18 +259,33 @@ export function ReaderProfileView({
               ) : (
                 <p className="reader-profile__note">{mine ? words.likedEmptyMine : words.likedEmpty}</p>
               )}
+              {page.likes.length > 6 && (
+                <button type="button" className="reader-quotes__all" aria-expanded={allLikes} onClick={() => setAllLikes((value) => !value)}>
+                  {allLikes ? pageWords.showFewerLiked : pageWords.showAllLiked(page.likesCount)}
+                </button>
+              )}
             </section>
           )}
+
+          {!mine && onJoin && !viewer?.readerProfile?.complete && <ReaderJoinCard signedIn={Boolean(viewer)} onJoin={onJoin} />}
         </>}
       </div>
 
-      {editing && mine && (
+      {sharing && page && <ReaderShareSheet
+        page={page}
+        name={name}
+        mine={mine}
+        starOpen={Boolean(viewer?.readerProfile?.quests?.some((quest) => quest.id === "guide" && !quest.claimed))}
+        onClose={() => setSharing(false)}
+      />}
+
+      {formOpen && mine && (
         <ReaderProfileEditor
           handle={page?.handle ?? viewer?.handle ?? null}
           profile={myProfile}
           mode={myProfile?.complete ? "edit" : "invite"}
           onSaved={saved}
-          onClose={() => setEditing(false)}
+          onClose={() => { setEditing(false); setAutoFormDismissed(true); }}
         />
       )}
     </div>,

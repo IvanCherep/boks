@@ -272,7 +272,8 @@ export type ReaderQuestGoal = { key: "follows" | "likes" | "comments" | "visits"
 
 /** A quest in the reader's cabinet: its goals, the avatar it gives, and whether it is done or taken. */
 export type ReaderQuest = {
-  id: "bookworm" | "guide";
+  /** `guide`, `guide-30`, `guide-100`: one ladder of people by your link (5, 30, 100). */
+  id: "bookworm" | "guide" | "guide-30" | "guide-100";
   reward: string;
   goals: ReaderQuestGoal[];
   done: boolean;

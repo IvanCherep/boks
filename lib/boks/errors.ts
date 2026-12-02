@@ -43,6 +43,11 @@ const internalMessageMarkers = [
   "could not serialize",
   "jwt",
   "row-level security",
+  // The browser's own words for a request that never reached the server
+  // (Chrome, Firefox, Safari): the caller's "try again" says it better.
+  "failed to fetch",
+  "networkerror",
+  "load failed",
 ];
 
 function messageOf(error: unknown) {

@@ -35,7 +35,7 @@ import { ReaderAvatar } from "./reader-profile/reader-avatar";
 import { ReaderProfileEditor } from "./reader-profile/profile-editor";
 import { readerProfilePath, readerSignature } from "./reader-profile/identity";
 import { readerProfileMessages } from "./reader-profile/messages";
-import { houseAvatarSrc } from "./reader-profile/catalog";
+import { rewardThumbSrc } from "./reader-profile/catalog";
 import { loadMyReaderProfile } from "./reader-profile/data";
 
 /** Where the line of the day and the game lead out of Settings; the reader owns them. */
@@ -142,7 +142,7 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   const questGifts = openQuests.length > 0 && <span className={`you-reader-card__gifts${giftsWaiting ? " is-ready" : ""}`}>
     <span aria-hidden="true">{openQuests.map((quest) => (
       // eslint-disable-next-line @next/next/no-img-element
-      <img key={quest.id} src={houseAvatarSrc(quest.reward, "small")} alt="" width={22} height={22} />
+      <img key={quest.id} src={rewardThumbSrc(quest.reward)} alt="" width={22} height={22} />
     ))}</span>
     {giftsWaiting ? profileWords.giftsReady : profileWords.giftsForQuests(openQuests.length)}
   </span>;

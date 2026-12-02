@@ -1,75 +1,76 @@
 /**
  * Referral links: every link a signed-in reader shares says whose it is.
  *
- * The link carries `?s=<token>`, where the token is base64url JSON:
- * `{"r":"k7x9p2qa","v":1}`. `r` is the reader's referral code
- * (`get_my_referral_code`), `v` the format; anything else in the object is
- * metadata kept with the visit as it came (`record_reader_referral_visit`
- * stores it, minus `r`), so a future link can say more without a new format.
+ * The link carries `?s=<code>` or `?s=<code>.<share>` (ADR 0018):
  *
- * It is not a secret and not a signature: it names a code, and the database
- * decides what a visit by it is worth (once per device, never the referrer's
- * own). The code is remembered on this device (`rememberReferralCode`) so
+ * - `code`, 8 of `[a-z0-9]`: the reader's referral code (`get_my_referral_code`),
+ *   the same for the life of the account.
+ * - `share`, 6-12 of `[a-z0-9]`, optional: one press of a share button. What
+ *   that share was (channel, bok, card) is stored under this id on the server
+ *   (`register_reader_share`), never in the link.
+ *
+ * This shape is a promise: every link already sent must keep working. Rules
+ * for changing it, enforced by `referral.test.ts` (every shape ever issued is
+ * listed there and must keep decoding to the same code):
+ *
+ * 1. The parameter stays `s`. The code stays first, before any dot.
+ * 2. A new field is a new dot-separated part after the existing ones. Readers
+ *    that do not know it ignore it and still credit the code.
+ * 3. A part never changes meaning once issued. Metadata goes on the server,
+ *    keyed by the share id, not into the link.
+ * 4. Anything that does not parse is ignored silently: the bok, page or
+ *    reader behind the link opens just the same.
+ *
+ * It is not a secret and not a signature: the database decides what a visit
+ * is worth (once per device, never the referrer's own, with daily limits).
+ * The code is remembered on this device (`rememberReferralCode`) so
  * `bokShareUrl` and `authorShareUrl` add it to every link without each share
  * button knowing about it.
  */
 
 export const referralParam = "s";
 const codeShape = /^[a-z0-9]{8}$/;
+const shareShape = /^[a-z0-9]{6,12}$/;
 const storageKey = "boks-referral-code";
-const tokenLimit = 400;
+const valueLimit = 120;
 
-export type ReferralPayload = { r: string; v?: number } & Record<string, string | number | boolean>;
-
-function toBase64Url(text: string) {
-  const bytes = new TextEncoder().encode(text);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function fromBase64Url(token: string) {
-  const base64 = token.replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
-  return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
-}
+export type Referral = { code: string; shareId: string | null };
 
 export function isReferralCode(value: unknown): value is string {
   return typeof value === "string" && codeShape.test(value);
 }
 
-/** The token for a code, with any extra metadata. */
-export function encodeReferral(code: string, meta: Record<string, string | number | boolean> = {}) {
-  return toBase64Url(JSON.stringify({ ...meta, r: code, v: 1 }));
+export function isShareId(value: unknown): value is string {
+  return typeof value === "string" && shareShape.test(value);
 }
 
-/** What a token says, or null for anything that is not a well-formed one. */
-export function decodeReferral(token: string | null | undefined): ReferralPayload | null {
-  if (!token || token.length > tokenLimit || !/^[A-Za-z0-9_-]+$/.test(token)) return null;
-  try {
-    const value: unknown = JSON.parse(fromBase64Url(token));
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    const payload = value as Record<string, unknown>;
-    if (!isReferralCode(payload.r)) return null;
-    const clean: ReferralPayload = { r: payload.r };
-    for (const [key, item] of Object.entries(payload)) {
-      if (key === "r" || !/^[a-z][a-z0-9_]{0,15}$/i.test(key)) continue;
-      if (typeof item === "string" && item.length <= 80) clean[key] = item;
-      else if (typeof item === "number" && Number.isFinite(item)) clean[key] = item;
-      else if (typeof item === "boolean") clean[key] = item;
-    }
-    return clean;
-  } catch {
-    return null;
-  }
+/** The `s` value for a code and, when the link comes from one press of a share button, its id. */
+export function encodeReferral(code: string, shareId?: string | null) {
+  return isShareId(shareId) ? `${code}.${shareId}` : code;
 }
 
-/** The link with the reader's token on it (replacing any token already there). */
-export function withReferral(url: string, code: string | null | undefined) {
+/** What an `s` value says, or null when it does not name a code. Later parts it does not know are ignored. */
+export function decodeReferral(value: string | null | undefined): Referral | null {
+  if (!value || value.length > valueLimit) return null;
+  const [code, share] = value.trim().toLowerCase().split(".");
+  if (!isReferralCode(code)) return null;
+  return { code, shareId: isShareId(share) ? share : null };
+}
+
+/** A fresh id for one press of a share button: 8 random characters. */
+export function newShareId() {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+}
+
+/** The link with the reader's referral on it (replacing any already there). */
+export function withReferral(url: string, code: string | null | undefined, shareId?: string | null) {
   if (!isReferralCode(code)) return url;
   try {
     const parsed = new URL(url);
-    parsed.searchParams.set(referralParam, encodeReferral(code));
+    parsed.searchParams.set(referralParam, encodeReferral(code, shareId));
     return parsed.href;
   } catch {
     return url;

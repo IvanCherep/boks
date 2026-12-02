@@ -57,7 +57,7 @@ export type ReaderProfileDraft = {
 };
 
 export type ReaderProfileField = "firstName" | "lastName" | "place" | "interests";
-export type ReaderProfileProblem = { field: ReaderProfileField; kind: "missing" | "letters" | "length" | "markup" };
+export type ReaderProfileProblem = { field: ReaderProfileField; kind: "missing" | "letters" | "length" | "markup" | "short" };
 
 const nameProblem = /[<>@#$%^&*_=+{}|\\/:;"!?\d\p{Cc}]/u;
 
@@ -85,11 +85,14 @@ export function readerProfileProblem(draft: ReaderProfileDraft, { isAuthor }: { 
       if (!value && !isAuthor) return { field, kind: "missing" };
       if (value.length > readerNameMaxLength) return { field, kind: "length" };
       if (nameProblem.test(value)) return { field, kind: "letters" };
+      // A word, not a dash or a lone initial standing in for one (as the database checks).
+      if (value && (value.length < 2 || !/\p{L}/u.test(value))) return { field, kind: "short" };
     }
   }
   if (!place) return { field: "place", kind: "missing" };
   if (place && (place.length < 2 || place.length > readerPlaceMaxLength)) return { field: "place", kind: "length" };
   if (/[<>]/.test(place)) return { field: "place", kind: "markup" };
+  if (!/\p{L}/u.test(place)) return { field: "place", kind: "letters" };
   if (interests.length > readerInterestsMaxLength) return { field: "interests", kind: "length" };
   if (/[<>]/.test(interests)) return { field: "interests", kind: "markup" };
   return null;

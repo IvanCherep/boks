@@ -16,6 +16,7 @@ export const readerQuestMessages = defineMessages(
     claiming: "Unwrapping…",
     wear: "Put it on",
     wearing: "You are wearing it",
+    wearingNamed: "you are wearing it",
     wearNow: "Put it on now",
     later: "Later",
     shareBok: (title: string) => `Share “${title}”`,
@@ -23,6 +24,18 @@ export const readerQuestMessages = defineMessages(
     shareAnywhere: "Or press Share under any bok or author: your link always says it is yours.",
     revealEyebrow: "A new avatar",
     revealTitle: (name: string) => `“${name}” is yours!`,
+    ladderTitle: "Bring friends",
+    ladderTask: "Share any bok, author or your cabinet. Every new person who comes by your link is a step on the road.",
+    stepClaimed: "collected",
+    stepReady: "ready to collect",
+    stepOpen: "not yet",
+    cameSoFar: (count: number) => `By your link: ${count}`,
+    toNext: (left: number, name: string) => `${left} more to the “${name}” reward`,
+    claimBackground: "Collect the background",
+    backgroundOn: "on your page now",
+    putBackground: "Put up",
+    putBackgroundNow: "Put it on my page",
+    revealBackground: "A new background",
     claimFailed: "Could not collect it. Try again.",
     wearFailed: "Could not put it on. Try again.",
   },
@@ -41,6 +54,7 @@ export const readerQuestMessages = defineMessages(
       claiming: "Разворачиваем…",
       wear: "Надеть",
       wearing: "Сейчас на вас",
+      wearingNamed: "сейчас на вас",
       wearNow: "Надеть сейчас",
       later: "Позже",
       shareBok: (title: string) => `Поделиться «${title}»`,
@@ -48,8 +62,27 @@ export const readerQuestMessages = defineMessages(
       shareAnywhere: "Или нажмите «Поделиться» под любым боком или автором: ваша ссылка всегда помнит, что она ваша.",
       revealEyebrow: "Новая аватарка",
       revealTitle: (name: string) => `Теперь у вас «${name}»!`,
+      ladderTitle: "Приводите друзей",
+      ladderTask: "Делитесь любым боком, автором или своим кабинетом. Каждый новый человек по вашей ссылке это шаг по дороге.",
+      stepClaimed: "получено",
+      stepReady: "можно забрать",
+      stepOpen: "пока закрыто",
+      cameSoFar: (count: number) => `По вашей ссылке: ${count}`,
+      toNext: (left: number, name: string) => `ещё ${left} до награды «${name}»`,
+      claimBackground: "Забрать фон",
+      backgroundOn: "сейчас на вашей странице",
+      putBackground: "Поставить фон",
+      putBackgroundNow: "Поставить на свою страницу",
+      revealBackground: "Новый фон",
       claimFailed: "Не получилось забрать. Попробуйте ещё раз.",
       wearFailed: "Не получилось надеть. Попробуйте ещё раз.",
     },
   },
 );
+
+/** "5 человек", "30 people": the stops on the road of friends. */
+export function peopleLabel(locale: "ru" | "en", count: number) {
+  return locale === "ru"
+    ? `${count} ${plural("ru", count, { one: "человек", few: "человека", many: "человек", other: "человека" })}`
+    : `${count} ${count === 1 ? "person" : "people"}`;
+}

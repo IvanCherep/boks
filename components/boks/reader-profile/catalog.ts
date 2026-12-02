@@ -54,6 +54,9 @@ export const readerAvatars: readonly ReaderItem[] = [
 ];
 
 export const readerBackgrounds: readonly ReaderItem[] = [
+  // Earned by the referral link: 30 and 100 people (tier `quest`).
+  { id: "rain-kiosk", name: { en: "The bookshop in the rain", ru: "Книжная лавка под дождём" } },
+  { id: "roofs-at-dusk", name: { en: "Sunset over the roofs", ru: "Закат над крышами" } },
   { id: "chernomor-gardens", name: { en: "Chernomor's gardens", ru: "Сады Черномора" } },
   { id: "balda-rope", name: { en: "Balda and the rope", ru: "Балда и верёвка" } },
   { id: "kazan-turn", name: { en: "The Kazan turn", ru: "Казанский поворот" } },
@@ -92,4 +95,9 @@ export function readerBackgroundSrc(id: string) {
 
 export function readerItemName(id: string, language: "en" | "ru") {
   return [...readerAvatars, ...readerBackgrounds].find((item) => item.id === id)?.name[language] ?? id;
+}
+
+/** A small picture of any reward: an avatar's face, or a background's thumbnail. */
+export function rewardThumbSrc(id: string) {
+  return isReaderBackground(id) ? readerBackgroundSrc(id).thumb : houseAvatarSrc(id, "small");
 }

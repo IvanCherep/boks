@@ -164,7 +164,7 @@ function normalizeHandleInput(value: string) {
 type UserAuthPanelProps = {
   open: boolean;
   surface?: "reader" | "author";
-  intent?: "general" | "like" | "comment" | "follow";
+  intent?: "general" | "like" | "comment" | "follow" | "cabinet";
   reason: "manual" | "notice" | "required";
   notice?: string;
   guestReadCount: number;
@@ -663,6 +663,7 @@ export function UserAuthPanel({
     : intent === "like" ? t("Sign in to like this bok.", "Войдите, чтобы поставить лайк.")
     : intent === "comment" ? t("Sign in to comment with your @handle.", "Войдите, чтобы комментировать под своим @именем.")
     : intent === "follow" ? t("Sign in to follow this account.", "Войдите, чтобы подписаться.")
+    : intent === "cabinet" ? t("Sign in with your email: then your name, your city, and your own reader's cabinet.", "Войдите по почте: потом имя, город, и у вас свой кабинет читателя.")
     : surface === "author" ? t("Sign in with your email: we will send a code, and your author cabinet opens.", "Войдите по своей почте: мы пришлём код, и откроется кабинет автора.")
     : t("Sign in to keep your reading history, like boks and comment.", "Войдите, чтобы сохранять историю чтения, ставить лайки и общаться.");
   const authVisible = showAuth || reason !== "manual" || intent !== "general" || surface === "author";

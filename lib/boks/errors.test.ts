@@ -66,3 +66,12 @@ describe("readableBoksError in Russian", () => {
     expect(readableBoksError({ message: "duplicate key value" }, "Не удалось сохранить.", "ru")).toBe("Не удалось сохранить.");
   });
 });
+
+describe("network failures", () => {
+  it("are never shown as the browser words them", async () => {
+    const { readableBoksError } = await import("./errors");
+    for (const message of ["TypeError: Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed"]) {
+      expect(readableBoksError(new TypeError(message), "Попробуйте ещё раз.", "ru")).toBe("Попробуйте ещё раз.");
+    }
+  });
+});

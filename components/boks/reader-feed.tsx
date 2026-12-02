@@ -305,7 +305,7 @@ function wordsNow() {
   return messages[currentUiLanguage()];
 }
 
-type AuthIntent = "general" | "like" | "comment" | "follow";
+type AuthIntent = "general" | "like" | "comment" | "follow" | "cabinet";
 
 /** How a reader reached a boks no ranker chose for them. See `entryRef`. */
 type ReaderEntry = "series" | "share" | "library" | "author" | "letter" | "game";
@@ -1436,14 +1436,13 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     if (!identitySettled || !incomingReferral.current || !supabase) return;
     const { token, bokId } = incomingReferral.current;
     incomingReferral.current = null;
-    const payload = decodeReferral(token);
-    if (!payload) return;
-    const { r: code, ...meta } = payload;
+    const referral = decodeReferral(token);
+    if (!referral) return;
     void supabase.rpc("record_reader_referral_visit", {
-      p_code: code,
+      p_code: referral.code,
       p_visitor_id: visitorId.current,
       p_bok: bokIdFrom(bokId),
-      p_meta: Object.keys(meta).length ? meta : null,
+      p_share: referral.shareId,
     }).then(() => undefined, () => undefined);
   }, [identitySettled]);
 
@@ -3515,6 +3514,16 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           viewer={hasSignedInAccount ? user : null}
           onClose={() => setReaderProfileHandle(null)}
           onProfileSaved={adoptReaderProfile}
+          onJoin={() => {
+            // A guest signs up (the welcome form follows); an account with only
+            // a @handle goes to its own cabinet, where the form opens.
+            if (hasSignedInAccount && user?.handle) {
+              setReaderProfileHandle(bareHandle(user.handle).toLowerCase());
+              return;
+            }
+            setReaderProfileHandle(null);
+            openAccount("manual", "cabinet");
+          }}
           onOpenAuthor={(handle) => { setReaderProfileHandle(null); setAuthPanelOpen(false); openAuthor(handle); }}
           onOpenBok={(storyId) => {
             setReaderProfileHandle(null);

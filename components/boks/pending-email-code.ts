@@ -26,7 +26,7 @@ export type PendingEmailCode = {
   email: string;
   surface: "reader" | "author";
   reason: "manual" | "notice" | "required";
-  intent: "general" | "like" | "comment" | "follow";
+  intent: "general" | "like" | "comment" | "follow" | "cabinet";
   sentAt: number;
   /** The reader closed the panel after the code was sent. */
   dismissed?: boolean;
@@ -64,7 +64,7 @@ export function readPendingEmailCode(surface: PendingEmailCode["surface"], now =
       email: pending.email,
       surface,
       reason: pending.reason === "notice" || pending.reason === "required" ? pending.reason : "manual",
-      intent: pending.intent === "like" || pending.intent === "comment" || pending.intent === "follow" ? pending.intent : "general",
+      intent: pending.intent === "like" || pending.intent === "comment" || pending.intent === "follow" || pending.intent === "cabinet" ? pending.intent : "general",
       sentAt: pending.sentAt!,
       dismissed: pending.dismissed === true,
     };
