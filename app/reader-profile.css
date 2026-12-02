@@ -145,6 +145,32 @@
 .reader-profile__section-head span { font-size: 13px; color: #eadfc8b3; }
 .reader-profile__note { display: flex; align-items: center; gap: 7px; margin: 12px 4px 0; font-size: 14px; color: #eadfc8cc; text-shadow: 0 1px 8px #000; }
 .reader-profile__note svg { width: 14px; height: 14px; flex: none; }
+/* Whom they read: a shelf of portraits, every author photo in the house black and white. */
+.reader-profile__following .reader-profile__section-head { padding: 0; text-shadow: none; }
+.reader-profile__following .reader-profile__section-head h2 svg { color: #e2bb72; fill: none; }
+.reader-profile__following .reader-profile__note { margin: 10px 0 0; text-shadow: none; }
+.reader-profile__authors {
+  list-style: none; margin: 14px -20px -6px; padding: 2px 20px 8px; display: flex; gap: 14px;
+  overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+  mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+}
+.reader-profile__authors::-webkit-scrollbar { display: none; }
+.reader-profile__authors li { flex: none; width: 86px; scroll-snap-align: start; }
+.reader-profile__authors button, .reader-profile__authors a {
+  display: flex; flex-direction: column; align-items: center; gap: 7px; width: 100%; padding: 0; border: 0; background: none;
+  color: inherit; text-align: center; text-decoration: none; cursor: pointer; font: inherit;
+}
+.reader-profile__author-face {
+  display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; overflow: hidden;
+  background: #2a2536; box-shadow: 0 0 0 2px #14111f, 0 0 0 3.5px #d9b46a88; transition: box-shadow .2s ease, transform .2s ease;
+}
+.reader-profile__author-face img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); }
+.reader-profile__author-face i { font: italic 600 26px/1 var(--font-serif), Georgia, serif; color: #f1d9a0; }
+.reader-profile__authors button:hover .reader-profile__author-face, .reader-profile__authors a:hover .reader-profile__author-face { transform: translateY(-2px); box-shadow: 0 0 0 2px #14111f, 0 0 0 3.5px #e2bb72; }
+.reader-profile__authors button:focus-visible, .reader-profile__authors a:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 4px; border-radius: 12px; }
+.reader-profile__authors strong { font: 600 13px/1.25 var(--font-serif), Georgia, serif; color: #fbf1dc; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.reader-profile__authors small { margin-top: -4px; font-size: 10.5px; line-height: 1.2; color: #e7dbc299; }
+
 .reader-profile__books { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
 .reader-profile__books button, .reader-profile__books a {
   display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; padding: 8px 8px 11px; border-radius: 16px;
@@ -221,8 +247,6 @@
 .reader-profile-form__author-name { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; background: #201d28; border: 1px solid #ffffff1a; }
 .reader-profile-form__author-name span, .reader-profile-form__author-name small { font-size: 12px; color: #a9a092; }
 .reader-profile-form__author-name strong { font: 600 18px/1.25 var(--font-serif), Georgia, serif; }
-.reader-profile-form__toggle { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #e9dfcc; cursor: pointer; }
-.reader-profile-form__toggle input { width: 20px; height: 20px; accent-color: #e2bb72; flex: none; }
 .reader-profile-form__save {
   min-height: 50px; margin-top: 4px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #fffaf0, #f3e2bb);
   color: #241508; font: 650 16px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer;
@@ -262,6 +286,14 @@
 .you-reader-card strong { display: block; font: 600 18px/1.2 var(--font-serif), Georgia, serif; overflow-wrap: anywhere; }
 .you-reader-card small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted-foreground); }
 .you-reader-card > svg { width: 18px; height: 18px; color: var(--muted-foreground); }
+.you-reader-card__eyebrow { display: block; margin-bottom: 3px; font: 700 10.5px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: #b98d43; }
+.you-cabinets { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.you-cabinets .you-reader-card { margin-bottom: 0; }
+.you-cabinets { margin-bottom: 14px; }
+.you-author-card { color: inherit; text-decoration: none; }
+.you-author-card__face { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; overflow: hidden; background: var(--muted); box-shadow: 0 0 0 2px var(--background), 0 0 0 3.5px color-mix(in srgb, var(--foreground) 35%, transparent); }
+.you-author-card__face img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); }
+.you-author-card__face svg { width: 20px; height: 20px; color: var(--muted-foreground); }
 .you-reader-card--invite { border-color: color-mix(in srgb, #c79a4a 60%, transparent); background: linear-gradient(135deg, color-mix(in srgb, #c79a4a 14%, var(--background)), var(--background)); }
 .you-reader-card--invite small { color: var(--foreground); }
 .you-reader-card__badge { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: #c79a4a; color: #24160a; font: 700 10px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: .05em; text-transform: uppercase; vertical-align: 3px; }

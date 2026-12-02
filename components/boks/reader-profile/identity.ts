@@ -53,7 +53,6 @@ export type ReaderProfileDraft = {
   place: string;
   interests: string;
   avatar: string | null;
-  likesPublic: boolean;
 };
 
 export type ReaderProfileField = "firstName" | "lastName" | "place" | "interests";
@@ -73,7 +72,7 @@ export function tidyParagraph(value: string) {
 /**
  * The first thing wrong with a draft, in the order the form shows the fields,
  * or null. An author signs with their page's name, so their name fields are
- * never required.
+ * never required; the place is asked of everyone.
  */
 export function readerProfileProblem(draft: ReaderProfileDraft, { isAuthor }: { isAuthor: boolean }): ReaderProfileProblem | null {
   const first = tidyLine(draft.firstName);
@@ -87,7 +86,7 @@ export function readerProfileProblem(draft: ReaderProfileDraft, { isAuthor }: { 
       if (nameProblem.test(value)) return { field, kind: "letters" };
     }
   }
-  if (!place && !isAuthor) return { field: "place", kind: "missing" };
+  if (!place) return { field: "place", kind: "missing" };
   if (place && (place.length < 2 || place.length > readerPlaceMaxLength)) return { field: "place", kind: "length" };
   if (/[<>]/.test(place)) return { field: "place", kind: "markup" };
   if (interests.length > readerInterestsMaxLength) return { field: "interests", kind: "length" };

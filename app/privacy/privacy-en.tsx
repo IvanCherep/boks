@@ -9,7 +9,7 @@ export const privacyEn: Omit<LegalDocumentProps, "page" | "language"> = {
     { title: "Where data is kept", body: "Only in Russia: the boks database is in Moscow, and data is not transferred abroad." },
     {
       title: "What others see",
-      body: "Your reader page (name, last name, where you live, interests and, if you allow it, the boks you liked), public comments, your @nickname, published texts and their bylines. An author page also shows a name and photo if you added them.",
+      body: "Your reader page (name, last name, where you live, interests, the boks you liked and the authors you follow), public comments, your @nickname, published texts and their bylines. An author page also shows a name and photo if you added them.",
     },
     {
       title: "Managing your data",
@@ -45,8 +45,8 @@ export const privacyEn: Omit<LegalDocumentProps, "page" | "language"> = {
         </p>
         <p>
           <strong>Your reader profile:</strong> your first and last name, where you live (a city, a village or a
-          region, as you wrote it), literary interests if you wrote any, the boks avatar you chose and whether to show
-          the boks you liked. Commenting needs a name, a last name and a place. Readers do not upload photos; an
+          region, as you wrote it), literary interests if you wrote any, and the boks avatar you chose.
+          Your reader page also shows the boks you liked and the authors you follow. Commenting needs a name, a last name and a place. Readers do not upload photos; an
           author may show the photo from their published author page.
         </p>
         <p>
@@ -144,9 +144,9 @@ export const privacyEn: Omit<LegalDocumentProps, "page" | "language"> = {
       body: <p>
         Other readers can see your @nickname and your public comments, the texts you publish and their bylines.
         Comments are signed with your name and last name and the avatar you chose. Your reader page shows your name,
-        last name, where you live, your literary interests, since when you read boks and, if you allow it in your
-        profile, the boks you liked. An author page also shows a name and photo if you added them. Your email,
-        follows and reading activity are not visible. Reader pages are not shown to search engines.
+        last name, where you live, your literary interests, since when you read boks, the boks you liked and the
+        authors you follow. An author page also shows a name and photo if you added them. Your email and the rest
+        of your reading activity are not visible. Reader pages are not shown to search engines.
       </p>,
     },
     {

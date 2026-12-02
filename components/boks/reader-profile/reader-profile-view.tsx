@@ -2,16 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, Heart, Lock, MapPin, PenLine } from "lucide-react";
+import { ArrowUpRight, BookOpen, Heart, MapPin, PenLine } from "lucide-react";
 import { ReaderBackIcon } from "@/components/boks/reader/reader-icons";
 import type { BoksUserContext, MyReaderProfile } from "@/components/boks/client-types";
 import { bokArtworkFocus, getBokArtwork } from "@/components/boks/reader/bok-artwork";
 import { bokCoverPalette } from "@/components/boks/reader/bok-cover-palette";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
+import { authorPhotoPath } from "@/lib/boks/author/photo-path";
 import { readerBackground } from "./catalog";
 import { loadReaderProfile, type ReaderProfilePage } from "./data";
 import { readerSignature } from "./identity";
-import { likedBoksLabel, readerProfileMessages, readingSinceDate } from "./messages";
+import { followedAuthorsLabel, likedBoksLabel, readerProfileMessages, readingSinceDate } from "./messages";
 import { ReaderProfileEditor } from "./profile-editor";
 import { ReaderAvatar } from "./reader-avatar";
 
@@ -149,15 +150,45 @@ export function ReaderProfileView({
           )}
 
           {page.complete && (
+            <section className="reader-profile__card reader-profile__following" aria-labelledby="reader-profile-following">
+              <div className="reader-profile__section-head">
+                <h2 id="reader-profile-following"><BookOpen aria-hidden="true" />{words.following}</h2>
+                {page.followingCount > 0 && <span>{followedAuthorsLabel(language, page.followingCount)}</span>}
+              </div>
+              {page.following.length ? (
+                <ul className="reader-profile__authors" aria-label={words.followingLead}>
+                  {page.following.map((author) => {
+                    const photo = authorPhotoPath(author.handle, author.photoVersion, "s");
+                    const inner = <>
+                      <span className="reader-profile__author-face" aria-hidden="true">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {photo ? <img src={photo} alt="" loading="lazy" decoding="async" /> : <i translate="no">{author.name.replace(/^@/, "").charAt(0).toUpperCase()}</i>}
+                      </span>
+                      <strong translate="no">{author.name}</strong>
+                      {author.kind === "editorial" && <small>{words.editorialPage}</small>}
+                    </>;
+                    return (
+                      <li key={author.handle}>
+                        {onOpenAuthor
+                          ? <button type="button" aria-label={words.openAuthor(author.name)} onClick={() => onOpenAuthor(author.handle)}>{inner}</button>
+                          : <a href={`/?author=${encodeURIComponent(author.handle)}`} aria-label={words.openAuthor(author.name)}>{inner}</a>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="reader-profile__note">{mine ? words.followingEmptyMine : words.followingEmpty}</p>
+              )}
+            </section>
+          )}
+
+          {page.complete && (
             <section className="reader-profile__liked" aria-labelledby="reader-profile-liked">
               <div className="reader-profile__section-head">
                 <h2 id="reader-profile-liked"><Heart aria-hidden="true" />{words.liked}</h2>
-                {(page.likesPublic || mine) && page.likesCount > 0 && <span>{likedBoksLabel(language, page.likesCount)}</span>}
+                {page.likesCount > 0 && <span>{likedBoksLabel(language, page.likesCount)}</span>}
               </div>
-              {mine && !page.likesPublic && <p className="reader-profile__note"><Lock aria-hidden="true" />{words.likedPrivateMine}</p>}
-              {!page.likesPublic && !mine ? (
-                <p className="reader-profile__note"><Lock aria-hidden="true" />{words.likedPrivate}</p>
-              ) : page.likes.length ? (
+              {page.likes.length ? (
                 <ul className="reader-profile__books">
                   {page.likes.map((bok) => {
                     const art = getBokArtwork({ id: bok.storyId, title: bok.title, authorName: bok.authorName ?? undefined });

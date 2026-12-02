@@ -37,7 +37,6 @@ create table if not exists public.reader_profiles (
   -- A house avatar id, 'author' for an author's page photo, or null for initials.
   avatar text check (avatar is null or avatar ~ '^[a-z][a-z0-9-]{1,31}$'),
   -- Whether the reader's page lists what they liked. Asked in the form itself.
-  likes_public boolean not null default true,
   completed_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -93,7 +92,6 @@ select
   r.place,
   r.interests,
   r.avatar as chosen_avatar,
-  coalesce(r.likes_public, true) as likes_public,
   -- The name shown everywhere: the author page's name, else first and last.
   coalesce(
     nullif(btrim(s.name), ''),
@@ -106,10 +104,14 @@ select
     when r.avatar = 'author' then null
     else r.avatar
   end as avatar,
-  -- Complete: there is a name to sign with, and (for a reader) a place.
+  -- Complete: a name to sign with (an author's page name, or first and
+  -- last name) and a place, for everyone.
   (
-    nullif(btrim(s.name), '') is not null
-    or (r.first_name is not null and r.last_name is not null and r.place is not null)
+    r.place is not null
+    and (
+      nullif(btrim(s.name), '') is not null
+      or (r.first_name is not null and r.last_name is not null)
+    )
   ) as complete
 from public.user_profiles p
 left join public.reader_profiles r on r.user_id = p.user_id
@@ -135,7 +137,6 @@ as $$
     'interests', i.interests,
     'avatar', i.avatar,
     'chosenAvatar', i.chosen_avatar,
-    'likesPublic', i.likes_public,
     'displayName', i.display_name,
     'complete', i.complete,
     'required', i.reader_profile_required and not i.complete,
@@ -221,8 +222,7 @@ create or replace function public.save_my_reader_profile(
   p_last_name text,
   p_place text,
   p_interests text,
-  p_avatar text,
-  p_likes_public boolean
+  p_avatar text
 )
 returns jsonb
 language plpgsql
@@ -254,7 +254,8 @@ begin
   select i.is_author into v_is_author
   from public.boks_reader_identities i where i.user_id = v_uid;
 
-  -- An author signs with their page's name; the fields are kept if sent, never required.
+  -- An author signs with their page's name; the name fields are kept if
+  -- sent, never required. The place is asked of everyone.
   if not coalesce(v_is_author, false) then
     if v_first is null then
       raise exception 'Enter your first name.' using errcode = '22023', hint = 'reader_profile_first_name';
@@ -262,9 +263,9 @@ begin
     if v_last is null then
       raise exception 'Enter your last name.' using errcode = '22023', hint = 'reader_profile_last_name';
     end if;
-    if v_place is null then
-      raise exception 'Enter your city or the place you live.' using errcode = '22023', hint = 'reader_profile_place';
-    end if;
+  end if;
+  if v_place is null then
+    raise exception 'Enter your city or the place you live.' using errcode = '22023', hint = 'reader_profile_place';
   end if;
 
   if v_first is not null and (char_length(v_first) > 40 or v_first ~ v_name_problem) then
@@ -286,15 +287,14 @@ begin
     raise exception 'That avatar is not available.' using errcode = '22023', hint = 'reader_profile_avatar';
   end if;
 
-  insert into public.reader_profiles as r (user_id, first_name, last_name, place, interests, avatar, likes_public)
-  values (v_uid, v_first, v_last, v_place, v_interests, v_avatar, coalesce(p_likes_public, true))
+  insert into public.reader_profiles as r (user_id, first_name, last_name, place, interests, avatar)
+  values (v_uid, v_first, v_last, v_place, v_interests, v_avatar)
   on conflict (user_id) do update set
     first_name = excluded.first_name,
     last_name = excluded.last_name,
     place = excluded.place,
     interests = excluded.interests,
     avatar = excluded.avatar,
-    likes_public = excluded.likes_public,
     updated_at = now();
 
   update public.reader_profiles r
@@ -305,14 +305,16 @@ begin
   return public.boks_my_reader_profile_json(v_uid);
 end;
 $$;
-revoke all on function public.save_my_reader_profile(text, text, text, text, text, boolean) from public, anon, authenticated;
-grant execute on function public.save_my_reader_profile(text, text, text, text, text, boolean) to authenticated;
+revoke all on function public.save_my_reader_profile(text, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.save_my_reader_profile(text, text, text, text, text) to authenticated;
 
 -- ------------------------------------------------------------------ the public page
 
 -- A reader's page by @handle, for anyone. Only a complete profile shows more
--- than the handle; likes only when the reader allows it, newest first, at
--- most 48 published boks. A suspended or unknown account is null.
+-- than the handle: then what they liked (newest first, at most 48 published
+-- boks) and whom they follow (published author and editorial pages, newest
+-- first, at most 48). Both are public, like the comments they lead to.
+-- A suspended or unknown account is null.
 create or replace function public.get_boks_reader_profile(p_handle text)
 returns jsonb
 language plpgsql
@@ -326,6 +328,8 @@ declare
   v_identity public.boks_reader_identities;
   v_likes jsonb := '[]'::jsonb;
   v_like_count integer := 0;
+  v_following jsonb := '[]'::jsonb;
+  v_following_count integer := 0;
 begin
   if v_handle = '' then
     return null;
@@ -340,7 +344,7 @@ begin
     return null;
   end if;
 
-  if v_identity.complete and (v_identity.likes_public or v_identity.user_id = coalesce(v_uid, '00000000-0000-0000-0000-000000000000'::uuid)) then
+  if v_identity.complete then
     select count(*)::integer into v_like_count
     from public.likes l
     join public.published_boks b on b.id = l.reel_id
@@ -362,6 +366,41 @@ begin
       order by l.created_at desc
       limit 48
     ) q;
+
+    -- Pages followed directly, and authors followed as accounts (older
+    -- follows) through their published author page; one entry per page.
+    with followed as (
+      select distinct on (s.id)
+        s.id, public.boks_space_handle(s) as handle, s.kind,
+        coalesce(nullif(btrim(s.name), ''), '@' || public.boks_space_handle(s)) as name,
+        case when s.photo is null then null else s.photo_version end as photo_version,
+        f.created_at
+      from (
+        select sf.space_id, sf.created_at
+        from public.author_space_follows sf
+        where sf.follower_user_id = v_identity.user_id
+        union all
+        select s2.id, af.created_at
+        from public.author_follows af
+        join public.author_spaces s2
+          on s2.owner_user_id = af.author_user_id and s2.kind = 'author' and s2.status = 'published'
+        where af.follower_user_id = v_identity.user_id
+      ) f
+      join public.author_spaces s on s.id = f.space_id and s.status = 'published'
+      order by s.id, f.created_at
+    )
+    select
+      (select count(*)::integer from followed),
+      coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'handle', q.handle,
+          'name', q.name,
+          'kind', q.kind,
+          'photoVersion', q.photo_version
+        ) order by q.created_at desc)
+        from (select * from followed order by created_at desc limit 48) q
+      ), '[]'::jsonb)
+    into v_following_count, v_following;
   end if;
 
   return jsonb_build_object(
@@ -375,9 +414,10 @@ begin
     'photoVersion', case when v_identity.avatar = 'author' then v_identity.author_photo_version end,
     'isAuthor', v_identity.is_author and v_identity.author_page_public,
     'readingSince', v_identity.created_at,
-    'likesPublic', v_identity.likes_public,
     'likesCount', v_like_count,
-    'likes', v_likes
+    'likes', v_likes,
+    'followingCount', v_following_count,
+    'following', v_following
   );
 end;
 $$;

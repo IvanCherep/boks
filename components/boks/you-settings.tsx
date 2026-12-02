@@ -120,20 +120,39 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
     if (onOpenProfile) onOpenProfile(user.handle);
     else window.location.href = readerProfilePath(user.handle);
   };
+  // An author has two cabinets, side by side and plainly named: the reader's
+  // (this page, comments, likes, follows) and the author's (/author). They
+  // are different places; neither edits the other.
+  const isAuthorAccount = Boolean(readerProfile?.isAuthor);
   const readerCard = user && !user.bannedAt && readerProfile && <button type="button" className={`you-reader-card${readerComplete ? "" : " you-reader-card--invite"}`} onClick={readerComplete ? openOwnPage : () => setProfileEditing(true)}>
     <ReaderAvatar size="small" look={{ handle: user.handle, displayName: readerComplete ? readerProfile.displayName : null, avatar: readerProfile.avatar, photoVersion: readerProfile.authorPhotoVersion }} />
     <span>
-      <strong translate="no">{readerComplete ? readerSignature({ handle: user.handle, displayName: readerProfile.displayName }) : profileWords.profileCardTitle}{!readerComplete && <span className="you-reader-card__badge">{profileWords.newBadge}</span>}</strong>
-      <small>{readerComplete ? [readerProfile.place, profileWords.profileCardOpen].filter(Boolean).join(" · ") : profileWords.profileCardInvite}</small>
+      <em className="you-reader-card__eyebrow">{profileWords.profileCardTitle}{!readerComplete && <span className="you-reader-card__badge">{profileWords.newBadge}</span>}</em>
+      <strong translate="no">{readerComplete ? readerSignature({ handle: user.handle, displayName: readerProfile.displayName }) : `@${user.handle}`}</strong>
+      <small>{readerComplete ? (readerProfile.place || profileWords.readerCabinetDetail) : profileWords.profileCardInvite}</small>
     </span>
     <ChevronRight aria-hidden="true" />
   </button>;
+  const authorPhoto = user?.handle && readerProfile?.authorPhotoVersion ? authorPhotoPath(user.handle, readerProfile.authorPhotoVersion, "s") : null;
+  const authorCard = user && !user.bannedAt && isAuthorAccount && <a className="you-reader-card you-author-card" href="/author">
+    <span className="you-author-card__face" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {authorPhoto ? <img src={authorPhoto} alt="" width={52} height={52} /> : <PenLine />}
+    </span>
+    <span>
+      <em className="you-reader-card__eyebrow">{profileWords.authorCabinet}{pagesWaiting > 0 && <span className="you-reader-card__badge">{t("ready", "готово")}</span>}</em>
+      <strong translate="no">{readerProfile?.authorName ?? `@${user.handle}`}</strong>
+      <small>{profileWords.authorCabinetDetail}</small>
+    </span>
+    <ChevronRight aria-hidden="true" />
+  </a>;
+  const cabinets = authorCard ? <div className="you-cabinets" role="group" aria-label={profileWords.cabinetsLabel}>{readerCard}{authorCard}</div> : readerCard;
   const backToReading = <Button className="you-wide-button" onClick={onClose}>{t("Back to reading", "Вернуться к чтению")}</Button>;
   return <div className={`you-settings-screen you-settings-screen--${page}`} ref={contentRef}>
     <header className="social-page-header"><button type="button" className="social-icon" aria-label={t("Back", "Назад")} onClick={() => page !== "home" ? setPage("home") : onClose()}><ArrowLeft /></button><span>{titles[page]}</span><span /></header>
     {profileEditing && user && <ReaderProfileEditor handle={user.handle} profile={readerProfile} mode={readerComplete ? "edit" : "invite"} onClose={() => setProfileEditing(false)} onSaved={(profile) => { setProfileEditing(false); onReaderProfileSaved?.(profile); }} />}
     {page === "home" && <>
-      {user ? <>{readerCard}<div className="you-settings-identity"><span className="social-monogram" aria-hidden="true">@</span><div><strong translate="no">@{user.handle}</strong><small>{user.email}</small></div><button type="button" onClick={() => setPage("handle")}>{t("Edit", "Изменить")}</button></div></> : <><h1 className="social-display">{t("Settings.", "Настройки.")}</h1><p className="social-muted">{t("Your app and reading preferences.", "Приложение и удобство чтения.")}</p><div className="you-invitation"><h2>{t("Your account.", "Ваш аккаунт.")}</h2><p>{t("Sign in to keep your reading history, like boks and comment.", "Войдите, чтобы сохранять историю чтения, ставить лайки и общаться.")}</p><Button onClick={onSignIn}>{t("Create an account or sign in", "Создать аккаунт или войти")}</Button></div></>}
+      {user ? <>{cabinets}<div className="you-settings-identity"><span className="social-monogram" aria-hidden="true">@</span><div><strong translate="no">@{user.handle}</strong><small>{user.email}</small></div><button type="button" onClick={() => setPage("handle")}>{t("Edit", "Изменить")}</button></div></> : <><h1 className="social-display">{t("Settings.", "Настройки.")}</h1><p className="social-muted">{t("Your app and reading preferences.", "Приложение и удобство чтения.")}</p><div className="you-invitation"><h2>{t("Your account.", "Ваш аккаунт.")}</h2><p>{t("Sign in to keep your reading history, like boks and comment.", "Войдите, чтобы сохранять историю чтения, ставить лайки и общаться.")}</p><Button onClick={onSignIn}>{t("Create an account or sign in", "Создать аккаунт или войти")}</Button></div></>}
       {dailyEntries}
       {user && <span className="social-eyebrow you-section-label">{t("Preferences", "Настройки чтения")}</span>}
       {entry(t("App language", "Язык приложения"), preferences.locale === "ru" ? "Русский" : "English", "app-language", <Globe />)}
@@ -141,7 +160,7 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
       {entry(t("Reading languages", "Языки чтения"), languages.map(language => language === "ru" ? "Русский" : "English").join(" · "), "languages", <Globe />)}
       {entry(t("Appearance", "Оформление"), t("Light, dark or your device", "Светлое, тёмное или системное"), "appearance", <Moon />)}
       {onIntroduction && <button type="button" className="you-entry" onClick={onIntroduction}><span><strong>{t("Get to know boks", "Знакомство с boks")}</strong><small>{t("Languages, form and favourite classics", "Языки, форма и любимые классики")}</small></span><DoorOpen /></button>}
-      {user && <><span className="social-eyebrow you-section-label">{t("Your account", "Ваш аккаунт")}</span>{entry(t("Following", "Подписки"), t(`${follows.length} ${follows.length === 1 ? "account" : "accounts"}`, `Аккаунтов: ${follows.length}`), "following", <Users />)}{!user.bannedAt && <a className="you-entry" href="/author"><span><strong>{t("Author's cabinet", "Кабинет автора")}{pagesWaiting > 0 && <span className="you-entry-badge">{t("A page is ready for you", "Для вас готова страница")}</span>}</strong><small>{t("Your author page, your works, publishing", "Ваша страница автора, произведения, публикация")}</small></span><PenLine /></a>}</>}
+      {user && <><span className="social-eyebrow you-section-label">{t("Your account", "Ваш аккаунт")}</span>{entry(t("Following", "Подписки"), t(`${follows.length} ${follows.length === 1 ? "account" : "accounts"}`, `Аккаунтов: ${follows.length}`), "following", <Users />)}{!user.bannedAt && !isAuthorAccount && <a className="you-entry" href="/author"><span><strong>{t("Author's cabinet", "Кабинет автора")}{pagesWaiting > 0 && <span className="you-entry-badge">{t("A page is ready for you", "Для вас готова страница")}</span>}</strong><small>{t("Your author page, your works, publishing", "Ваша страница автора, произведения, публикация")}</small></span><PenLine /></a>}</>}
       {below}
       <div className="you-utility-links"><button type="button" onClick={() => setPage("feedback")}>{t("Feedback", "Обратная связь")}</button><button type="button" onClick={() => setPage("about")}>{t("About boks", "О boks")}</button><button type="button" onClick={user ? () => void signOut() : onClose} disabled={busy}>{user ? t("Sign out", "Выйти") : t("Keep reading", "Читать дальше")}</button></div>
       {user && <>{user.role === "admin" && <div className="you-surface-links"><a href="/admin">{t("Admin", "Админка")}<ArrowUpRight /></a></div>}{user.role !== "admin" && <button className="you-danger-link" type="button" onClick={() => setPage("delete")}>{t("Delete account", "Удалить аккаунт")}</button>}</>}

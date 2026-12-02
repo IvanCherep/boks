@@ -97,7 +97,7 @@ A permanent, email-verified identity that can like, comment, follow and publish.
 _Avoid_: profile, member, user
 
 **Reader profile**:
-What a person is to other readers (ADR 0018): first and last name, the place they live, optional literary interests, a house avatar, and whether their likes are shown. Signs comments and makes the reader's page `/r/<handle>`. **Complete** when there is a name and a place; an author's name is their author page's name. Stored in `reader_profiles`, resolved by `boks_reader_identities`.
+What a person is to other readers (ADR 0018): first and last name, the place they live, optional literary interests, and a house avatar. Signs comments and makes the reader's page `/r/<handle>`, which also shows, always, what they liked and whom they read (followed pages). **Complete** when there is a name and a place, for everyone; an author's name is their author page's name. Reached from You as the **reader's cabinet**, beside the author's cabinet for an author. Stored in `reader_profiles`, resolved by `boks_reader_identities`.
 
 **Handle**:
 An account's unique public `@name`: the address of a person (their reader page `/r/<handle>`, their author page `/@handle`). Comments are signed with the reader profile's name, not the handle (ADR 0018).

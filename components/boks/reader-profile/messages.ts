@@ -4,7 +4,7 @@ import { defineMessages, plural } from "@/lib/i18n/messages";
 export const readerProfileMessages = defineMessages(
   {
     // The page
-    yourProfile: "Your profile",
+    yourProfile: "Reader's cabinet",
     readerProfile: "Reader",
     back: "Back",
     edit: "Edit",
@@ -22,8 +22,12 @@ export const readerProfileMessages = defineMessages(
     likedCount: (count: number) => `${count}`,
     likedEmpty: "Nothing liked yet.",
     likedEmptyMine: "Boks you like will appear here.",
-    likedPrivate: "Keeps their likes to themselves.",
-    likedPrivateMine: "Only you see this list. Change it in Edit.",
+    following: "Reads",
+    followingLead: "Authors this reader follows",
+    followingEmpty: "Not following anyone yet.",
+    followingEmptyMine: "Follow authors from their pages: they will gather here.",
+    editorialPage: "boks editorial page",
+    openAuthor: (name: string) => `Open ${name}'s page`,
     minutes: (count: number) => `${count} min`,
     openBok: (title: string) => `Read “${title}”`,
     // The form
@@ -44,13 +48,12 @@ export const readerProfileMessages = defineMessages(
     authorPhoto: "My author photo",
     authorName: "Your name, from your author page",
     authorNameNote: "It changes in the author's cabinet.",
-    likesPublic: "Show what I liked on my page",
     save: "Save",
     saving: "Saving…",
     saved: "Profile saved.",
     later: "Later",
     signOut: "Sign out",
-    publicNote: "Your name and avatar are shown with your comments; your place and interests on your page. Your email is never shown.",
+    publicNote: "Your name and avatar are shown with your comments; your place, interests, likes and the authors you follow on your page. Your email is never shown.",
     saveFailed: "Could not save the profile.",
     problems: {
       firstName: { missing: "Enter your first name.", letters: "A name has letters only.", length: "Up to 40 characters.", markup: "No angle brackets." },
@@ -62,15 +65,19 @@ export const readerProfileMessages = defineMessages(
     commentGateTitle: "Comments are signed with names",
     commentGateLead: "Tell readers your name and where you are from, and join the conversation.",
     commentGateButton: "Introduce myself",
-    profileCardTitle: "Your reader profile",
+    profileCardTitle: "Reader's cabinet",
     profileCardOpen: "Open my page",
+    readerCabinetDetail: "Your page: name, likes, authors you read",
+    authorCabinet: "Author's cabinet",
+    authorCabinetDetail: "Your author page, works, publishing",
+    cabinetsLabel: "Your two cabinets",
     profileCardInvite: "Fill in your name and city: they sign your comments.",
     newBadge: "new",
     openProfileOf: (name: string) => `Open ${name}'s page`,
   },
   {
     ru: {
-      yourProfile: "Ваш профиль",
+      yourProfile: "Кабинет читателя",
       readerProfile: "Читатель",
       back: "Назад",
       edit: "Изменить",
@@ -88,8 +95,12 @@ export const readerProfileMessages = defineMessages(
       likedCount: (count: number) => `${count}`,
       likedEmpty: "Пока ничего не отмечено.",
       likedEmptyMine: "Здесь появятся боки, которые вам понравятся.",
-      likedPrivate: "Понравившееся читатель держит при себе.",
-      likedPrivateMine: "Этот список видите только вы. Изменить можно в профиле.",
+      following: "Читает",
+      followingLead: "Авторы, на которых подписан читатель",
+      followingEmpty: "Пока ни на кого не подписан.",
+      followingEmptyMine: "Подписывайтесь на авторов на их страницах: они соберутся здесь.",
+      editorialPage: "страница редакции boks",
+      openAuthor: (name: string) => `Открыть страницу: ${name}`,
       minutes: (count: number) => `${count} мин`,
       openBok: (title: string) => `Читать «${title}»`,
       formTitle: "Профиль читателя",
@@ -109,13 +120,12 @@ export const readerProfileMessages = defineMessages(
       authorPhoto: "Моё фото автора",
       authorName: "Ваше имя со страницы автора",
       authorNameNote: "Меняется в кабинете автора.",
-      likesPublic: "Показывать на странице, что мне понравилось",
       save: "Сохранить",
       saving: "Сохраняем…",
       saved: "Профиль сохранён.",
       later: "Позже",
       signOut: "Выйти",
-      publicNote: "Имя и аватар видны в ваших комментариях, город и интересы на вашей странице. Почту никто не видит.",
+      publicNote: "Имя и аватар видны в ваших комментариях; город, интересы, понравившееся и подписки на вашей странице. Почту никто не видит.",
       saveFailed: "Не удалось сохранить профиль.",
       problems: {
         firstName: { missing: "Введите имя.", letters: "В имени только буквы.", length: "Не длиннее 40 символов.", markup: "Без угловых скобок." },
@@ -126,8 +136,12 @@ export const readerProfileMessages = defineMessages(
       commentGateTitle: "Комментарии подписываются именем",
       commentGateLead: "Расскажите читателям, как вас зовут и откуда вы, и присоединяйтесь к разговору.",
       commentGateButton: "Представиться",
-      profileCardTitle: "Профиль читателя",
+      profileCardTitle: "Кабинет читателя",
       profileCardOpen: "Открыть мою страницу",
+      readerCabinetDetail: "Ваша страница: имя, понравившееся, авторы",
+      authorCabinet: "Кабинет автора",
+      authorCabinetDetail: "Страница автора, произведения, публикация",
+      cabinetsLabel: "Ваши кабинеты",
       profileCardInvite: "Укажите имя, фамилию и город: ими подписываются комментарии.",
       newBadge: "новое",
       openProfileOf: (name: string) => `Открыть страницу: ${name}`,
@@ -150,4 +164,10 @@ export function likedBoksLabel(locale: "ru" | "en", count: number) {
   return locale === "ru"
     ? `${count} ${plural("ru", count, { one: "бок", few: "бока", many: "боков", other: "бока" })}`
     : `${count} ${count === 1 ? "bok" : "boks"}`;
+}
+
+export function followedAuthorsLabel(locale: "ru" | "en", count: number) {
+  return locale === "ru"
+    ? `${count} ${plural("ru", count, { one: "автор", few: "автора", many: "авторов", other: "автора" })}`
+    : `${count} ${count === 1 ? "author" : "authors"}`;
 }

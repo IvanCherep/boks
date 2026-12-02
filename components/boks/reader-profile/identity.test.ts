@@ -21,7 +21,6 @@ const draft = (patch: Partial<ReaderProfileDraft> = {}): ReaderProfileDraft => (
   place: "Казань",
   interests: "",
   avatar: null,
-  likesPublic: true,
   ...patch,
 });
 
@@ -75,7 +74,8 @@ describe("the profile form", () => {
   });
 
   it("lets an author leave the name and the place to their page", () => {
-    expect(readerProfileProblem(draft({ firstName: "", lastName: "", place: "" }), { isAuthor: true })).toBeNull();
+    expect(readerProfileProblem(draft({ firstName: "", lastName: "" }), { isAuthor: true })).toBeNull();
+    expect(readerProfileProblem(draft({ firstName: "", lastName: "", place: "" }), { isAuthor: true })).toEqual({ field: "place", kind: "missing" });
   });
 
   it("keeps interests to 280 characters without markup", () => {

@@ -239,7 +239,6 @@ export type MyReaderProfile = {
   avatar: string | null;
   /** What the reader chose, before the page photo default is applied. */
   chosenAvatar: string | null;
-  likesPublic: boolean;
   displayName: string | null;
   complete: boolean;
   /** A new account that has not filled it in yet: asked before anything else. */

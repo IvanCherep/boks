@@ -59,7 +59,6 @@ export function ReaderProfileEditor({
     interests: profile?.interests ?? "",
     // An author who never chose sees their page photo picked.
     avatar: profile?.chosenAvatar ?? (canUseAuthorPhoto ? authorPhotoAvatar : null),
-    likesPublic: profile?.likesPublic ?? true,
   }));
   const [problemField, setProblemField] = useState<ReaderProfileField | null>(null);
   const [problemText, setProblemText] = useState("");
@@ -215,7 +214,7 @@ export function ReaderProfileEditor({
           )}
 
           <label className="reader-profile-form__field">
-            <span>{words.place}{isAuthor && <em>{words.optional}</em>}</span>
+            <span>{words.place}</span>
             <input type="text" name="place" autoComplete="address-level2" maxLength={readerPlaceMaxLength + 10} placeholder={words.placeExample} value={draft.place}
               aria-invalid={problemField === "place"} aria-describedby={describedBy("place", `${id}-place-hint`)} onChange={(event) => update({ place: event.target.value })} />
             <small id={`${id}-place-hint`}>{words.placeHint}</small>
@@ -228,11 +227,6 @@ export function ReaderProfileEditor({
               aria-invalid={problemField === "interests"} aria-describedby={describedBy("interests", `${id}-interests-count`)} onChange={(event) => update({ interests: event.target.value })} />
             <small id={`${id}-interests-count`} className={draft.interests.trim().length > readerInterestsMaxLength ? "is-over" : ""}>{draft.interests.trim().length} / {readerInterestsMaxLength}</small>
             {fieldError("interests")}
-          </label>
-
-          <label className="reader-profile-form__toggle">
-            <input type="checkbox" checked={draft.likesPublic} onChange={(event) => update({ likesPublic: event.target.checked })} />
-            <span>{words.likesPublic}</span>
           </label>
 
           {failure && <p className="reader-profile-form__error" role="alert">{failure}</p>}

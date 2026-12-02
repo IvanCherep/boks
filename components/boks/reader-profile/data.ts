@@ -16,9 +16,19 @@ export type ReaderProfilePage = {
   /** Links to their author page. */
   isAuthor: boolean;
   readingSince: string | null;
-  likesPublic: boolean;
   likesCount: number;
   likes: ReaderProfileLike[];
+  /** Published author and editorial pages they follow, newest first (≤ 48). */
+  followingCount: number;
+  following: ReaderProfileFollow[];
+};
+
+export type ReaderProfileFollow = {
+  handle: string;
+  name: string;
+  /** `editorial`: a page the team runs for a classic. */
+  kind: "author" | "editorial";
+  photoVersion: number | null;
 };
 
 export type ReaderProfileLike = {
@@ -46,7 +56,6 @@ export async function saveMyReaderProfile(draft: ReaderProfileDraft): Promise<My
     p_place: tidyLine(draft.place),
     p_interests: tidyParagraph(draft.interests),
     p_avatar: draft.avatar ?? "",
-    p_likes_public: draft.likesPublic,
   });
   if (result.error) throw result.error;
   return result.data as MyReaderProfile;
