@@ -119,8 +119,12 @@ describe("the wardrobe", () => {
     expect(items.filter((item) => item.kind === "background").map((item) => item.id).sort()).toEqual(readerBackgrounds.map((background) => background.id).sort());
   });
 
-  it("gives none of the pass rewards away by default", () => {
-    expect(databaseItems().filter((item) => item.tier === "starter")).toEqual([]);
+  it("gives everyone the two plain avatars and nothing else", () => {
+    expect(databaseItems().filter((item) => item.tier === "starter").map((item) => item.id).sort()).toEqual(["reader-man", "reader-woman"]);
+  });
+
+  it("makes the two quest rewards earnable, not gifts", () => {
+    expect(databaseItems().filter((item) => item.tier === "quest").map((item) => item.id).sort()).toEqual(["gift-21", "gift-23"]);
   });
 
   it("has every picture an item needs", () => {

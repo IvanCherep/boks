@@ -184,6 +184,8 @@ import { ReaderProfileView } from "@/components/boks/reader-profile/reader-profi
 import { ReaderProfilePrompt } from "@/components/boks/reader-profile/profile-prompt";
 import type { MyReaderProfile } from "@/components/boks/client-types";
 import { signOutBoksUser } from "@/lib/boks/supabase-client";
+import { decodeReferral, referralParam, rememberReferralCode } from "@/lib/boks/referral";
+import { bokIdFrom } from "@/lib/boks/tracked-links";
 
 
 /** Drops focus after a mouse click so the reader's Space cannot press the button again. */
@@ -624,6 +626,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   /** Where this visit came from; sent once the reader's identity is known. */
   const visitAttribution = useRef<JourneyAttribution | null>(null);
   const visitRecorded = useRef(false);
+  /** `?s=` from the address: whose link brought this visit (`lib/boks/referral.ts`). Sent once the identity is known. */
+  const incomingReferral = useRef<{ token: string; bokId: string | null } | null>(null);
   /** The milestone being offered, or null. See `components/boks/feedback.ts`. */
   const [feedbackMilestone, setFeedbackMilestone] = useState<number | null>(null);
   /** Once the note is away the sheet stops asking and starts thanking. */
@@ -975,9 +979,11 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     const sharedAuthor = params.get("author");
     // `/r/<handle>` hands a reader's page to the reader (`app/r/[handle]`).
     const sharedReader = params.get("reader");
+    const referralToken = params.get(referralParam);
+    if (referralToken) incomingReferral.current = { token: referralToken, bokId: shared };
     // A tracked link on its own (`/?link=…`, `/series?link=…`) is cleaned too:
     // a refresh is a new page load, and it should not arrive through the link twice.
-    if (shared || sharedAuthor || sharedReader || params.has("link")) window.history.replaceState(null, "", window.location.pathname);
+    if (shared || sharedAuthor || sharedReader || referralToken || params.has("link")) window.history.replaceState(null, "", window.location.pathname);
 
     // The filter has to be in place before the first feed request, or the
     // reader's first page is unfiltered and then changes under them.
@@ -1422,6 +1428,40 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     );
   }, [identitySettled]);
   const hasSignedInAccount = Boolean(user && !user.isAnonymous);
+
+  // Someone's link brought this visit: tell the database once, after the
+  // identity is known (it ignores the referrer's own visits and devices).
+  // Not behind the analytics gate: it is a reader's reward, not a statistic.
+  useEffect(() => {
+    if (!identitySettled || !incomingReferral.current || !supabase) return;
+    const { token, bokId } = incomingReferral.current;
+    incomingReferral.current = null;
+    const payload = decodeReferral(token);
+    if (!payload) return;
+    const { r: code, ...meta } = payload;
+    void supabase.rpc("record_reader_referral_visit", {
+      p_code: code,
+      p_visitor_id: visitorId.current,
+      p_bok: bokIdFrom(bokId),
+      p_meta: Object.keys(meta).length ? meta : null,
+    }).then(() => undefined, () => undefined);
+  }, [identitySettled]);
+
+  // A signed-in reader's links carry their code; signing out takes it away.
+  const signedInUserId = hasSignedInAccount ? user?.userId ?? null : null;
+  useEffect(() => {
+    if (!identitySettled) return;
+    if (!signedInUserId || !supabase) {
+      rememberReferralCode(null);
+      return;
+    }
+    let active = true;
+    void supabase.rpc("get_my_referral_code", { p_visitor_id: visitorId.current }).then(
+      ({ data }) => { if (active) rememberReferralCode(typeof data === "string" ? data : null); },
+      () => undefined,
+    );
+    return () => { active = false; };
+  }, [identitySettled, signedInUserId]);
   /** Why a guest was last asked to sign in: the limit and a reminder send them back to reading after. */
   const signupReasonRef = useRef<"manual" | "notice" | "required" | null>(null);
   // Back from the mail app to a reloaded tab: straight to the code again
@@ -1625,7 +1665,9 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     },
   };
   // A signed-in reader without a name yet: a dot on You until they give one.
-  const profileWaiting = Boolean(hasSignedInAccount && user?.readerProfile && !user.readerProfile.complete && !user.bannedAt);
+  // A dot on You: a profile to fill in, or a quest's gift to collect.
+  const profileWaiting = Boolean(hasSignedInAccount && user?.readerProfile && !user.bannedAt
+    && (!user.readerProfile.complete || (user.readerProfile.rewardsWaiting ?? 0) > 0));
   const readerOverlayOpen = Boolean(onboardingOpen || whatToReadOpen || authPanelOpen || commentOpen || authorSheet || searchOpen || readerProfileHandle || profilePromptOpen || bokMenuOpen || shareOpen || hideTarget || openIssue || formatLoading || feedbackMilestone !== null || letterView || lineDraft);
   const readerInteractionBlocked = Boolean(
     onboardingOpen || whatToReadOpen || ribbonPlaying || authPanelOpen || commentOpen || authorSheet || searchOpen || readerProfileHandle || profilePromptOpen || bokMenuOpen || shareOpen || hideTarget || cinemaOpen || poem || seriesOpen || openIssue || formatLoading || feedbackMilestone !== null || letterView || lineDraft

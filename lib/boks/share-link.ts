@@ -6,6 +6,8 @@
  * Anywhere but production - a local build, a preview - links stay on the page's
  * own origin.
  */
+import { rememberedReferralCode, withReferral } from "@/lib/boks/referral";
+
 export const shareOriginProduction = "https://go.tryboks.com";
 
 export function shareOrigin(origin: string) {
@@ -17,14 +19,25 @@ export function shareOrigin(origin: string) {
   }
 }
 
-/** `go.tryboks.com/b/neznakomka-blok`; by id while the slug is not known yet - both open the bok. */
-export function bokShareUrl(bok: { id: string; slug?: string | null }, origin: string) {
-  return new URL(`/b/${encodeURIComponent(bok.slug || bok.id)}`, shareOrigin(origin)).href;
+/**
+ * `go.tryboks.com/b/neznakomka-blok`; by id while the slug is not known yet - both open the bok.
+ * In a signed-in reader's browser the link also says whose it is (`?s=`, `referral.ts`);
+ * `referral: false` leaves it off (a preview's canonical address, an admin's link).
+ */
+export function bokShareUrl(bok: { id: string; slug?: string | null }, origin: string, { referral = true }: { referral?: boolean } = {}) {
+  const url = new URL(`/b/${encodeURIComponent(bok.slug || bok.id)}`, shareOrigin(origin)).href;
+  return referral ? withReferral(url, rememberedReferralCode()) : url;
 }
 
-/** `go.tryboks.com/@prokhorov`: an author's page. */
-export function authorShareUrl(handle: string, origin: string) {
-  return new URL(`/@${encodeURIComponent(handle.replace(/^@+/, ""))}`, shareOrigin(origin)).href;
+/** `go.tryboks.com/@prokhorov`: an author's page; with the reader's referral, as above. */
+export function authorShareUrl(handle: string, origin: string, { referral = true }: { referral?: boolean } = {}) {
+  const url = new URL(`/@${encodeURIComponent(handle.replace(/^@+/, ""))}`, shareOrigin(origin)).href;
+  return referral ? withReferral(url, rememberedReferralCode()) : url;
+}
+
+/** boks itself, for a reader with no bok in hand: the feed, with their referral. */
+export function homeShareUrl(origin: string) {
+  return withReferral(new URL("/", shareOrigin(origin)).href, rememberedReferralCode());
 }
 
 /**
@@ -33,7 +46,7 @@ export function authorShareUrl(handle: string, origin: string) {
  * For text on screen; `authorShareUrl` is what goes on the clipboard.
  */
 export function authorShareLabel(handle: string, origin = typeof window === "undefined" ? "https://tryboks.com" : window.location.origin) {
-  return russianShareUrl(authorShareUrl(handle, origin)).replace(/^https?:\/\//, "");
+  return russianShareUrl(authorShareUrl(handle, origin, { referral: false })).replace(/^https?:\/\//, "");
 }
 
 /** The same, before the handle: the prefix of an address field. */

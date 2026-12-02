@@ -15,6 +15,34 @@ export type ReaderItem = {
 };
 
 export const readerAvatars: readonly ReaderItem[] = [
+  // Everyone's (tier `starter`).
+  { id: "reader-woman", name: { en: "Reader (her)", ru: "Читательница" } },
+  { id: "reader-man", name: { en: "Reader (him)", ru: "Читатель" } },
+  // Gifts from the team; gift-23 and gift-21 are earned in the cabinet (tier `quest`).
+  { id: "gift-23", name: { en: "The tasty book", ru: "Книжный гурман" } },
+  { id: "gift-21", name: { en: "Little star", ru: "Звёздочка" } },
+  { id: "gift-01", name: { en: "The reading moon", ru: "Месяц-книгочей" } },
+  { id: "gift-02", name: { en: "Girl with a book", ru: "Девушка с книгой" } },
+  { id: "gift-03", name: { en: "Boy with a book", ru: "Юноша с книгой" } },
+  { id: "gift-04", name: { en: "The inkwell", ru: "Чернильница" } },
+  { id: "gift-05", name: { en: "A book for a present", ru: "Книга-подарок" } },
+  { id: "gift-06", name: { en: "The candle", ru: "Свеча" } },
+  { id: "gift-07", name: { en: "The red moon", ru: "Красный месяц" } },
+  { id: "gift-08", name: { en: "Pebble in a cap", ru: "Камешек в колпаке" } },
+  { id: "gift-09", name: { en: "Paper boat", ru: "Бумажный кораблик" } },
+  { id: "gift-10", name: { en: "The lantern", ru: "Фонарь" } },
+  { id: "gift-11", name: { en: "A cup of cocoa", ru: "Чашка какао" } },
+  { id: "gift-12", name: { en: "Book heart", ru: "Книжное сердце" } },
+  { id: "gift-13", name: { en: "Bully mushroom", ru: "Гриб-задира" } },
+  { id: "gift-14", name: { en: "Typewriter", ru: "Пишущая машинка" } },
+  { id: "gift-15", name: { en: "Theatre mask", ru: "Театральная маска" } },
+  { id: "gift-16", name: { en: "The cross book", ru: "Сердитая книга" } },
+  { id: "gift-17", name: { en: "A letter with a star", ru: "Письмо со звездой" } },
+  { id: "gift-18", name: { en: "The golden key", ru: "Золотой ключ" } },
+  { id: "gift-19", name: { en: "A poet's bust", ru: "Бюст поэта" } },
+  { id: "gift-20", name: { en: "The magic door", ru: "Волшебная дверь" } },
+  { id: "gift-22", name: { en: "The bookshop", ru: "Книжная лавка" } },
+  // Boks Pass rewards.
   { id: "cat", name: { en: "The learned cat", ru: "Учёный кот" } },
   { id: "leshy", name: { en: "The leshy", ru: "Леший" } },
   { id: "balda", name: { en: "Balda", ru: "Балда" } },

@@ -10,7 +10,8 @@ import { bokCoverPalette } from "@/components/boks/reader/bok-cover-palette";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
 import { isReaderBackground, readerBackgroundSrc } from "./catalog";
-import { loadReaderProfile, type ReaderProfilePage } from "./data";
+import { loadMyReaderProfile, loadReaderProfile, type ReaderProfilePage } from "./data";
+import { ReaderQuests } from "./reader-quests";
 import { readerSignature } from "./identity";
 import { followedAuthorsLabel, likedBoksLabel, readerProfileMessages, readingSinceDate } from "./messages";
 import { ReaderProfileEditor } from "./profile-editor";
@@ -84,6 +85,15 @@ export function ReaderProfileView({
 
   const page = loaded.state === "ready" ? loaded.page : null;
   const mine = Boolean(page?.isMe);
+
+  // The owner's quests as they stand now: a like or a comment made since the
+  // reader loaded counts the moment the cabinet opens.
+  useEffect(() => {
+    if (!mine) return;
+    let live = true;
+    loadMyReaderProfile().then((fresh) => { if (live && fresh) onProfileSaved?.(fresh); }, () => undefined);
+    return () => { live = false; };
+  }, [mine, onProfileSaved]);
   const myProfile = mine ? viewer?.readerProfile ?? null : null;
   const name = page ? (page.complete ? readerSignature({ handle: page.handle, displayName: page.displayName }) : `@${page.handle}`) : "";
 
@@ -140,6 +150,15 @@ export function ReaderProfileView({
             </div>
             {page.complete && page.readingSince && <p className="reader-profile__since">{words.readingSince(readingSinceDate(page.readingSince, language))}</p>}
           </section>
+
+          {mine && myProfile && (
+            <ReaderQuests
+              profile={myProfile}
+              shareBok={page.likes[0] ? { id: page.likes[0].storyId, title: page.likes[0].title } : null}
+              onProfile={(next) => { onProfileSaved?.(next); setAttempt((value) => value + 1); }}
+              onEditProfile={() => setEditing(true)}
+            />
+          )}
 
           {!page.complete && (
             <section className="reader-profile__card reader-profile__card--empty">

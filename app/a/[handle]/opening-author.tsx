@@ -21,7 +21,11 @@ export function OpeningAuthor({ handle: given }: { handle?: string } = {}) {
   useEffect(() => {
     // A profile alias (`/veroslov`) names its author; `/a/<handle>` names itself.
     const handle = given ?? window.location.pathname.split("/").filter(Boolean).pop() ?? "";
-    window.location.replace(handle ? `/?author=${encodeURIComponent(handle)}` : "/");
+    // A reader's referral (`?s=`, `lib/boks/referral.ts`) goes along to the reader.
+    const referral = new URLSearchParams(window.location.search).get("s");
+    const next = new URLSearchParams(handle ? { author: handle } : {});
+    if (referral) next.set("s", referral);
+    window.location.replace(next.toString() ? `/?${next.toString()}` : "/");
   }, [given]);
 
   return (

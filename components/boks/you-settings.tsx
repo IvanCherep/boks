@@ -35,6 +35,8 @@ import { ReaderAvatar } from "./reader-profile/reader-avatar";
 import { ReaderProfileEditor } from "./reader-profile/profile-editor";
 import { readerProfilePath, readerSignature } from "./reader-profile/identity";
 import { readerProfileMessages } from "./reader-profile/messages";
+import { houseAvatarSrc } from "./reader-profile/catalog";
+import { loadMyReaderProfile } from "./reader-profile/data";
 
 /** Where the line of the day and the game lead out of Settings; the reader owns them. */
 export type DailyLinks = {
@@ -74,6 +76,16 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   const dailyWords = useMessages(dailyMessages);
   const profileWords = useMessages(readerProfileMessages);
   const [profileEditing, setProfileEditing] = useState(false);
+  // Fresh quest progress each time You opens: the card and the dot tell the truth.
+  const youUserId = user && !user.isAnonymous ? user.userId : null;
+  useEffect(() => {
+    if (!youUserId) return;
+    let active = true;
+    loadMyReaderProfile().then((fresh) => { if (active && fresh) onReaderProfileSaved?.(fresh); }, () => undefined);
+    return () => { active = false; };
+    // Once per account and opening; the callback changes identity on every render upstream.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [youUserId]);
   const signedIn = Boolean(user && !user.isAnonymous);
   const welcomeWords = useMessages(welcomeMessages);
   const letterWaiting = Boolean(daily?.status.letterWaiting);
@@ -124,12 +136,23 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   // (this page, comments, likes, follows) and the author's (/author). They
   // are different places; neither edits the other.
   const isAuthorAccount = Boolean(readerProfile?.isAuthor);
+  // The quests' avatars, small, under the name: what the cabinet holds for them.
+  const openQuests = (readerProfile?.quests ?? []).filter((quest) => !quest.claimed);
+  const giftsWaiting = readerProfile?.rewardsWaiting ?? 0;
+  const questGifts = openQuests.length > 0 && <span className={`you-reader-card__gifts${giftsWaiting ? " is-ready" : ""}`}>
+    <span aria-hidden="true">{openQuests.map((quest) => (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img key={quest.id} src={houseAvatarSrc(quest.reward, "small")} alt="" width={22} height={22} />
+    ))}</span>
+    {giftsWaiting ? profileWords.giftsReady : profileWords.giftsForQuests(openQuests.length)}
+  </span>;
   const readerCard = user && !user.bannedAt && readerProfile && <button type="button" className={`you-reader-card${readerComplete ? "" : " you-reader-card--invite"}`} onClick={readerComplete ? openOwnPage : () => setProfileEditing(true)}>
     <ReaderAvatar size="small" look={{ handle: user.handle, displayName: readerComplete ? readerProfile.displayName : null, avatar: readerProfile.avatar, photoVersion: readerProfile.authorPhotoVersion }} />
     <span>
       <em className="you-reader-card__eyebrow">{profileWords.profileCardTitle}{!readerComplete && <span className="you-reader-card__badge">{profileWords.newBadge}</span>}</em>
       <strong translate="no">{readerComplete ? readerSignature({ handle: user.handle, displayName: readerProfile.displayName }) : `@${user.handle}`}</strong>
       <small>{readerComplete ? (readerProfile.place || profileWords.readerCabinetDetail) : profileWords.profileCardInvite}</small>
+      {questGifts}
     </span>
     <ChevronRight aria-hidden="true" />
   </button>;

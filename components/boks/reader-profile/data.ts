@@ -63,3 +63,31 @@ export async function saveMyReaderProfile(draft: ReaderProfileDraft): Promise<My
   if (result.error) throw result.error;
   return result.data as MyReaderProfile;
 }
+
+/** The caller's own profile as it stands now, quests included; null for a guest. */
+export async function loadMyReaderProfile(): Promise<MyReaderProfile | null> {
+  if (!supabase) return null;
+  const result = await supabase.rpc("get_my_reader_profile");
+  if (result.error) throw result.error;
+  return (result.data ?? null) as MyReaderProfile | null;
+}
+
+/** Takes a finished quest's avatar; the answer is the profile with it in the wardrobe. */
+export async function claimReaderQuest(quest: string): Promise<MyReaderProfile> {
+  if (!supabase) throw new Error("Rewards need the boks server.");
+  const result = await supabase.rpc("claim_reader_quest", { p_quest: quest });
+  if (result.error) throw result.error;
+  return result.data as MyReaderProfile;
+}
+
+/** Puts on an avatar the reader holds, keeping everything else as it is. */
+export async function wearReaderAvatar(profile: MyReaderProfile, avatar: string): Promise<MyReaderProfile> {
+  return saveMyReaderProfile({
+    firstName: profile.firstName ?? "",
+    lastName: profile.lastName ?? "",
+    place: profile.place ?? "",
+    interests: profile.interests ?? "",
+    avatar,
+    background: profile.background,
+  });
+}

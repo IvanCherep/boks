@@ -244,6 +244,10 @@ export type MyReaderProfile = {
   chosenBackground: string | null;
   /** Every avatar and background, held or not: the form shows the locked ones too. */
   wardrobe: ReaderWardrobeItem[];
+  /** The cabinet's quests and where this account stands (`boks_reader_quests_json`). */
+  quests: ReaderQuest[];
+  /** Quests done and not yet claimed: a reward waiting. */
+  rewardsWaiting: number;
   displayName: string | null;
   complete: boolean;
   /** A new account that has not filled it in yet: asked before anything else. */
@@ -258,10 +262,21 @@ export type MyReaderProfile = {
 export type ReaderWardrobeItem = {
   id: string;
   kind: "avatar" | "background";
-  /** `starter`: everyone; `pass_free` / `pass_paid`: a Boks Pass reward; `gift`: from the team. */
-  tier: "starter" | "pass_free" | "pass_paid" | "gift";
+  /** `starter`: everyone; `pass_free` / `pass_paid`: a Boks Pass reward; `gift`: from the team; `quest`: earned in the cabinet. */
+  tier: "starter" | "pass_free" | "pass_paid" | "gift" | "quest";
   passLevel: number | null;
   held: boolean;
+};
+
+export type ReaderQuestGoal = { key: "follows" | "likes" | "comments" | "visits"; count: number; target: number };
+
+/** A quest in the reader's cabinet: its goals, the avatar it gives, and whether it is done or taken. */
+export type ReaderQuest = {
+  id: "bookworm" | "guide";
+  reward: string;
+  goals: ReaderQuestGoal[];
+  done: boolean;
+  claimed: boolean;
 };
 
 export type BoksContentRow = {

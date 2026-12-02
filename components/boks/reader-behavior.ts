@@ -127,6 +127,8 @@ export function clearLocalReaderState() {
       anonymousNoticeStateKey,
       "boks-pending-magic-link-profile",
       "boks-reader",
+      // Whose links this browser shares (`lib/boks/referral.ts`).
+      "boks-referral-code",
     ]) {
       window.localStorage.removeItem(key);
     }

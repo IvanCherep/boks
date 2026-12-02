@@ -154,7 +154,9 @@ export function ReaderProfileEditor({
     { id: initialsAvatar, label: words.noAvatar },
     ...heldAvatars.map((item) => ({ id: item.id, label: readerItemName(item.id, language) })),
   ];
-  const howToGet = (item: ReaderWardrobeItem) => item.tier === "gift"
+  const howToGet = (item: ReaderWardrobeItem) => item.tier === "quest"
+    ? words.lockedQuest
+    : item.tier === "gift"
     ? words.lockedGift
     : item.passLevel ? words.lockedPass(item.passLevel, item.tier === "pass_paid") : words.lockedSoon;
   const showLocked = (item: ReaderWardrobeItem) => setLockedNote({ kind: item.kind, text: `${readerItemName(item.id, language)}: ${howToGet(item)}` });

@@ -102,6 +102,12 @@ What a person is to other readers (ADR 0018): first and last name, the place the
 **Reader item**
 Something a reader can wear on their page: an avatar, a background (later a frame, a name icon). Mostly Boks Pass rewards, some premium; worn only while **held** (`reader_item_grants`, or tier `starter`). Not held: shown locked in the form, with how it is earned. Stored in `reader_profiles`, resolved by `boks_reader_identities`.
 
+**Quest**
+A task in the reader's cabinet that earns an avatar (ADR 0018): «Книжный гурман» (5 follows, 5 likes, 5 comments) and «Звёздочка» (5 people by your link). Done when the counts reach the target; **claimed** once, for good.
+
+**Referral link**
+Any share link made by a signed-in reader: it carries `?s=`, their code in base64url JSON (`lib/boks/referral.ts`). A **referral visit** is the first arrival by it from a device that is not the referrer's.
+
 **Handle**:
 An account's unique public `@name`: the address of a person (their reader page `/r/<handle>`, their author page `/@handle`). Comments are signed with the reader profile's name, not the handle (ADR 0018).
 _Avoid_: nickname, username, display name

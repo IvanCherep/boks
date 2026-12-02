@@ -16,7 +16,10 @@ export function OpeningReader() {
   useEffect(() => {
     const handle = window.location.pathname.split("/").filter(Boolean).pop() ?? "";
     // The hash goes along: a sign-in link may carry the session there.
-    window.location.replace(`${handle ? `/?reader=${encodeURIComponent(decodeURIComponent(handle))}` : "/"}${window.location.hash}`);
+    const next = new URLSearchParams(handle ? { reader: decodeURIComponent(handle) } : {});
+    const referral = new URLSearchParams(window.location.search).get("s");
+    if (referral) next.set("s", referral);
+    window.location.replace(`${next.toString() ? `/?${next.toString()}` : "/"}${window.location.hash}`);
   }, []);
 
   return (

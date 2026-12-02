@@ -526,7 +526,7 @@ export function ReaderTabs({
         </span>
         <span className="reader-tabs__series-word">{words.seriesTab}</span>
       </button>
-      {onYou && <button type="button" className={`reader-tabs__tab${active === "you" ? " is-active" : ""}`} aria-current={active === "you" ? "page" : undefined} onClick={onYou}><span className="reader-tabs__icon reader-tabs__icon--you"><UserRound className="size-5" aria-hidden="true" />{youHasNews && <span className="reader-tabs__dot" aria-hidden="true" />}</span><span>{t("You", "Вы")}</span>{youHasNews && <span className="sr-only">{t(": something to fill in", ": есть что заполнить")}</span>}</button>}
+      {onYou && <button type="button" className={`reader-tabs__tab${active === "you" ? " is-active" : ""}`} aria-current={active === "you" ? "page" : undefined} onClick={onYou}><span className="reader-tabs__icon reader-tabs__icon--you"><UserRound className="size-5" aria-hidden="true" />{youHasNews && <span className="reader-tabs__dot" aria-hidden="true" />}</span><span>{t("You", "Вы")}</span>{youHasNews && <span className="sr-only">{t(": something new for you", ": для вас есть новое")}</span>}</button>}
     </nav>
   );
 }

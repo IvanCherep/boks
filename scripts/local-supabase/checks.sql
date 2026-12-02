@@ -6849,12 +6849,14 @@ begin
   end;
   perform public.boks_assert(v_failed, 'an avatar outside the catalogue is refused');
 
-  -- The wardrobe: pass rewards are not anybody's by default.
+  -- The wardrobe: only the two plain avatars are anybody's by default.
   v := public.get_boks_user_context() #> '{readerProfile,wardrobe}';
-  perform public.boks_assert(jsonb_array_length(v) = 16
-      and not exists (select 1 from jsonb_array_elements(v) e where (e ->> 'held')::boolean)
-      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'cat' and e ->> 'tier' = 'pass_paid' and (e ->> 'passLevel')::int = 2),
-    'a new wardrobe shows all eight avatars and eight backgrounds, none held, with their pass level');
+  perform public.boks_assert(jsonb_array_length(v) = 41
+      and (select array_agg(e ->> 'id' order by e ->> 'id') from jsonb_array_elements(v) e where (e ->> 'held')::boolean) = array['reader-man', 'reader-woman']
+      and v -> 0 ->> 'id' in ('reader-woman', 'reader-man')
+      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'cat' and e ->> 'tier' = 'pass_paid' and (e ->> 'passLevel')::int = 2)
+      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'gift-23' and e ->> 'tier' = 'quest' and not (e ->> 'held')::boolean),
+    'a new wardrobe holds the two plain avatars first; pass, gift and quest avatars are shown, not held');
   begin
     perform public.save_my_reader_profile('Анна', 'Иванова', 'Казань', null, 'cat');
     v_failed := false;
@@ -7020,5 +7022,232 @@ begin
       and has_function_privilege('authenticated', 'public.save_my_reader_profile(text, text, text, text, text, text)', 'execute')
       and not has_function_privilege('authenticated', 'public.boks_my_reader_profile_json(uuid)', 'execute'),
     'the profile functions are granted exactly as meant');
+end $$;
+rollback;
+
+-- Quests and referral links (20261202170000, ADR 0018): two avatars earned in
+-- the reader's cabinet; links that say whose they are; visits counted once
+-- per device and never from the referrer's own.
+begin;
+insert into auth.users (id, email, is_anonymous) values
+  ('9e570000-0000-4000-8000-000000000001', 'quest-reader@boks.test', false),
+  ('9e570000-0000-4000-8000-000000000002', 'quest-friend@boks.test', false),
+  ('9e570000-0000-4000-8000-000000000003', 'quest-guest@boks.test', true),
+  ('9e570000-0000-4000-8000-000000000004', 'quest-banned@boks.test', false),
+  ('9e570000-0000-4000-8000-000000000005', 'quest-admin@boks.test', false);
+insert into public.user_profiles (user_id, handle, terms_accepted_at, terms_version) values
+  ('9e570000-0000-4000-8000-000000000001', 'qr_reader', now(), '2026-09-11'),
+  ('9e570000-0000-4000-8000-000000000002', 'qr_friend', now(), '2026-09-11'),
+  ('9e570000-0000-4000-8000-000000000004', 'qr_banned', now(), '2026-09-11'),
+  ('9e570000-0000-4000-8000-000000000005', 'qr_admin', now(), '2026-09-11')
+on conflict (user_id) do update set handle = excluded.handle, terms_accepted_at = excluded.terms_accepted_at;
+update public.user_profiles set role = 'admin' where user_id = '9e570000-0000-4000-8000-000000000005';
+-- Six published pages and one draft to follow.
+insert into public.author_spaces (kind, status, name, published_at)
+  select 'author', 'published', 'Квестовый автор ' || n, now() from generate_series(1, 6) n;
+insert into public.author_spaces (kind, status, name) values ('author', 'draft', 'Черновой автор');
+do $$
+declare
+  v jsonb;
+  v_quest jsonb;
+  v_failed boolean;
+  v_hint text;
+  v_code text;
+  v_code_again text;
+  v_boks uuid[];
+  v_pages uuid[];
+  v_draft uuid;
+  me constant uuid := '9e570000-0000-4000-8000-000000000001';
+begin
+  select array_agg(id) into v_boks from (select id from public.published_boks order by created_at limit 6) b;
+  select array_agg(id order by name) into v_pages from public.author_spaces where name like 'Квестовый автор %';
+  select id into v_draft from public.author_spaces where name = 'Черновой автор';
+  perform public.boks_assert(cardinality(v_boks) = 6 and cardinality(v_pages) = 6, 'quest checks have boks and pages to work with');
+
+  -- A new reader: both quests open, nothing waiting.
+  perform public.boks_test_login(me);
+  v := public.get_my_reader_profile();
+  perform public.boks_assert(jsonb_array_length(v -> 'quests') = 2
+      and v #>> '{quests,0,id}' = 'bookworm' and v #>> '{quests,0,reward}' = 'gift-23'
+      and v #>> '{quests,1,id}' = 'guide' and v #>> '{quests,1,reward}' = 'gift-21'
+      and (v ->> 'rewardsWaiting')::int = 0
+      and not exists (select 1 from jsonb_array_elements(v -> 'quests') q, jsonb_array_elements(q -> 'goals') g where (g ->> 'count')::int <> 0),
+    'a new reader starts both quests at zero');
+  perform public.boks_assert((public.get_boks_user_context() #> '{readerProfile,quests}') is not null, 'the page context carries the quests too');
+
+  -- Claiming early is refused with a reason the page can read.
+  begin
+    perform public.claim_reader_quest('bookworm');
+    v_failed := false;
+  exception when others then
+    v_failed := true;
+    get stacked diagnostics v_hint = pg_exception_hint;
+  end;
+  perform public.boks_assert(v_failed and v_hint = 'reader_quest_unfinished', 'an unfinished quest cannot be claimed');
+  begin
+    perform public.claim_reader_quest('nonsense');
+    v_failed := false;
+  exception when others then v_failed := true;
+  end;
+  perform public.boks_assert(v_failed, 'a quest that does not exist cannot be claimed');
+
+  -- Four pages, one of them twice (as a page and as its account), plus a draft:
+  -- four follows. Five likes, five comments: not done yet.
+  update public.author_spaces set owner_user_id = '9e570000-0000-4000-8000-000000000002' where id = v_pages[1];
+  insert into public.author_space_follows (follower_user_id, space_id) select me, unnest(v_pages[1:4]);
+  insert into public.author_space_follows (follower_user_id, space_id) values (me, v_draft);
+  insert into public.author_follows (follower_user_id, author_user_id) values (me, '9e570000-0000-4000-8000-000000000002');
+  insert into public.likes (user_id, reel_id) select me, unnest(v_boks[1:5]) on conflict do nothing;
+  insert into public.comments (user_id, reel_id, body) select me, v_boks[1], 'Комментарий ' || n from generate_series(1, 5) n;
+  v := public.get_my_reader_profile();
+  select q into v_quest from jsonb_array_elements(v -> 'quests') q where q ->> 'id' = 'bookworm';
+  perform public.boks_assert(not (v_quest ->> 'done')::boolean
+      and v_quest #>> '{goals,0,count}' = '4' and v_quest #>> '{goals,1,count}' = '5' and v_quest #>> '{goals,2,count}' = '5',
+    'a page followed twice counts once, a draft page not at all');
+
+  -- The fifth author: done, and a reward waits. Counts stop at five.
+  insert into public.author_space_follows (follower_user_id, space_id) select me, unnest(v_pages[5:6]);
+  v := public.get_my_reader_profile();
+  select q into v_quest from jsonb_array_elements(v -> 'quests') q where q ->> 'id' = 'bookworm';
+  perform public.boks_assert((v_quest ->> 'done')::boolean and not (v_quest ->> 'claimed')::boolean
+      and v_quest #>> '{goals,0,count}' = '5' and (v ->> 'rewardsWaiting')::int = 1,
+    'five of each finishes the quest; six follows still show five');
+
+  -- Claimed: the avatar is held, can be worn, and a second press is harmless.
+  v := public.claim_reader_quest('bookworm');
+  perform public.boks_assert((select (e ->> 'held')::boolean from jsonb_array_elements(v -> 'wardrobe') e where e ->> 'id' = 'gift-23')
+      and (v ->> 'rewardsWaiting')::int = 0
+      and exists (select 1 from public.reader_item_grants where user_id = me and item_id = 'gift-23' and source = 'quest'),
+    'the claimed quest gives its avatar, granted as a quest reward');
+  v := public.claim_reader_quest('bookworm');
+  perform public.boks_assert((select count(*) from public.reader_item_grants where user_id = me and item_id = 'gift-23') = 1, 'claiming twice gives one avatar');
+  v := public.save_my_reader_profile('Нина', 'Квестова', 'Тверь', null, 'gift-23');
+  perform public.boks_assert(v ->> 'avatar' = 'gift-23', 'the reward can be worn');
+
+  -- Unfollowing afterwards takes nothing back.
+  delete from public.author_space_follows where follower_user_id = me;
+  delete from public.author_follows where follower_user_id = me;
+  v := public.get_my_reader_profile();
+  select q into v_quest from jsonb_array_elements(v -> 'quests') q where q ->> 'id' = 'bookworm';
+  perform public.boks_assert((v_quest ->> 'claimed')::boolean and v ->> 'avatar' = 'gift-23', 'a claimed reward stays after unfollowing');
+
+  -- A starter avatar needs no grant.
+  v := public.save_my_reader_profile('Нина', 'Квестова', 'Тверь', null, 'reader-woman');
+  perform public.boks_assert(v ->> 'avatar' = 'reader-woman', 'everyone can wear the plain avatars');
+  -- The other quest's reward cannot be worn before it is earned.
+  begin
+    perform public.save_my_reader_profile('Нина', 'Квестова', 'Тверь', null, 'gift-21');
+    v_failed := false;
+  exception when others then v_failed := true;
+  end;
+  perform public.boks_assert(v_failed, 'an unearned quest avatar cannot be worn');
+
+  -- Referral code: made once, the same every time; this device is the reader's.
+  v_code := public.get_my_referral_code('device-me-phone');
+  v_code_again := public.get_my_referral_code('device-me-laptop');
+  perform public.boks_assert(v_code ~ '^[a-z0-9]{8}$' and v_code = v_code_again, 'a reader has one referral code, made on first ask');
+  perform public.boks_test_logout();
+
+  -- Visits: a guest's phone counts; the same phone again does not; a broken
+  -- or unknown code is ignored without an error; the referrer's own devices never count.
+  perform public.boks_test_login('9e570000-0000-4000-8000-000000000003', true);
+  perform public.boks_assert(public.get_my_referral_code('device-guest') is null, 'a guest has no referral code');
+  perform public.record_reader_referral_visit(v_code, 'device-a', v_boks[1], '{"r":"spoofed","via":"line"}'::jsonb);
+  perform public.record_reader_referral_visit(v_code, 'device-a', v_boks[2], null);
+  perform public.record_reader_referral_visit('zzzzzzzz', 'device-b', null, null);
+  perform public.record_reader_referral_visit('not a code', 'device-b', null, null);
+  perform public.record_reader_referral_visit(v_code, '', null, null);
+  perform public.record_reader_referral_visit(v_code, 'device-me-phone', null, null);
+  perform public.record_reader_referral_visit(v_code, 'device-me-laptop', null, null);
+  perform public.boks_assert((select count(*) from public.reader_referral_visits where referrer_user_id = me) = 1,
+    'one new device counted once; broken codes, empty devices and the referrer''s own devices are not');
+  perform public.boks_assert((select meta from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-a') = '{"via":"line"}'::jsonb
+      and (select landing_bok from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-a') = v_boks[1],
+    'the visit keeps where it landed and the link''s metadata, without the code');
+  perform public.record_reader_referral_visit(v_code, 'device-big', null, jsonb_build_object('x', repeat('y', 900)));
+  perform public.boks_assert((select meta from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-big') is null,
+    'oversized metadata is dropped, the visit still counts');
+  perform public.record_reader_referral_visit(v_code, 'device-c', '00000000-0000-4000-8000-00000000dead', null);
+  perform public.boks_assert((select landing_bok from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-c') is null,
+    'an unknown bok is not kept, the visit still counts');
+  perform public.boks_test_logout();
+
+  -- A signed-in friend counts too, by their device.
+  perform public.boks_test_login('9e570000-0000-4000-8000-000000000002');
+  perform public.record_reader_referral_visit(v_code, 'device-friend', null, null);
+  perform public.boks_assert((select visitor_user_id from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-friend') = '9e570000-0000-4000-8000-000000000002',
+    'a signed-in visitor counts and is known');
+  perform public.boks_test_logout();
+
+  -- The referrer opening their own link on a device counted as a stranger:
+  -- it was them, so it stops counting, and never counts again.
+  perform public.boks_test_login(me);
+  perform public.record_reader_referral_visit(v_code, 'device-c', null, null);
+  perform public.boks_assert(not exists (select 1 from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-c'),
+    'a device the referrer turns out to own is taken off the count');
+  v := public.get_my_reader_profile();
+  select q into v_quest from jsonb_array_elements(v -> 'quests') q where q ->> 'id' = 'guide';
+  perform public.boks_assert(v_quest #>> '{goals,0,count}' = '3' and not (v_quest ->> 'done')::boolean, 'three people so far: not done');
+  perform public.boks_test_logout();
+  perform public.record_reader_referral_visit(v_code, 'device-c', null, null);
+  perform public.boks_assert(not exists (select 1 from public.reader_referral_visits where referrer_user_id = me and visitor_id = 'device-c'),
+    'the referrer''s device signed out still does not count');
+
+  -- Two more people: the star is ready and can be claimed.
+  perform public.record_reader_referral_visit(v_code, 'device-d', null, null);
+  perform public.record_reader_referral_visit(upper(v_code), 'device-e', null, null);
+  perform public.boks_test_login(me);
+  v := public.get_my_reader_profile();
+  perform public.boks_assert((v ->> 'rewardsWaiting')::int = 1, 'five people by the link: the star waits');
+  v := public.claim_reader_quest('guide');
+  perform public.boks_assert((select (e ->> 'held')::boolean from jsonb_array_elements(v -> 'wardrobe') e where e ->> 'id' = 'gift-21')
+      and (v ->> 'rewardsWaiting')::int = 0, 'the star is claimed');
+  perform public.boks_test_logout();
+
+  -- A reward the team takes back is not won again by pressing claim.
+  perform public.boks_test_login('9e570000-0000-4000-8000-000000000005');
+  perform public.revoke_reader_item('qr_reader', 'gift-21');
+  perform public.boks_test_logout();
+  perform public.boks_test_login(me);
+  v := public.claim_reader_quest('guide');
+  perform public.boks_assert(not (select (e ->> 'held')::boolean from jsonb_array_elements(v -> 'wardrobe') e where e ->> 'id' = 'gift-21'),
+    'a revoked quest reward does not come back by claiming again');
+  perform public.boks_test_logout();
+
+  -- A suspended account cannot claim.
+  perform public.boks_test_login('9e570000-0000-4000-8000-000000000004');
+  insert into public.author_space_follows (follower_user_id, space_id) select '9e570000-0000-4000-8000-000000000004', unnest(v_pages[1:5]);
+  insert into public.likes (user_id, reel_id) select '9e570000-0000-4000-8000-000000000004', unnest(v_boks[1:5]) on conflict do nothing;
+  insert into public.comments (user_id, reel_id, body) select '9e570000-0000-4000-8000-000000000004', v_boks[1], 'к' from generate_series(1, 5);
+  update public.user_profiles set banned_at = now() where user_id = '9e570000-0000-4000-8000-000000000004';
+  begin
+    perform public.claim_reader_quest('bookworm');
+    v_failed := false;
+  exception when others then v_failed := true;
+  end;
+  perform public.boks_assert(v_failed, 'a suspended account cannot claim a reward');
+  perform public.boks_test_logout();
+
+  -- A guest cannot claim either.
+  perform public.boks_test_login('9e570000-0000-4000-8000-000000000003', true);
+  begin
+    perform public.claim_reader_quest('bookworm');
+    v_failed := false;
+  exception when others then v_failed := true;
+  end;
+  perform public.boks_assert(v_failed and public.get_my_reader_profile() is null, 'a guest has no quests to claim');
+  perform public.boks_test_logout();
+
+  perform public.boks_assert(not has_table_privilege('anon', 'public.reader_referral_visits', 'select')
+      and not has_table_privilege('authenticated', 'public.reader_referral_codes', 'select')
+      and not has_table_privilege('authenticated', 'public.reader_own_devices', 'select')
+      and not has_table_privilege('authenticated', 'public.reader_quest_claims', 'insert'),
+    'quest and referral tables are reachable only through functions');
+  perform public.boks_assert(has_function_privilege('anon', 'public.record_reader_referral_visit(text, text, uuid, jsonb)', 'execute')
+      and not has_function_privilege('anon', 'public.claim_reader_quest(text)', 'execute')
+      and has_function_privilege('authenticated', 'public.claim_reader_quest(text)', 'execute')
+      and not has_function_privilege('anon', 'public.get_my_referral_code(text)', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_reader_quests_json(uuid)', 'execute'),
+    'the quest functions are granted exactly as meant');
 end $$;
 rollback;

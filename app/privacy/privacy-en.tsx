@@ -55,6 +55,12 @@ export const privacyEn: Omit<LegalDocumentProps, "page" | "language"> = {
           and reports.
         </p>
         <p>
+          <strong>Links you share:</strong> while you are signed in, a link to a bok or an author carries your short
+          code, so it can count toward the “Little star” quest. When someone opens such a link, we keep their
+          browser&apos;s id, the bok they landed on and the time, to count each device once. You are shown only the
+          number, never who came.
+        </p>
+        <p>
           <strong>What you publish:</strong> the boks you submit, their review history, and anything you tell us about
           the rights to publish them.
         </p>
