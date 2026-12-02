@@ -4,12 +4,11 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Gift, Heart, Lock, MessageCircle, Send, UserPlus, Users } from "lucide-react";
 import type { MyReaderProfile, ReaderQuest, ReaderQuestGoal } from "@/components/boks/client-types";
-import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { readableBoksError } from "@/lib/boks/errors";
-import { bokShareUrl, homeShareUrl } from "@/lib/boks/share-link";
 import { houseAvatarSrc, isReaderBackground, readerBackgroundSrc, readerItemName } from "./catalog";
 import { claimReaderQuest, wearReaderAvatar, wearReaderBackground } from "./data";
+import { InviteSeries } from "./invite-series";
 import { peopleLabel, readerQuestMessages } from "./quest-messages";
 
 const goalIcons = { follows: UserPlus, likes: Heart, comments: MessageCircle, visits: Users } as const;
@@ -24,13 +23,13 @@ const isLadderStep = (quest: ReaderQuest) => quest.id === "guide" || quest.id.st
  */
 export function ReaderQuests({
   profile,
-  shareBok,
+  likedIds,
   onProfile,
   onEditProfile,
 }: {
   profile: MyReaderProfile;
-  /** A bok the reader liked, to share from here; without one, boks itself. */
-  shareBok: { id: string; title: string } | null;
+  /** Boks the reader liked, newest first: their own Series lead the invitation. */
+  likedIds: readonly string[];
   onProfile: (profile: MyReaderProfile) => void;
   /** An incomplete profile cannot wear anything yet: the form first. */
   onEditProfile: () => void;
@@ -90,7 +89,7 @@ export function ReaderQuests({
       {single.map((quest) => (
         <QuestCard key={quest.id} quest={quest} busy={busy} wearing={wearing(quest.reward)} onClaim={claim} onWear={wear} />
       ))}
-      {ladder.length > 0 && <LadderCard steps={ladder} shareBok={shareBok} busy={busy} wearing={wearing} onClaim={claim} onWear={wear} />}
+      {ladder.length > 0 && <LadderCard steps={ladder} likedIds={likedIds} busy={busy} wearing={wearing} onClaim={claim} onWear={wear} />}
       {failure && <p className="reader-quests__failure" role="alert">{failure}</p>}
 
       {revealed && typeof document !== "undefined" && createPortal(
@@ -144,9 +143,9 @@ function QuestCard({ quest, wearing, busy, onClaim, onWear }: { quest: ReaderQue
  * (each third of the road is one stretch: 0→5, 5→30, 30→100), so the first
  * stretch moves visibly with the very first visitor.
  */
-function LadderCard({ steps, shareBok, wearing, busy, onClaim, onWear }: {
+function LadderCard({ steps, likedIds, wearing, busy, onClaim, onWear }: {
   steps: ReaderQuest[];
-  shareBok: { id: string; title: string } | null;
+  likedIds: readonly string[];
   wearing: (reward: string) => boolean;
 } & Actions) {
   const words = useMessages(readerQuestMessages);
@@ -164,7 +163,6 @@ function LadderCard({ steps, shareBok, wearing, busy, onClaim, onWear }: {
     const from = index === 0 ? 0 : targets[index - 1];
     filled += share * Math.min(1, Math.max(0, (count - from) / (target - from)));
   });
-  const shareUrl = typeof window === "undefined" ? "" : shareBok ? bokShareUrl({ id: shareBok.id }, window.location.origin) : homeShareUrl(window.location.origin);
   const state = ready.length ? "ready" : allDone ? "claimed" : "open";
 
   return (
@@ -216,8 +214,8 @@ function LadderCard({ steps, shareBok, wearing, busy, onClaim, onWear }: {
       {!allDone && (
         <div className="reader-quest__share">
           {!sharing
-            ? <button type="button" className="reader-quest__share-open" onClick={() => setSharing(true)}><Send aria-hidden="true" />{shareBok ? words.shareBok(shareBok.title) : words.shareBoks}</button>
-            : <ShareLinkPair url={shareUrl} caption={false} share={{ title: shareBok?.title ?? "boks" }} />}
+            ? <button type="button" className="reader-quest__share-open" onClick={() => setSharing(true)}><Send aria-hidden="true" />{words.inviteOpen}</button>
+            : <InviteSeries likedIds={likedIds} />}
           <p>{words.shareAnywhere}</p>
         </div>
       )}

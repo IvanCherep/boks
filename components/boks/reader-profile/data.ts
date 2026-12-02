@@ -55,6 +55,13 @@ export type ReaderProfileLike = {
   likedAt: string;
 };
 
+/** Short addresses (`/b/<slug>`) for boks known by id; ids without one are left out. */
+export async function loadBokShareSlugs(ids: readonly string[]): Promise<Record<string, string>> {
+  if (!supabase || !ids.length) return {};
+  const result = await supabase.rpc("get_bok_share_slugs", { p_ids: ids.slice(0, 60) });
+  return result.error || !result.data || typeof result.data !== "object" ? {} : (result.data as Record<string, string>);
+}
+
 export async function loadReaderProfile(handle: string): Promise<ReaderProfilePage | null> {
   if (!supabase) return null;
   const result = await supabase.rpc("get_boks_reader_profile", { p_handle: handle });

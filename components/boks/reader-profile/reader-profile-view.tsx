@@ -180,7 +180,7 @@ export function ReaderProfileView({
           {mine && myProfile && (
             <ReaderQuests
               profile={myProfile}
-              shareBok={page.likes[0] ? { id: page.likes[0].storyId, title: page.likes[0].title } : null}
+              likedIds={page.likes.map((like) => like.storyId)}
               onProfile={(next) => { onProfileSaved?.(next); setAttempt((value) => value + 1); }}
               onEditProfile={() => setEditing(true)}
             />

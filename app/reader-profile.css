@@ -621,3 +621,29 @@
   animation: reader-reveal-rise .7s cubic-bezier(.2, 1.4, .4, 1) both;
 }
 @media (prefers-reduced-motion: reduce) { .reader-reveal__scene, .reader-ladder__stop--ready .reader-ladder__prize img { animation: none !important; } }
+
+/* «Пригласить друзей»: the Series that will go, before it goes (invite-series.tsx). */
+.reader-invite { display: grid; gap: 10px; }
+.reader-invite__lead { margin: 0; font-size: 13.5px; line-height: 1.45; color: #e9dcc2; }
+.reader-invite__card { position: relative; margin: 0; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #1b1712; box-shadow: 0 10px 28px #0006; }
+.reader-invite__card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.reader-invite__card figcaption {
+  position: absolute; inset: auto 0 0 0; display: grid; gap: 2px; padding: 34px 14px 12px; text-align: left;
+  background: linear-gradient(to top, #000000d9, #00000000); color: #fbf1dc;
+}
+.reader-invite__card strong { font-size: 17px; line-height: 1.2; }
+.reader-invite__card figcaption > span:last-child { font-size: 13px; color: #e6d7b8; }
+.reader-invite__liked { justify-self: start; display: inline-flex; align-items: center; gap: 5px; margin-bottom: 4px; padding: 3px 8px; border-radius: 999px; background: #e2bb7233; color: #f6e2b0; font-size: 11.5px; font-weight: 600; }
+.reader-invite__liked svg { width: 12px; height: 12px; fill: currentColor; }
+.reader-invite .share-pair__row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.reader-invite__another {
+  justify-self: start; display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px;
+  border: 1px solid #ffffff33; border-radius: 11px; background: #ffffff0f; color: #fbf1dc; cursor: pointer;
+  font: 600 13.5px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.reader-invite__another svg { width: 15px; height: 15px; }
+.reader-invite__another:focus-visible { outline: 2px solid #f1d9a0; outline-offset: 3px; }
+@media (max-width: 520px) {
+  .reader-invite .share-pair__row { grid-template-columns: 1fr; }
+  .reader-invite__another { justify-self: stretch; justify-content: center; }
+}
