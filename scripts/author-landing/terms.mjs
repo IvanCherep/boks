@@ -13,7 +13,8 @@
  * 30 000 ₽ a year with a link to every Series in the author's social media,
  * «Кабинет автора без продвижения» 500 000 ₽ without it (behind a «?», why-share.js);
  * up to 12 Series a year, 1 to 5 of them at the start;
- * the author reads, the editors make the pictures, the author publishes.
+ * the author reads, the editors make the pictures, the author publishes;
+ * every Series lasts up to five minutes, prose comes as a passage (2026-12-02).
  *
  * It rewrites the copy objects inside landing.js (both languages), then
  * renders index.html again from that script, so the two never disagree.
@@ -36,6 +37,7 @@ const studio = {
   ru: [
     "Авторская страница tryboks.com/@имя и кабинет автора",
     "До 12 Boks Series за год, из них от 1 до 5 на старте",
+    "Каждая Series до 5\u00a0минут: стихотворение целиком или фрагмент прозы",
     "Ваш голос: запись с суфлёром в кабинете или свой файл",
     "Иллюстрации и звук к каждому выпуску делает редакция",
     "Готовый выпуск вы смотрите первым и публикуете сами",
@@ -45,6 +47,7 @@ const studio = {
   en: [
     "An author’s page at tryboks.com/@name and an author’s studio",
     "Up to 12 Boks Series a year, 1 to 5 of them to start with",
+    "Every Series up to 5\u00a0minutes: a whole poem or a passage of prose",
     "Your voice: record with the teleprompter in the studio or send your own file",
     "The editors make the illustrations and sound for every edition",
     "You see each edition first and publish it yourself",
@@ -61,7 +64,7 @@ const copy = {
         items: [
           "Эксклюзивная публикация ваших произведений на boks",
           "Авторы с большой аудиторией и узнаваемым именем",
-          "Совместные проекты и особые форматы выпусков",
+          "Совместные проекты и особые форматы, в том числе выпуски длиннее 5\u00a0минут",
           "Каждое предложение редакция рассматривает индивидуально",
         ],
         cta: "Рассказать о сотрудничестве",
@@ -74,12 +77,17 @@ const copy = {
       },
     ],
     principle: { title: "Права остаются у вас", body: "Мы получаем только право показывать ваши произведения на boks. Любое из них можно снять в любой момент." },
+    short: {
+      about: "Каждый выпуск длится не дольше пяти минут: столько читатель готов слушать, не отвлекаясь. Стихотворение звучит целиком, а из большой прозы мы выбираем фрагмент, после которого хочется найти книгу. Текст доходит до читателя через зрение и слух, а из одного произведения легко перейти к другим, подписаться на автора и ответить ему. Это больше, чем «прочитал и поставил лайк», и таким выпуском делятся куда охотнее, чем постом в ленте.",
+      texts: "Стихи, рассказы и фрагменты прозы, каждый до 5\u00a0минут чтения. Нет записей? Прочитайте текст с суфлёра прямо с телефона.",
+    },
     publication: "Редакция готовит Boks Series, вы проверяете её и публикуете. Выпуск выходит в общую ленту boks и попадает к новым читателям.",
     benefit: "Ваш голос рядом с текстом: выпуски с иллюстрациями редакции.",
     series: {
       body: "Нет видео и студии? Читайте текст с суфлёра на весь экран, своим голосом, прямо с телефона, или пришлите готовую запись. Редакция boks сверит каждое слово с записью, нарисует иллюстрации и соберёт выпуск, в котором слова появляются ровно тогда, когда вы их произносите.",
-      steps: ["Добавьте стихотворение или рассказ.", "Читайте с суфлёра в своём темпе или пришлите свой файл.", "Иллюстрации в стиле boks по вашим строкам рисует редакция.", "Готовый выпуск вы смотрите первым и публикуете сами."],
+      steps: ["Стихотворение, рассказ или фрагмент прозы до 5\u00a0минут.", "Читайте с суфлёра в своём темпе или пришлите свой файл.", "Иллюстрации в стиле boks по вашим строкам рисует редакция.", "Готовый выпуск вы смотрите первым и публикуете сами."],
       pictures: "Картинки",
+      note: "Выпуск длится до 5\u00a0минут. Входит в кабинет автора.",
     },
     interests: ["Совместный запуск", "Кабинет автора", "Кабинет автора без продвижения", "Пока не знаю"],
   },
@@ -91,7 +99,7 @@ const copy = {
         items: [
           "Exclusive publication of your works on boks",
           "Authors with a large audience and a known name",
-          "Joint projects and special edition formats",
+          "Joint projects and special formats, including editions longer than 5\u00a0minutes",
           "The editors consider each proposal individually",
         ],
         cta: "Tell us about it",
@@ -104,12 +112,17 @@ const copy = {
       },
     ],
     principle: { title: "Your rights stay with you", body: "We only receive the right to show your works on boks. You can take any of them down at any time." },
+    short: {
+      about: "Every edition lasts five minutes at most: as long as a reader will listen without looking away. A poem is heard in full; from longer prose we choose a passage that makes you want to find the book. A text reaches its reader through sight and sound. From one work, it is easy to discover others, follow the author and reply to them. This is more than “read it and liked it”, and people are much more inclined to share an edition like this than a post in their feed.",
+      texts: "Poems, stories and passages of prose, each up to 5\u00a0minutes of reading. No recordings? Read the text from the teleprompter on your phone.",
+    },
     publication: "The editors prepare a Boks Series, you check it and publish it. The edition goes out to the main boks feed and reaches new readers.",
     benefit: "Your voice next to the text: editions illustrated by the editors.",
     series: {
       body: "No video or studio? Read from a full-screen teleprompter in your own voice, right on your phone, or send a recording you already have. The boks editors align every word with the recording, draw the illustrations and put together an edition in which the words appear exactly when you say them.",
-      steps: ["Add a poem or a story.", "Read from the teleprompter at your own pace, or send your own file.", "The editors draw illustrations in the boks style from your lines.", "You see the finished edition first and publish it yourself."],
+      steps: ["A poem, a story or a passage of prose, up to 5\u00a0minutes.", "Read from the teleprompter at your own pace, or send your own file.", "The editors draw illustrations in the boks style from your lines.", "You see the finished edition first and publish it yourself."],
       pictures: "Pictures",
+      note: "An edition lasts up to 5\u00a0minutes. Included in the author’s studio.",
     },
     interests: ["Joint launch", "Author’s studio", "Author’s studio without promotion", "Not sure yet"],
   },
@@ -174,7 +187,7 @@ rewrite("journey", (v) => {
   return steps && steps.some((s) => s && s.number === "04") ? (/[а-я]/.test(JSON.stringify(steps[3])) ? "ru" : "en") : null;
 }, (v, l) => {
   const key = Object.keys(v).find((k) => Array.isArray(v[k]) && v[k].some((s) => s && s.number === "04"));
-  return { ...v, [key]: v[key].map((s) => (s.number === "04" ? { ...s, body: copy[l].publication } : s)) };
+  return { ...v, [key]: v[key].map((s) => (s.number === "04" ? { ...s, body: copy[l].publication } : s.number === "03" ? { ...s, body: copy[l].short.texts } : s)) };
 });
 
 // What the author gets: the teleprompter card.
@@ -191,7 +204,14 @@ rewrite("benefits", (v) => (JSON.stringify(v).includes("Boks Series") ? (/[а-я
 rewrite("series", (v) => (Array.isArray(v.steps) && v.steps.length === 4 ? (/[а-я]/.test(v.title) ? "ru" : "en") : null), (v, l) => ({
   ...v,
   body: copy[l].series.body,
+  note: copy[l].series.note,
   steps: v.steps.map((s, i) => ({ ...s, body: copy[l].series.steps[i], ...(i === 2 ? { title: copy[l].series.pictures } : {}) })),
+}));
+
+// Short format (2026-12-02): a Boks Series lasts up to five minutes; from longer prose, a passage.
+rewrite("about", (v) => (Array.isArray(v.paragraphs) && v.paragraphs.length === 2 ? (/[а-я]/.test(v.title) ? "ru" : "en") : null), (v, l) => ({
+  ...v,
+  paragraphs: [v.paragraphs[0], copy[l].short.about],
 }));
 
 // The application form: what the author is interested in.
@@ -204,6 +224,9 @@ function once(from, to) {
   if (n !== 1) throw new Error(`expected one ${from}, found ${n}`);
   js = js.replace(from, to);
 }
+// The teleprompter demo counts against the five minutes: «00:07 / 05:00».
+once('<time data-recorder-time>00:01</time>', '<time data-recorder-time>00:01 / 05:00</time>');
+once('x=`00:${String(o).padStart(2,"0")}`;', 'x=`00:${String(o).padStart(2,"0")} / 05:00`;');
 // «Совместный» comes first; the radio values follow the new interests (bridge.js maps author→page, launch→launch).
 once("{author:0,launch:1,series:2}", "{launch:0,author:1,nopromo:2}");
 once('["author","series","launch","unsure"]', '["launch","author","nopromo","unsure"]');

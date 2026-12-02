@@ -222,6 +222,7 @@ const russianSentences: Record<string, string> = {
   "The text is longer than 20 000 characters.": "Текст длиннее 20 000 знаков.",
   "Poem or prose?": "Стихи или проза?",
   "Ours or paid?": "Наш автор или платный?",
+  "From 1 to 15 minutes.": "От 1 до 15 минут.",
   "A paid author needs a contract on a paid tariff: the author has none yet.": "Платному автору нужен договор по платному тарифу, а у этого автора его пока нет.",
   "The author has this text already: they change it in the cabinet.": "Текст уже у автора: менять его теперь может только он, в кабинете.",
   "The author has sent this piece on: the recording is theirs to change now.": "Автор уже отдал этот текст в работу: запись теперь меняет только он.",
@@ -410,6 +411,15 @@ const russianPatterns: [RegExp, (...groups: string[]) => string][] = [
   [
     /^A bok must fit inside 15 minutes\. This one is (\d+) characters; the limit is (\d+)\.$/,
     (n, max) => `Бок должен укладываться в 15 минут. В этом тексте ${n} символов, а можно не больше ${max}.`,
+  ],
+  // The short format (`20261202140000_boks_short_format.sql`).
+  [
+    /^The text reads longer than (\d+) minutes\. Send a passage, or ask the editors for a longer edition\.$/,
+    (n) => `Текст читается дольше ${n} минут. Отправьте фрагмент или попросите редакцию о выпуске длиннее.`,
+  ],
+  [
+    /^The recording is longer than (\d+) minutes\. Read a passage, or ask the editors for a longer edition\.$/,
+    (n) => `Запись длиннее ${n} минут. Прочитайте фрагмент или попросите редакцию о выпуске длиннее.`,
   ],
   [/^The address @(\S+) is already taken\.$/, (h) => `Адрес @${h} уже занят.`],
   [/^The address @(\S+) is reserved for the platform\.$/, (h) => `@${h} — служебное имя платформы, выберите другой адрес.`],

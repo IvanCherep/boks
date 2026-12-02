@@ -37,6 +37,8 @@ export type ServerPiece = {
   form: "poem" | "prose";
   shelvedAt: string | null;
   queuePos: number | null;
+  /** Minutes this piece may last, the editors' allowance included (`boks_length_limit_minutes`). */
+  maxMinutes?: number;
   notes: ServerNotes | null;
   voice: ServerVoice | null;
   decision: ServerDecision | null;
@@ -45,7 +47,7 @@ export type ServerPiece = {
 };
 export type ServerReady = { workId: string; revision: number; title: string; format: "text" | "series"; bokId: string | null };
 export type ServerWorkshop = {
-  author: { userId: string; handle: string | null; name: string | null; pageId: string | null; pageStatus: string | null; billing?: "partner" | "paid"; awaitingPayment?: boolean };
+  author: { userId: string; handle: string | null; name: string | null; pageId: string | null; pageStatus: string | null; billing?: "partner" | "paid"; awaitingPayment?: boolean; maxMinutes?: number };
   /** perYear: null for our authors (no yearly limit; the team decides the batches). */
   plan: { perYear: number | null; perWeek: number; usedThisYear: number };
   pieces: ServerPiece[];
@@ -98,6 +100,7 @@ export function workFromServer(piece: ServerPiece): Work {
     id: piece.id,
     title: piece.title ?? "",
     form: piece.form === "prose" ? "prose" : "poem",
+    ...(typeof piece.maxMinutes === "number" ? { maxMinutes: piece.maxMinutes } : {}),
     text: piece.text ?? "",
     createdAt: piece.createdAt,
     updatedAt: piece.updatedAt,

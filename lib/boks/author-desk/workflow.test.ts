@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blankWork, canQueue, moveInQueue, pinsByPart, plannedWeeks, shiftInQueue, stageOf, weekStart } from "./workflow";
+import { blankWork, canQueue, lengthProblem, moveInQueue, pinsByPart, plannedWeeks, shiftInQueue, stageOf, weekStart } from "./workflow";
 
 const long = "Слово ".repeat(40);
 const day = (iso: string) => new Date(`${iso}T12:00:00`);
@@ -35,6 +35,30 @@ describe("the author's desk", () => {
     work.text = "а".repeat(14 * 60 * 16);
     work.takes = [{ id: "t1", seconds: 40, at: "", source: "file" }];
     work.chosenTake = "t1";
+    expect(canQueue(work)).toEqual({ ok: false, missing: ["long"] });
+  });
+
+  it("keeps a Series to five minutes unless the editors allowed more", () => {
+    const work = blankWork();
+    work.form = "prose";
+    work.takes = [{ id: "t1", seconds: 300, at: "", source: "file" }];
+    work.chosenTake = "t1";
+    work.text = "а".repeat(14 * 360); // six minutes by the estimate: inside the 20 % margin
+    expect(canQueue(work)).toEqual({ ok: true });
+    work.text = "а".repeat(14 * 361);
+    expect(lengthProblem(work)).toBe("text");
+    work.maxMinutes = 10;
+    expect(canQueue(work)).toEqual({ ok: true });
+  });
+
+  it("measures the recording against the limit with half a minute to spare", () => {
+    const work = blankWork();
+    work.text = "Короткое стихотворение";
+    work.takes = [{ id: "t1", seconds: 330, at: "", source: "teleprompter" }];
+    work.chosenTake = "t1";
+    expect(canQueue(work)).toEqual({ ok: true });
+    work.takes = [{ id: "t1", seconds: 331, at: "", source: "teleprompter" }];
+    expect(lengthProblem(work)).toBe("recording");
     expect(canQueue(work)).toEqual({ ok: false, missing: ["long"] });
   });
 

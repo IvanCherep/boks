@@ -12,6 +12,7 @@ import { voiceFingerprint, voiceLimits, type VoiceTakes } from "@/lib/boks/autho
 import { readableBoksError } from "@/lib/boks/errors";
 import { supabase } from "@/lib/boks/supabase-client";
 import { maxBokCharacters } from "@/lib/boks/contracts";
+import { defaultMaxMinutes, recordingLimitMs, tooLongNote } from "@/lib/boks/author/length";
 
 /**
  * The Workshop's state, on the server (`docs/workshop-server.md`): the
@@ -650,8 +651,8 @@ export function fileProblem(file: File) {
   return null;
 }
 
-export function durationProblem(ms: number) {
-  if (ms && ms > voiceLimits.takeMs) return "Запись длиннее 15 минут: бок столько не вмещает.";
+export function durationProblem(ms: number, minutes: number = defaultMaxMinutes) {
+  if (ms && ms > Math.min(voiceLimits.takeMs, recordingLimitMs(minutes))) return tooLongNote(minutes, "recording");
   if (ms && ms < voiceLimits.minTakeMs) return "Запись слишком короткая.";
   return null;
 }

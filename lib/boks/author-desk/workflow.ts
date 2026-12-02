@@ -15,6 +15,8 @@
  * No AI anywhere: the workshop only keeps things in order.
  */
 
+import { minutesOrDefault, recordingLimitMs, textLimitSeconds } from "@/lib/boks/author/length";
+
 export const stages = ["text", "voice", "editors"] as const;
 export type Stage = (typeof stages)[number];
 
@@ -94,6 +96,8 @@ export type Work = {
   id: string;
   title: string;
   form: "poem" | "prose";
+  /** Minutes this piece may last; absent means the usual five (`lib/boks/author/length.ts`). */
+  maxMinutes?: number;
   /** Where it came from when the team moved it from another platform. */
   importedFrom?: string;
   createdAt: string;
@@ -137,8 +141,20 @@ export function readingSeconds(text: string, form: Work["form"]) {
   return Math.max(10, Math.round(chars / (form === "poem" ? 11 : 14)));
 }
 
-/** The 15-minute promise holds for the reading as well as the text. */
+/** The platform's ceiling, for the reading as well as the text; the usual limit is shorter (`lib/boks/author/length.ts`). */
 export const maxReadingSeconds = 15 * 60;
+
+/** The longest this piece may be: five minutes unless the editors allowed more. */
+export const workMinutes = (work: Pick<Work, "maxMinutes">) => minutesOrDefault(work.maxMinutes);
+
+/** Too long for its limit: the text as estimated, or the chosen recording. */
+export function lengthProblem(work: Work): "text" | "recording" | null {
+  const minutes = workMinutes(work);
+  if (readingSeconds(work.text, work.form) > textLimitSeconds(minutes)) return "text";
+  const chosen = work.takes.find((take) => take.id === work.chosenTake);
+  if (chosen && chosen.seconds * 1000 > recordingLimitMs(minutes)) return "recording";
+  return null;
+}
 
 export type QueueCheck = { ok: true } | { ok: false; missing: ("text" | "voice" | "long" | "stale")[] };
 
@@ -149,7 +165,7 @@ export function canQueue(work: Work): QueueCheck {
   const chosen = work.takes.find((take) => take.id === work.chosenTake);
   if (!chosen) missing.push("voice");
   else if (isStale(chosen, work.text)) missing.push("stale");
-  if (readingSeconds(work.text, work.form) > maxReadingSeconds) missing.push("long");
+  if (lengthProblem(work)) missing.push("long");
   return missing.length ? { ok: false, missing } : { ok: true };
 }
 

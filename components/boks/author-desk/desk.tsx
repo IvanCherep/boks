@@ -16,6 +16,8 @@ import {
   plan,
   plannedWeeks,
   readingSeconds,
+  lengthProblem,
+  workMinutes,
   resendCheck,
   revisionDays,
   stageOf,
@@ -28,6 +30,7 @@ import {
   type Work,
 } from "@/lib/boks/author-desk/workflow";
 import { maxBokCharacters } from "@/lib/boks/contracts";
+import { minutesOrDefault, minutesWord, textLimitSeconds, tooLongNote } from "@/lib/boks/author/length";
 import { durationProblem, fileProblem, useDesk, useTakes, type Desk, type DeskStatus } from "./store";
 import { Teleprompter } from "./teleprompter";
 import { ShareBlock, shareDeadline, shareMarker, useShareLinks } from "./share-links";
@@ -404,6 +407,7 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
     <div className="desk-home">
       {adding ? (
         <AddTextSheet
+          maxMinutes={desk.state?.author.maxMinutes}
           onClose={() => setAdding(false)}
           onCreate={async (work, later) => {
             try {
@@ -584,7 +588,7 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
                     <li key={work.id}>
                       <a href={`#w/${work.id}/voice`}>
                         <span className="desk-voice-title">{work.title || "Без названия"}</span>
-                        <span className="desk-voice-meta">{canQueue(work).ok ? "записан" : "запись не совпадает с текстом"}</span>
+                        <span className="desk-voice-meta">{canQueue(work).ok ? "записан" : lengthProblem(work) ? `длиннее ${minutesWord(workMinutes(work))}` : "запись не совпадает с текстом"}</span>
                         <span className="desk-voice-go">Послушать</span>
                       </a>
                     </li>
@@ -883,9 +887,9 @@ function TextStep({ work, update, go }: { work: Work; update: Update; go: (hash:
         <div className="desk-paper-foot">
           <span>
             {words} слов · около {Math.max(1, Math.round(seconds / 60))} мин вслух
-            {seconds > 15 * 60 ? <b className="desk-warn"> · длиннее 15 минут, сократите</b> : null}
+            {seconds > textLimitSeconds(workMinutes(work)) ? <b className="desk-warn"> · длиннее {minutesWord(workMinutes(work))}: оставьте фрагмент</b> : null}
           </span>
-          <button type="button" className="desk-btn desk-btn-red" disabled={work.text.trim().length < textMinimum || seconds > 15 * 60} onClick={() => go(`w/${work.id}/voice`)}>
+          <button type="button" className="desk-btn desk-btn-red" disabled={work.text.trim().length < textMinimum || seconds > textLimitSeconds(workMinutes(work))} onClick={() => go(`w/${work.id}/voice`)}>
             Дальше: прочитать вслух
           </button>
         </div>
@@ -1111,7 +1115,7 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
     const audio = new Audio();
     const done = (ms: number) => {
       URL.revokeObjectURL(url);
-      const late = durationProblem(ms);
+      const late = durationProblem(ms, workMinutes(work));
       if (late) return setFileNote(late);
       void voice.add(file, Math.round(ms / 1000), "upload", file.name);
     };
@@ -1161,7 +1165,7 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
                   ↑
                 </span>
                 <b>Загрузить готовую запись</b>
-                <small>Например, из студии. Файлы mp3, m4a, wav, до 15 минут и 25 МБ.</small>
+                <small>Например, из студии. Файлы mp3, m4a, wav, до {minutesWord(workMinutes(work))} и 25 МБ.</small>
                 <input
                   type="file"
                   accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm"
@@ -1292,7 +1296,7 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
           onCancel={() => setRecording(false)}
           onDone={(blob, takeSeconds) => {
             setRecording(false);
-            const late = durationProblem(takeSeconds * 1000);
+            const late = durationProblem(takeSeconds * 1000, workMinutes(work));
             if (late) return setFileNote(late);
             void voice.add(blob, takeSeconds, "teleprompter");
           }}
@@ -1439,7 +1443,12 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
       <div className="desk-empty is-left">
         <h3>Серию рисует редакция</h3>
         <p>Как только у текста будет ваш голос, отдайте его редакции. Рисунки и сборку серии делаем мы.</p>
-        {missing.includes("voice") || missing.includes("stale") ? (
+        {missing.includes("long") ? <p className="desk-warn">{tooLongNote(workMinutes(work), lengthProblem(work) ?? "text")}</p> : null}
+        {missing.includes("long") ? (
+          <a className="desk-btn desk-btn-ink" href={`#w/${work.id}/${lengthProblem(work) === "recording" ? "voice" : "text"}`}>
+            {lengthProblem(work) === "recording" ? "К записи" : "К тексту"}
+          </a>
+        ) : missing.includes("voice") || missing.includes("stale") ? (
           <a className="desk-btn desk-btn-red" href={`#w/${work.id}/voice`}>
             Прочитать вслух
           </a>
@@ -1744,7 +1753,8 @@ function Welcome({ onClose, perYear, partner = false }: { onClose: () => void; p
 const addDraftKey = "boks-desk-add-text-v1";
 
 /** Most authors arrive with finished texts: paste one and go straight to the voice. */
-function AddTextSheet({ onClose, onCreate }: { onClose: () => void; onCreate: (work: Work, later?: boolean) => Promise<void> }) {
+function AddTextSheet({ onClose, onCreate, maxMinutes }: { onClose: () => void; onCreate: (work: Work, later?: boolean) => Promise<void>; maxMinutes?: number }) {
+  const minutes = minutesOrDefault(maxMinutes);
   useEscape(onClose);
   // What is typed or pasted here survives a tap outside, Esc or a reload, until it is saved.
   const [kept] = useState<{ title?: string; form?: Work["form"]; text?: string }>(() => {
@@ -1772,6 +1782,7 @@ function AddTextSheet({ onClose, onCreate }: { onClose: () => void; onCreate: (w
     const work = blankWork(title.trim());
     work.form = form;
     work.text = text.trim();
+    work.maxMinutes = minutes;
     setSaving(true);
     try {
       await onCreate(work, later);
@@ -1783,7 +1794,7 @@ function AddTextSheet({ onClose, onCreate }: { onClose: () => void; onCreate: (w
     ? ""
     : text.trim().length > maxBokCharacters
       ? `Текст длиннее ${maxBokCharacters.toLocaleString("ru-RU")} знаков: бок столько не вмещает.`
-      : seconds > 15 * 60 ? "Длиннее 15 минут чтения: бок столько не вмещает." : "";
+      : seconds > textLimitSeconds(minutes) ? tooLongNote(minutes, "text") : "";
   return (
     <div className="desk-sheet-back" onClick={onClose}>
       <div className="desk-sheet" role="dialog" aria-label="Добавить текст" onClick={(event) => event.stopPropagation()}>
@@ -1802,7 +1813,7 @@ function AddTextSheet({ onClose, onCreate }: { onClose: () => void; onCreate: (w
           ))}
         </div>
         <textarea className="desk-paste" rows={12} value={text} aria-label="Текст" placeholder="Вставьте текст целиком. В стихах строка на строку, пустая строка между строфами." onChange={(event) => setText(event.target.value)} />
-        <p className="desk-calm">{reason || (text.trim() ? `Около ${Math.max(1, Math.round(seconds / 60))} мин чтения вслух.` : "До 15 минут чтения вслух.")}</p>
+        <p className="desk-calm">{reason || (text.trim() ? `Около ${Math.max(1, Math.round(seconds / 60))} мин чтения вслух.` : `До ${minutesWord(minutes)} чтения вслух: стихотворение целиком или фрагмент прозы.`)}</p>
         <button
           type="button"
           className="desk-btn desk-btn-red"

@@ -2759,6 +2759,61 @@ begin
   perform public.boks_assert(
     (select array_agg(queue_pos order by queue_pos) from public.bok_workshop where bok_id in (v_a, v_b, v_c)) = array[1, 2, 3],
     'a piece sent to the editors takes the last place in its author''s queue');
+
+  -- The short format (20261202140000): five minutes unless the editors allow more.
+  declare
+    v_long uuid := 'f1a00000-0000-4000-8000-0000000000f5';
+    v_long_text text := repeat('слово ', 800); -- ≈ 4800 characters: about 7 minutes of verse
+    v_space uuid := (select id from public.author_spaces where owner_user_id = v_author and kind = 'author' limit 1);
+  begin
+    perform public.boks_assert((public.get_my_workshop() -> 'author' ->> 'maxMinutes')::integer = 5, 'an author may send five minutes by default');
+    perform public.set_my_bok_voice(v_long, jsonb_build_object('file', 'take-1.webm', 'durationMs', 60000, 'source', 'upload', 'fingerprint', public.boks_voice_fingerprint(v_long_text)));
+    begin
+      perform public.save_my_bok(v_long, 'Длинное', v_long_text, true, null, true);
+      perform public.boks_assert(false, 'a text longer than five minutes is not sent to the editors');
+    exception when invalid_parameter_value then
+      get stacked diagnostics v_error = message_text;
+      perform public.boks_assert(v_error like 'The text reads longer than 5 minutes.%', 'a text longer than five minutes is not sent to the editors');
+    end;
+    perform public.save_my_bok(v_long, 'Длинное', v_long_text, false, null, false);
+    perform public.boks_assert((select status from public.reels where id = v_long) = 'draft', 'but it is kept as a draft, to cut a passage from');
+    perform public.boks_test_login(v_admin);
+    perform public.boks_assert(exists (select 1 from jsonb_array_elements(public.studio_space_length(v_space) -> 'pieces') p where p ->> 'id' = v_long::text),
+      'Studio sees the piece that is too long');
+    perform public.studio_set_length_limit(v_space, v_long, 10);
+    perform public.boks_test_login(v_author);
+    perform public.boks_assert((select (p ->> 'maxMinutes')::integer from jsonb_array_elements(public.get_my_workshop() -> 'pieces') p where p ->> 'id' = v_long::text) = 10,
+      'the Workshop shows the piece''s own allowance');
+    perform public.save_my_bok(v_long, 'Длинное', v_long_text, true, null, true);
+    perform public.boks_assert((select status from public.reels where id = v_long) = 'pending_review', 'with the editors'' allowance it goes');
+    perform public.withdraw_my_sent_bok(v_long);
+    perform public.set_my_bok_voice(v_long, jsonb_build_object('file', 'take-2.webm', 'durationMs', 631000, 'source', 'upload', 'fingerprint', public.boks_voice_fingerprint(v_long_text)));
+    begin
+      perform public.save_my_bok(v_long, 'Длинное', v_long_text, true, null, true);
+      perform public.boks_assert(false, 'a recording past the limit and its half minute is refused');
+    exception when invalid_parameter_value then
+      get stacked diagnostics v_error = message_text;
+      perform public.boks_assert(v_error like 'The recording is longer than 10 minutes.%', 'a recording past the limit and its half minute is refused');
+    end;
+    perform public.boks_test_login(v_admin);
+    perform public.studio_set_length_limit(v_space, null, 15);
+    perform public.studio_set_length_limit(v_space, v_long, null);
+    perform public.boks_test_login(v_author);
+    perform public.boks_assert((public.get_my_workshop() -> 'author' ->> 'maxMinutes')::integer = 15, 'an author''s own allowance covers all their pieces');
+    perform public.save_my_bok(v_long, 'Длинное', v_long_text, true, null, true);
+    perform public.boks_assert((select status from public.reels where id = v_long) = 'pending_review', 'up to fifteen minutes for this author');
+    perform public.withdraw_my_sent_bok(v_long);
+    begin
+      perform public.studio_set_length_limit(v_space, null, 5);
+      perform public.boks_assert(false, 'only the editors change the limit');
+    exception when insufficient_privilege then
+      perform public.boks_assert(true, 'only the editors change the limit');
+    end;
+    perform public.boks_test_login(v_admin);
+    perform public.studio_set_length_limit(v_space, null, 5);
+    perform public.boks_assert((select max_minutes from public.author_spaces where id = v_space) is null, 'five minutes is stored as the default');
+    perform public.boks_test_login(v_author);
+  end;
   begin
     perform public.save_my_workshop_meta(v_b, '{"shelved": true}');
     perform public.boks_assert(false, 'a sent piece is not put aside before it is taken back');
