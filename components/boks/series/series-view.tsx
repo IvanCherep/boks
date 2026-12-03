@@ -68,6 +68,8 @@ const collectionMessages = defineMessages({
   prokhorov: "Алексей Прохоров",
   prokhorovNote: "Read by the poet",
   "malyo-subbotina": "Дарья Мальо-Субботина",
+  classics: "Classics",
+  classicsNote: "In the poets' own voices",
   position: "of",
   openAuthor: "open the author's page",
 }, { ru: {
@@ -75,10 +77,13 @@ const collectionMessages = defineMessages({
   prokhorov: "Алексей Прохоров",
   prokhorovNote: "Читает автор",
   "malyo-subbotina": "Дарья Мальо-Субботина",
+  classics: "Классики",
+  classicsNote: "Голоса самих поэтов",
   position: "из",
   openAuthor: "открыть страницу автора",
 } });
-const collectionNotes: Partial<Record<string, "prokhorovNote">> = { prokhorov: "prokhorovNote", "malyo-subbotina": "prokhorovNote" };
+// Классики (2026-12-03): the poets' own archive recordings, one section under the authors (`series_shelf_sections` key `classics`).
+const collectionNotes: Partial<Record<string, "prokhorovNote" | "classicsNote">> = { prokhorov: "prokhorovNote", "malyo-subbotina": "prokhorovNote", classics: "classicsNote" };
 
 type CatalogueAnswer = Map<string, { title: string; authorName: string }> | null;
 
