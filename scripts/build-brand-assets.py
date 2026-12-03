@@ -53,6 +53,8 @@ for name, size in icons.items():
     icon.save(public / name, optimize=True)
     print(f"{name:24} {size}x{size}")
 
+# NOTE 2026-12-03: the tab icon (favicon.ico, favicon-16/32/48.png) is now the designers'
+# «moire» b. icon, copied in by hand; running this script would put the old one back.
 # One .ico with the three sizes a browser may ask for.
 master.resize((48, 48), Image.LANCZOS).save(
     public / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)]
