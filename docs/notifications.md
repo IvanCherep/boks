@@ -59,3 +59,14 @@ open the bok with its comments (`/b/<slug>?comments=1`).
 Sample letters of every kind: `npx tsx scripts/notifications/samples.mts <dir>`
 (add `--send <address>` with `RESEND_API_KEY` set, or run the bundle inside
 the mailer container as on 2026-12-03).
+
+## Big announcements
+
+A launch worth a "wow" goes out in the dark showcase frame
+(`lib/boks/notifications/showcase-email.ts`): gold on night, wide pictures
+between real text. Each letter is one file in `scripts/notifications/letters/`
+(the first: `reader-cabinet-2026-12.mts`). Its pictures show living authors,
+so they are not in the public repository: they live in the link-only store,
+`/opt/boks/link-only/site/mail/`, served at `/m/<file>` (`app/m/[file]/route.ts`),
+named once and never replaced. `/?cabinet=me` opens the reader's own cabinet
+(sign-in first for a guest).
