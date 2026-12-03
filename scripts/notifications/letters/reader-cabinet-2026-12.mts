@@ -67,7 +67,7 @@ export function readerCabinetLetter(token: string) {
   };
 }
 
-if (process.argv[1]?.includes("reader-cabinet")) {
+if (process.argv[1]?.includes("reader-cabinet-2026-12")) {
   const [out] = process.argv.slice(2);
   const sendTo = process.argv.includes("--send") ? process.argv[process.argv.indexOf("--send") + 1] : null;
   const letter = readerCabinetLetter(process.env.LETTER_TOKEN ?? "00000000-0000-4000-8000-000000000000");

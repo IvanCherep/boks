@@ -70,3 +70,10 @@ so they are not in the public repository: they live in the link-only store,
 `/opt/boks/link-only/site/mail/`, served at `/m/<file>` (`app/m/[file]/route.ts`),
 named once and never replaced. `/?cabinet=me` opens the reader's own cabinet
 (sign-in first for a guest).
+
+Sending one to everyone: create missing `notification_preferences` rows (for
+tokens), export `{userId,email,token}` JSON lines of accounts with
+`platform_news` on, pipe them into `send-news.mjs <letter>` inside the mailer
+container (`scripts/notifications/send-news.mts`, bundled, `docker compose cp`
+in), then record the results in `notification_sends` (kind `platform_news`).
+First run 2026-12-03: `reader-cabinet-2026-12`, 97 of 97 sent.
