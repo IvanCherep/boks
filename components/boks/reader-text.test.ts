@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatReaderBody } from "@/components/boks/reader-text";
+import { formatReaderBody, readsAsProse } from "@/components/boks/reader-text";
 
 describe("formatReaderBody", () => {
   it("keeps ordinary paragraphs as they were written", () => {
@@ -204,5 +204,17 @@ describe("verse in couplets", () => {
       ].join("\n")
     );
     expect(blocks.every((block) => block.kind === "prose")).toBe(true);
+  });
+});
+
+describe("readsAsProse: the drop cap is for prose only (2026-12-03)", () => {
+  const poem = ["С каждым днём всё диче и всё глуше", "Мертвенная цепенеет ночь.", "Смрадный ветр, как свечи, жизни тушит:", "Ни позвать, ни крикнуть, ни помочь.", "Темен жребий русского поэта:", "Неисповедимый рок ведёт"].join("\n");
+  it("a poem opened by a dedication or a note has none", () => {
+    expect(readsAsProse(formatReaderBody(`Памяти А. Блока и Н. Гумилёва\n\n${poem}`))).toBe(false);
+    expect(readsAsProse(formatReaderBody(`(Пушкино, Акулова гора, дача Румянцева, 27 верст по Ярославской жел. дор.)\n\n${poem}`))).toBe(false);
+  });
+  it("prose keeps it, even quoting a short poem", () => {
+    const prose = "Он шёл по улице и думал о том, что весна в этом году пришла рано, а дома его никто не ждал, кроме старой кошки, которая давно уже не выходила во двор и спала у печки целыми днями напролёт.";
+    expect(readsAsProse(formatReaderBody(`${prose}\n\n${prose}\n\n${poem.split("\n").slice(0, 3).join("\n")}\n\n${prose}`))).toBe(true);
   });
 });

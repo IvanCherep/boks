@@ -187,3 +187,18 @@ function comparisonKey(value: string) {
       .replace(/[^\p{L}\p{N}]+/gu, "")
   );
 }
+
+/**
+ * Whether the text opens with a drop cap (the large first letter): only prose.
+ * Its first block must be prose, and prose must be most of the text: a poem
+ * whose first block is a long note or dedication - Маяковский's «(Пушкино.
+ * Акулова гора, дача Румянцева…)» - is still a poem, and a poem has no drop
+ * cap (producer, 2026-12-03). A story that quotes a poem keeps its own.
+ */
+export function readsAsProse(blocks: readonly ReaderBlock[]): boolean {
+  if (blocks.length === 0 || blocks[0].kind !== "prose") return false;
+  // Weighed by the text itself, not by blocks: a one-line dedication is a block too.
+  const size = (kind: ReaderBlock["kind"]) =>
+    blocks.filter((block) => block.kind === kind).reduce((sum, block) => sum + block.lines.join(" ").length, 0);
+  return size("prose") > size("verse");
+}

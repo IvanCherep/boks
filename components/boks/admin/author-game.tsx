@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, RefreshCw } from "lucide-react";
 import "@/app/daily.css";
 import { Button } from "@/components/ui/button";
-import { formatReaderBody } from "@/components/boks/reader-text";
+import { formatReaderBody, readsAsProse } from "@/components/boks/reader-text";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { calendarDate } from "@/lib/boks/daily/game-day";
 import { optionLabels } from "@/lib/boks/daily/passage";
@@ -242,7 +242,7 @@ function CandidatePreview({ candidate, heading, optionsLabel, correctLabel }: {
     <h3>{heading}</h3>
     <article className="game-studio__paper">
       <p className="daily-caps" translate="no">{candidate.authorName}</p>
-      <div className={`story-copy${blocks[0]?.kind !== "verse" ? " story-copy--prose" : ""}`} lang="und" translate="no">
+      <div className={`story-copy${readsAsProse(blocks) ? " story-copy--prose" : ""}`} lang="und" translate="no">
         {blocks.map((block, index) => <p key={index} className={block.kind === "verse" ? "story-verse" : ""}>{block.lines.join("\n")}</p>)}
       </div>
     </article>

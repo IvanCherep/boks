@@ -113,7 +113,7 @@ import {
 } from "@/components/boks/reading-languages";
 import { displayedLikeCount, formatCompactCount } from "@/components/boks/client-format";
 import { attachReaderClock, createReaderClock, type ReaderClock } from "@/components/boks/reader-clock";
-import { formatReaderBody } from "@/components/boks/reader-text";
+import { formatReaderBody, readsAsProse } from "@/components/boks/reader-text";
 import { haptic } from "@/components/boks/reader-haptics";
 import { AuthorSheet } from "@/components/boks/author-sheet";
 import { ReaderSheet } from "@/components/boks/reader-sheet";
@@ -3790,7 +3790,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
             <div className="reader-content">
               {letterReturn && letterReturn.bokId === currentStory.id && <button type="button" className="daily-back-to-letter" onClick={() => showLetter(letterReturn)}><ReaderBackIcon size={16} />{dailyWords.backToLetter}</button>}
               <div className="reader-text-heading"><span className="reader-text-heading__eyebrow">boks</span><div className="reader-text-heading__desktop-tools"><span>{currentAuthorLabel}</span><button type="button" aria-label={t("Reading settings", "Настройки чтения")} onClick={() => openAccount("manual", "general", "typography")}><ReaderTypeIcon size={23} /></button></div><h2>{currentStory.title}</h2><button type="button" onClick={() => openAuthor(currentStory.authorHandle, currentStory.authorName)} disabled={!currentStory.authorHandle}>{currentAuthorLabel}</button></div>
-              <div ref={textRegion} className={`story-copy${storyBlocks[0]?.kind !== "verse" ? " story-copy--prose" : ""}`} lang={currentStory.language || "und"} translate="no">
+              <div ref={textRegion} className={`story-copy${readsAsProse(storyBlocks) ? " story-copy--prose" : ""}`} lang={currentStory.language || "und"} translate="no">
                 {storyBlocks.map((block, index) => {
                   const text = block.lines.join("\n");
                   const range = passageRanges?.find((candidate) => candidate.block === index);
