@@ -1,7 +1,7 @@
 "use client";
 
 import { coverSrcSet } from "@/lib/boks/cover-variant";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type React from "react";
 import { Clock3, Languages, Loader2 } from "lucide-react";
 import { authorSearchMessages } from "@/components/boks/author-search/author-search-content";
@@ -17,6 +17,7 @@ import {
   effectiveSeriesFilter, initialSeriesFilter, rememberSeriesFilter, seriesLanguages, storedSeriesFilter,
   activeCollections,
   arrangeSeriesShelf,
+  groupShelfSections,
   liveCollections,
   withLivePieces,
   shelfSections,
@@ -177,7 +178,7 @@ export function SeriesView({
     [focusCollection, answer, currentStatus, heard, registry]
   );
   const arranged = useMemo(
-    () => arrangeSeriesShelf(shelf, shelfSections(liveCollections(live.sections), withLivePieces(activeCollections(today), live.sections)), focusCollection ? { id: focusCollection, shelf: focusShelf } : null),
+    () => arrangeSeriesShelf(shelf, groupShelfSections(shelfSections(liveCollections(live.sections), withLivePieces(activeCollections(today), live.sections))), focusCollection ? { id: focusCollection, shelf: focusShelf } : null),
     [shelf, today, focusCollection, focusShelf, live.sections]
   );
   function changeFilter(next: string[]) { const value = effectiveSeriesFilter(next, languages.map(item => item.language)); rememberSeriesFilter(value); setLanguageFilter(value); }
@@ -220,14 +221,16 @@ export function SeriesView({
       <div className="series__scroll">
 
         {collections.map((collection) => (
-          <SeriesCollectionRow
-            key={collection.id}
-            collection={collection.collection}
-            pieces={collection.pieces}
-            openingStoryId={openingStoryId}
-            onOpenPiece={onOpenPiece}
-            onOpenAuthor={onOpenAuthor}
-          />
+          <Fragment key={collection.id}>
+            {collection.collection.groupStart && <SeriesGroupHeading group={collection.collection.groupStart} />}
+            <SeriesCollectionRow
+              collection={collection.collection}
+              pieces={collection.pieces}
+              openingStoryId={openingStoryId}
+              onOpenPiece={onOpenPiece}
+              onOpenAuthor={onOpenAuthor}
+            />
+          </Fragment>
         ))}
 
         {lead && (
@@ -428,6 +431,19 @@ function SeriesCollectionRow({
         })}
       </ol>
     </section>
+  );
+}
+
+/** The heading of a group of authors' sections (Классики), above the first of them. */
+function SeriesGroupHeading({ group }: { group: { id: string; title?: string } }) {
+  const collectionWords = useMessages(collectionMessages) as Record<string, string | undefined>;
+  const title = collectionWords[group.id] ?? group.title ?? "";
+  const note = collectionWords[`${group.id}Note`];
+  return (
+    <header className={`series-group series-group--${group.id}`}>
+      <h2 className="series-group__title">{title}</h2>
+      {note && <p className="series-group__note">{note}</p>}
+    </header>
   );
 }
 

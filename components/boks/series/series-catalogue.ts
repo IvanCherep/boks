@@ -133,6 +133,8 @@ export type SeriesCollection = {
   author?: { handle: string; name: string; photo: string | null };
   /** An author's own section: `tokenPrint` of each of its link-only folders, which the author cannot change. */
   prints?: readonly string[];
+  /** Set by `groupShelfSections` on the first author section of a group (Классики): the heading drawn above it. */
+  groupStart?: { id: string; title?: string };
 };
 
 /** An author's own sections (`live-series.ts`) as shelf sections, above the ones in code. */
@@ -256,6 +258,33 @@ export function shelfSections(
   // The database answers newest first; the newest unlisted author goes last.
   const newcomers = live.filter((collection) => rank(collection) < 0).reverse();
   return [...listed, ...newcomers, ...inCode.filter((collection) => rank(collection) < 0)];
+}
+
+/**
+ * A group of authors (2026-12-03, «Классики»): a section made by hand, with a
+ * title, whose pieces all belong to authors' own sections. It is not drawn as
+ * a section: those authors' sections leave their places and stand at the end
+ * of the shelf, in the order of the group's pieces, under the group's heading
+ * (`groupStart` on the first). Without the authors' sections (they did not
+ * load) the group stays an ordinary section with all its pieces.
+ */
+export function groupShelfSections(sections: readonly SeriesCollection[]): SeriesCollection[] {
+  const authors = sections.filter((section) => section.author && section.storyIds.length > 0);
+  const groups = sections.filter((section) => !section.author && section.title && section.storyIds.length > 0
+    && section.storyIds.every((id) => authors.some((author) => author.storyIds.includes(id))));
+  if (groups.length === 0) return [...sections];
+  const taken = new Set<SeriesCollection>(groups);
+  const tail: SeriesCollection[] = [];
+  for (const group of groups) {
+    const members = authors
+      .filter((author) => !taken.has(author) && author.storyIds.every((id) => group.storyIds.includes(id)))
+      .sort((a, b) => Math.min(...a.storyIds.map((id) => group.storyIds.indexOf(id))) - Math.min(...b.storyIds.map((id) => group.storyIds.indexOf(id))));
+    members.forEach((member, index) => {
+      taken.add(member);
+      tail.push(index === 0 ? { ...member, groupStart: { id: group.id, ...(group.title ? { title: group.title } : {}) } } : member);
+    });
+  }
+  return [...sections.filter((section) => !taken.has(section)), ...tail];
 }
 
 /** The first collection up today, if any. */
