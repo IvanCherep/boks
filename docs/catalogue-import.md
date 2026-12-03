@@ -283,6 +283,13 @@ For another batch:
 4. Add a same-size JPEG with the same UUID to `public/share/art/` for the
    Worker poster renderer; see `public/share/README.md`. Increment the poster
    version in `lib/boks/share-link.ts` when the visible shared image changes.
+5. Make the cover's smaller copies: `node scripts/images/cover-variants.mjs`
+   writes `<uuid>.s.webp` (540 px, shelf and page cards) and `<uuid>.t.webp`
+   (192 px, the 64 px "up next" thumbnail) beside every cover in
+   `public/covers/` and `public/series/`; commit them. `npm test` fails while
+   a cover has no copies (`lib/boks/cover-variant-files.test.ts`). Cards ask
+   for the copy through `srcSet` (`lib/boks/cover-variant.ts`), so a phone does
+   not download the 720 px cover for a card 177 px wide.
 5. Run the normal checks and inspect mobile/desktop covers, small thumbnails,
    the saved poster and `/b/<id>/image`. Confirm that existing Series assets
    and the shelf's membership have not changed.

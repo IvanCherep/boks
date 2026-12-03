@@ -65,7 +65,10 @@ outside the repository. Then:
    `npm run check:poems -- <folder>/manifest.json`. No test can read this
    folder once it is uploaded; this is the check (`reading-formats.md` §4,
    step 8a).
-4. A `cover.webp`, 720 px wide, from one of the frames.
+4. A `cover.webp`, 720 px wide, from one of the frames. Beside it `cover.s.webp` (540 px)
+   and `cover.t.webp` (192 px) for cards and thumbnails:
+   `node scripts/images/cover-variants.mjs <folder>`. A folder without them
+   still works: `/l/<token>/f/cover.s.webp` falls back to `cover.webp`.
 5. A new scene-gesture hint needs its translation in
    `components/boks/poetry/gesture-hints.ts`; the hint test only reads
    `public/poetry/`, so it will not catch this one.

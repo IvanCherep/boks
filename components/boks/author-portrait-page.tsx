@@ -1,5 +1,6 @@
 "use client";
 
+import { coverSrcSet } from "@/lib/boks/cover-variant";
 import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
 import { russianShareUrl } from "@/lib/boks/share-link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -16,6 +17,9 @@ import { LinkOnlyPoem } from "@/components/boks/link-only/link-only-poem";
 import { linkOnlyCover } from "@/lib/boks/link-only";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { plural } from "@/lib/i18n/messages";
+
+/** A card on the page: two columns on a phone, three on a wide screen (app/author-v49.css). */
+const authorCardSizes = "(min-width: 1051px) 30vw, (min-width: 761px) and (orientation: landscape) 30vw, calc(50vw - 24px)";
 
 /**
  * An author's page (design v49), for every author.
@@ -213,10 +217,10 @@ export function AuthorPortraitPage({
                     <span className="ap-card__art" aria-hidden="true">
                       {artwork ? <>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img className="ap-card__glow" src={artwork} alt="" loading="lazy" decoding="async" />
+                        <img className="ap-card__glow" src={artwork} srcSet={coverSrcSet(artwork, "s")} sizes={authorCardSizes} alt="" loading="lazy" decoding="async" />
                         <span className="ap-card__window">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img className="ap-card__image" src={artwork} alt="" loading="lazy" decoding="async" style={{ objectPosition: bokArtworkFocus(bok.id) }} />
+                          <img className="ap-card__image" src={artwork} srcSet={coverSrcSet(artwork, "s")} sizes={authorCardSizes} alt="" loading="lazy" decoding="async" style={{ objectPosition: bokArtworkFocus(bok.id) }} />
                         </span>
                       </> : <span className="ap-card__window"><span className="ap-card__type">{bok.title.trim().charAt(0).toUpperCase()}</span></span>}
                       {series && <>

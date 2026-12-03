@@ -1,5 +1,6 @@
 "use client";
 
+import { coverSrcSet } from "@/lib/boks/cover-variant";
 import { useEffect, useMemo, useState } from "react";
 import type React from "react";
 import { Clock3, Languages, Loader2 } from "lucide-react";
@@ -28,6 +29,9 @@ import {
   type SeriesPiece,
 } from "@/components/boks/series/series-catalogue";
 import { loadLiveSeries, useLiveSeries } from "@/components/boks/series/live-series";
+
+/** A shelf card: half the reading column on a phone, a third of it from 560 px; the column stops at 680 px. */
+const shelfCardSizes = "(max-width: 559px) calc(50vw - 18px), (max-width: 679px) calc(33vw - 16px), 212px";
 
 /**
  * The series tab: every piece made in the new format, on one shelf.
@@ -454,6 +458,8 @@ function SeriesShelf({
                   <img
                     className="series-card__art"
                     src={piece.cover}
+                    srcSet={coverSrcSet(piece.cover, "s")}
+                    sizes={shelfCardSizes}
                     alt=""
                     loading="lazy"
                     decoding="async"

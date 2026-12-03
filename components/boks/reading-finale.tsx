@@ -1,5 +1,6 @@
 "use client";
 
+import { coverSrcSet } from "@/lib/boks/cover-variant";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Check, RotateCcw } from "lucide-react";
 import { ReaderNextIcon as ArrowRight, ReaderHeartIcon as Heart, ReaderCommentsIcon as MessageCircle, ReaderShareIcon as Share2 } from "./reader/reader-icons";
@@ -83,7 +84,7 @@ export function ReadingFinale({ actions, onAgain, onReadText, title, byline, mus
         <button type="button" aria-label={t(inline ? "Read again" : "Play again", inline ? "Прочитать снова" : "Послушать снова")} onClick={onAgain}><RotateCcw size={21} /></button>
       </div>
       {actions && <button type="button" className="bok-next-preview" onClick={actions.onNext}>
-        {actions.nextBok?.artwork ? <img src={actions.nextBok.artwork} alt="" width="64" height="64" loading="lazy" style={{ objectPosition: bokArtworkFocus(actions.nextBok.id) }} /> : actions.nextBok && <span className="bok-next-preview__type" style={bokCoverStyle(actions.nextBok.id) as React.CSSProperties} aria-hidden="true">{actions.nextBok.title.charAt(0)}</span>}
+        {actions.nextBok?.artwork ? <img src={actions.nextBok.artwork} srcSet={coverSrcSet(actions.nextBok.artwork, "t")} sizes="64px" alt="" width="64" height="64" loading="lazy" style={{ objectPosition: bokArtworkFocus(actions.nextBok.id) }} /> : actions.nextBok && <span className="bok-next-preview__type" style={bokCoverStyle(actions.nextBok.id) as React.CSSProperties} aria-hidden="true">{actions.nextBok.title.charAt(0)}</span>}
         <span className="bok-next-preview__copy"><small>{actions.nextBok ? t("UP NEXT", "ДАЛЬШЕ") : actions.nextLabel ?? t("Back to the feed", "Вернуться в ленту")}</small>
           {actions.nextBok && <><strong>{actions.nextBok.title}</strong><span>{actions.nextBok.authorName}</span></>}
         </span><span className="bok-next-preview__arrow"><ArrowRight size={22} /></span>

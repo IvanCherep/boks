@@ -15,7 +15,18 @@ const tokenPattern = /^[A-Za-z0-9_-]{22,64}$/;
  * before a request leaves the Worker, so a token cannot be used to read past
  * its own folder.
  */
-const filePattern = /^[a-z0-9][a-z0-9-]{0,80}\.(json|mp3|webp|jpg|gif|mp4)$/;
+const filePattern = /^[a-z0-9][a-z0-9-]{0,80}(\.[st])?\.(json|mp3|webp|jpg|gif|mp4)$/;
+
+/**
+ * A smaller copy of a picture: `<name>.s.webp` (540 px wide, shelf cards) or
+ * `<name>.t.webp` (192 px, thumbnails), made ahead by
+ * `scripts/images/cover-variants.mjs`. Returns the full picture's name, or
+ * null when `file` is not such a copy.
+ */
+export function linkOnlyVariantSource(file: string) {
+  const match = /^(.+)\.[st]\.webp$/.exec(file);
+  return match ? `${match[1]}.webp` : null;
+}
 
 const contentTypes: Record<string, string> = {
   json: "application/json; charset=utf-8",

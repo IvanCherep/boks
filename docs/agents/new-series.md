@@ -116,7 +116,8 @@ repository, then `docs/link-only-pieces.md` "Making one". In short:
    at `/l/<token>/f/<file>`, flat (no subfolders). The token:
    `python3 -c "import secrets; print(secrets.token_urlsafe(16))"`.
 6. Fit and check (the rule above).
-7. Add a `cover.webp` (720 px wide, from one of the frames) and a
+7. Add a `cover.webp` (720 px wide, from one of the frames; its card copies
+   `cover.s.webp` and `cover.t.webp` via `node scripts/images/cover-variants.mjs <folder>`) and a
    `curtain-share.jpg`. The link preview is drawn from it before
    publication (`docs/link-only-pieces.md`, "Previews ahead of publication").
    Build the manifest with the title and the author's name exactly as they
