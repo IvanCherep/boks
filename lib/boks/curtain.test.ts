@@ -133,3 +133,16 @@ describe("previews ahead of publication", () => {
     }
   });
 });
+
+describe("poster art of a link-only Series in the registry (2026-12-03)", () => {
+  it("takes the folder's curtain-share.jpg, not a cover.jpg that does not exist", async () => {
+    const { setSeriesRegistry } = await import("@/components/boks/series/live-series");
+    const id = "11111111-2222-4333-8444-555555555555";
+    setSeriesRegistry({
+      pieces: new Map([[id, { storyId: id, format: "poem", language: "ru", title: "T", author: "A", cover: "/l/BBBBBBBBBBBBBBBBBBBBBB/f/cover.webp", coverFocus: "50% 40%", durationSeconds: 60, scenes: 3, moments: 0, premieredOn: "2026-12-03", manifest: "/l/BBBBBBBBBBBBBBBBBBBBBB/f/manifest.json" }]]),
+      hidden: new Set(), sections: [],
+    });
+    const card = curtainCardFor({ id, title: "T", authorName: "A", seriesPiece: "BBBBBBBBBBBBBBBBBBBBBB" });
+    expect(card.art).toBe("/l/BBBBBBBBBBBBBBBBBBBBBB/f/curtain-share.jpg");
+  });
+});

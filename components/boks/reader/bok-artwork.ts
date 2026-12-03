@@ -35,7 +35,13 @@ export function bokArtworkFocus(bokId: string) {
 /** The image renderer needs JPEG; only registered, application-owned paths enter it. */
 export function getBokPosterArtwork(bokId: string): string | null {
   const cover = artworkFor(bokId)?.cover;
-  return cover?.replace(/^\/(?:series|covers)\//u, "/share/art/").replace(/\.webp$/u, ".jpg") ?? null;
+  // Only the application's own covers have a JPEG twin in /share/art. A
+  // link-only Series' cover (`/l/<token>/f/cover.webp`, known from the registry
+  // since 2026-12-02) has none: the poster then takes the folder's
+  // curtain-share.jpg (`curtainCardFor`). Without this its art was a missing
+  // `cover.jpg` and every such poster showed an empty window (2026-12-03).
+  if (!cover || !/^\/(?:series|covers)\//u.test(cover)) return null;
+  return cover.replace(/^\/(?:series|covers)\//u, "/share/art/").replace(/\.webp$/u, ".jpg");
 }
 
 /** The image crop is authored per bok; illustrated cover controls stay white. */
