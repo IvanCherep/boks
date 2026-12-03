@@ -7329,3 +7329,110 @@ begin
     'the quest functions are granted exactly as meant');
 end $$;
 rollback;
+
+-- Notification letters (20261203180000): what the daily letter gathers, who
+-- gets one, the watermark that carries a skipped day over, the switches and
+-- the one-click unsubscribe.
+begin;
+insert into auth.users (id, email, is_anonymous) values
+  ('0a710000-0000-4000-8000-000000000001', 'note-author@boks.test', false),
+  ('0a710000-0000-4000-8000-000000000002', 'note-reader@boks.test', false),
+  ('0a710000-0000-4000-8000-000000000003', 'note-friend@boks.test', false),
+  ('0a710000-0000-4000-8000-000000000004', 'note-banned@boks.test', false),
+  ('0a710000-0000-4000-8000-000000000005', null, true);
+insert into public.user_profiles (user_id, handle, terms_accepted_at, terms_version) values
+  ('0a710000-0000-4000-8000-000000000001', 'nt_author', now(), '2026-09-11'),
+  ('0a710000-0000-4000-8000-000000000002', 'nt_reader', now(), '2026-09-11'),
+  ('0a710000-0000-4000-8000-000000000003', 'nt_friend', now(), '2026-09-11'),
+  ('0a710000-0000-4000-8000-000000000004', 'nt_banned', now(), '2026-09-11')
+on conflict (user_id) do update set handle = excluded.handle;
+update public.user_profiles set banned_at = now() where user_id = '0a710000-0000-4000-8000-000000000004';
+insert into public.reader_profiles (user_id, first_name, last_name, place) values
+  ('0a710000-0000-4000-8000-000000000003', 'Марина', 'Ковалёва', 'Москва');
+insert into public.reels (id, title, text, status, author_user_id, author_name) values
+  ('0a71b000-0000-4000-8000-000000000001', 'Письмо', 'Текст бока', 'published', '0a710000-0000-4000-8000-000000000001', 'Автор');
+do $$
+declare
+  v jsonb;
+  v_author jsonb;
+  v_reader jsonb;
+  v_root bigint;
+  v_until timestamptz := now() + interval '1 minute';
+  v_token uuid;
+  author constant uuid := '0a710000-0000-4000-8000-000000000001';
+  reader constant uuid := '0a710000-0000-4000-8000-000000000002';
+  friend constant uuid := '0a710000-0000-4000-8000-000000000003';
+  banned constant uuid := '0a710000-0000-4000-8000-000000000004';
+  bok constant uuid := '0a71b000-0000-4000-8000-000000000001';
+begin
+  -- The reader comments; the friend likes the bok and the reader's comment;
+  -- the author answers the reader; the banned account and the author's own
+  -- like never count.
+  insert into public.comments (user_id, reel_id, body) values (reader, bok, 'Прекрасно') returning id into v_root;
+  insert into public.likes (user_id, reel_id) values (friend, bok), (banned, bok), (author, bok);
+  insert into public.comment_likes (comment_id, user_id) values (v_root, friend), (v_root, author);
+  insert into public.comments (user_id, reel_id, body, parent_comment_id) values (author, bok, 'Спасибо', v_root);
+
+  v := public.boks_notification_digest_batch(v_until, 10);
+  v_author := (select e from jsonb_array_elements(v) e where e ->> 'userId' = author::text);
+  v_reader := (select e from jsonb_array_elements(v) e where e ->> 'userId' = reader::text);
+  perform public.boks_assert(jsonb_array_length(v) = 2 and v_author ->> 'email' = 'note-author@boks.test',
+    'the daily letter goes to the author and the answered reader, nobody else');
+  perform public.boks_assert(
+    (select count(*) from jsonb_array_elements(v_author -> 'author') e where e ->> 'type' = 'like') = 1
+      and (select count(*) from jsonb_array_elements(v_author -> 'author') e where e ->> 'type' = 'comment') = 1
+      and (select e ->> 'name' from jsonb_array_elements(v_author -> 'author') e where e ->> 'type' = 'like') = 'Марина Ковалёва',
+    'the author hears of a like and a comment, not of their own like or a banned account''s, and the liker by name');
+  perform public.boks_assert(
+    (select bool_and((e ->> 'fromAuthor')::boolean) from jsonb_array_elements(v_reader -> 'reader') e where e ->> 'type' = 'reply')
+      and (select count(*) from jsonb_array_elements(v_reader -> 'reader') e where e ->> 'type' = 'comment_like') = 2,
+    'the reader hears of the author''s answer, marked, and of both likes on their comment');
+  perform public.boks_assert(
+    (select count(*) from jsonb_array_elements(v_author -> 'reader')) = 0,
+    'nobody is told of their own reply or their own like');
+
+  -- Two statements: a stable function sees the data as the statement began.
+  perform public.boks_assert(public.boks_notification_digest_sent(v_until, jsonb_build_array(jsonb_build_object('userId', author, 'providerId', 'r1'))) = 1,
+    'a sent letter moves its reader''s watermark');
+  perform public.boks_assert(public.boks_notification_sent_since(now() - interval '1 minute') = 1,
+    'a sent letter is recorded and counted against the day');
+  v := public.boks_notification_digest_batch(v_until + interval '1 minute', 10);
+  perform public.boks_assert(not exists (select 1 from jsonb_array_elements(v) e where e ->> 'userId' = author::text)
+      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'userId' = reader::text),
+    'a letter is not repeated; a reader the budget skipped still has theirs the next run');
+  v := public.boks_notification_digest_batch(v_until, 1);
+  perform public.boks_assert(jsonb_array_length(v) = 1, 'the budget limits how many letters one run sends');
+
+  -- The switches.
+  perform public.boks_test_login(reader);
+  v := public.get_my_notification_preferences();
+  perform public.boks_assert((v ->> 'dailyReader')::boolean and (v ->> 'weekly')::boolean and not (v ->> 'isAuthor')::boolean,
+    'every letter is on until switched off; a reader is not offered the author letter');
+  v := public.set_my_notification_preferences(true, false, true, false);
+  perform public.boks_assert(not (v ->> 'dailyReader')::boolean and not (v ->> 'platformNews')::boolean, 'a reader switches letters off');
+  perform public.boks_test_logout();
+  v := public.boks_notification_digest_batch(v_until + interval '1 minute', 10);
+  perform public.boks_assert(not exists (select 1 from jsonb_array_elements(v) e where e ->> 'userId' = reader::text),
+    'a reader who switched the daily letter off gets none');
+  perform public.boks_test_login(author);
+  perform public.boks_assert((public.get_my_notification_preferences() ->> 'isAuthor')::boolean, 'an author is offered the author letter');
+  perform public.boks_test_logout();
+
+  -- One click from the footer.
+  select unsubscribe_token into v_token from public.notification_preferences where user_id = author;
+  perform public.boks_assert(public.boks_unsubscribe_letter(v_token, 'author'), 'a footer token is found');
+  perform public.boks_assert(not (select daily_author from public.notification_preferences where user_id = author)
+      and (select daily_reader from public.notification_preferences where user_id = author),
+    'the footer link switches off only the letter it names');
+  perform public.boks_assert(not public.boks_unsubscribe_letter(gen_random_uuid(), 'all'), 'a token nobody has changes nothing');
+
+  perform public.boks_assert(not has_table_privilege('authenticated', 'public.notification_preferences', 'select')
+      and not has_table_privilege('anon', 'public.notification_sends', 'select')
+      and has_function_privilege('anon', 'public.boks_unsubscribe_letter(uuid, text)', 'execute')
+      and not has_function_privilege('anon', 'public.get_my_notification_preferences()', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_notification_digest_batch(timestamptz, integer)', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_notification_digest_sent(timestamptz, jsonb)', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_writes_boks(uuid)', 'execute'),
+    'letters and their records are reachable only through functions, the job''s only by the owner');
+end $$;
+rollback;

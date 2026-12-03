@@ -106,6 +106,10 @@ fi
 # Each threshold is announced once a day: at 60 it is time to upgrade the plan.
 day=$(date -u +%Y-%m-%d)
 sent_today=$(docker compose logs mailer --since "${day}T00:00:00Z" 2>/dev/null | grep -c '"event":"sent"' || true)
+# Plus the daily letters and newsletters (ops/digest.sh), which the mailer's log does not show.
+letters_today=$(docker compose exec -T db psql -U postgres -h localhost -At -c "set statement_timeout='5s'; select public.boks_notification_sent_since('${day}T00:00:00Z');" 2>/dev/null | tail -1)
+case "$letters_today" in ''|*[!0-9]*) letters_today=0 ;; esac
+sent_today=$(( sent_today + letters_today ))
 for threshold in 60 80 95; do
   flag="$STATE/mail_quota_${threshold}.${day}"
   if [ "$sent_today" -ge "$threshold" ] && [ ! -f "$flag" ]; then

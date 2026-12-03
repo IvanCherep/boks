@@ -103,6 +103,8 @@ node deploy/precompress.mjs $out/dist/client
 npx esbuild lib/boks/facets/job.ts --bundle --platform=node --format=esm --target=node22 --log-level=warning --outfile=dist/embedder/facets-lib.mjs
 # The Series recorder's worker, one file: it imports the app's TypeScript (lib/).
 npx esbuild scripts/series-worker.mts --bundle --platform=node --format=esm --target=node22 --log-level=warning --outfile=dist/series/worker.mjs
+# The daily letters' sender, one file, run inside the mailer (it holds the Resend key) by ops/digest.sh.
+npx esbuild scripts/notifications/digest-job.mts --bundle --platform=node --format=esm --target=node22 --log-level=warning --outfile=dist/notifications/digest.mjs
 cp deploy/app/serve.mjs $out/serve.mjs
 printf '{"id":"%s","commit":"%s","built":"%s"}\n' "$id" "$(git rev-parse HEAD)" "$(date -u +%FT%TZ)" > $out/release.json
 
@@ -128,6 +130,10 @@ rsync -lpz --checksum --itemize-changes deploy/curtain/curtain.mjs "$HOST:$REMOT
 # The ribbon job (code, fonts, logo, its compose file); its container mounts it.
 rsync -rlpz --checksum --itemize-changes --exclude node_modules deploy/ribbon/ "$HOST:$REMOTE/ribbon/" -e "ssh -o LogLevel=ERROR" \
   | sed -n 's/^[<>]f[^ ]* /  updated ribbon\//p'
+
+# The daily letters' sender, in the mailer's mounted folder (read on each run).
+rsync -lpz --checksum --itemize-changes dist/notifications/digest.mjs "$HOST:$REMOTE/mailer/digest.mjs" -e "ssh -o LogLevel=ERROR" \
+  | sed -n 's/^[<>]f[^ ]* /  updated mailer\//p'
 
 # The facet labeller (run by ops/embed.sh in the embedder's folder, which
 # keeps its node_modules): its script and the library bundled above.

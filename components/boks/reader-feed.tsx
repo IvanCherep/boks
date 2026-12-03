@@ -976,6 +976,9 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     const params = new URLSearchParams(window.location.search);
     const shared = params.get("bok");
     const sharedLine = params.get("line");
+    // A letter's links: the bok's comments open over it; the footer opens the letters' settings.
+    const sharedComments = params.get("comments") === "1";
+    const settingsSection = params.get("settings") === "notifications" ? "notifications" as const : null;
     const sharedAuthor = params.get("author");
     // `/r/<handle>` hands a reader's page to the reader (`app/r/[handle]`).
     const sharedReader = params.get("reader");
@@ -983,7 +986,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     if (referralToken) incomingReferral.current = { token: referralToken, bokId: shared };
     // A tracked link on its own (`/?link=…`, `/series?link=…`) is cleaned too:
     // a refresh is a new page load, and it should not arrive through the link twice.
-    if (shared || sharedAuthor || sharedReader || referralToken || params.has("link")) window.history.replaceState(null, "", window.location.pathname);
+    if (shared || sharedAuthor || sharedReader || referralToken || settingsSection || params.has("link")) window.history.replaceState(null, "", window.location.pathname);
 
     // The filter has to be in place before the first feed request, or the
     // reader's first page is unfiltered and then changes under them.
@@ -1032,6 +1035,14 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
         } else if (shared) {
           const opened = await openReadBoksRef.current(shared, "share");
           if (opened && sharedLine && lineCodePattern.test(sharedLine)) setPendingLineCode(sharedLine);
+          if (opened && sharedComments) setPendingCommentStoryId(shared);
+        }
+        if (settingsSection) {
+          setAuthReason("manual");
+          setAuthIntent("general");
+          setAuthInitialSection(settingsSection);
+          setAuthPanelOpen(true);
+          setReaderChromeVisible(true);
         }
         // A shared author link names an account, so it opens the publisher.
         if (sharedReader) setReaderProfileHandle(bareHandle(sharedReader).toLowerCase());

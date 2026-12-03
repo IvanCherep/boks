@@ -1,5 +1,6 @@
 "use client";
 
+import { AuthorLetterSwitch } from "../notifications/author-letter-switch";
 import { authorShareLabel } from "@/lib/boks/share-link";
 
 import "@/app/author-desk.css";
@@ -663,6 +664,8 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
           </div>
         </section>
       ) : null}
+
+      <AuthorLetterSwitch />
 
       <footer className="desk-footer">
         <button type="button" onClick={onHelp}>

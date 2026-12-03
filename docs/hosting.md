@@ -83,6 +83,10 @@ domains are verified in Resend (DKIM, return path, DMARC). Replies go to
 `support@tryboks.com` (Cloudflare Email Routing). A failed send or a fallback
 is reported to Telegram by `deploy/ops/alerts.sh`.
 
+The daily notification letters go through the same Resend account, sent by
+`deploy/ops/digest.sh` inside the mailer container within a daily budget
+(`docs/notifications.md`).
+
 ## Deploy
 
 A release replaces the app with **no downtime**. Run it from the repository

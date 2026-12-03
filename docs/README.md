@@ -24,6 +24,7 @@ The read order is in `AGENTS.md`: `CONTEXT.md` → `docs/project-state.md` → t
 | Running boks locally, and the env-file traps | `docs/local-environment-runbook.md` |
 | Services and credentials an agent may touch (Cloudflare, Supabase, Resend) | `docs/local-agent-infrastructure.md` |
 | Hosting, deploy, post-deploy checks, rollback, plan costs | `docs/hosting.md` |
+| Notification letters: daily letter, weekly digest, platform news, switches, sending | `docs/notifications.md` |
 | Changing production without readers noticing: one route per kind of change (code, boks, series, data, schema, server) | `docs/agents/production-changes.md` |
 | Making a new Series: the four routes, the rules, the working pipeline, the checks | `docs/agents/new-series.md` |
 | The Series registry: why one list, states, format versions, the road | `docs/series-registry.md`; regression frames `docs/series-golden.md` |

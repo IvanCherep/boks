@@ -27,11 +27,16 @@ import {
   type LetterFooter,
 } from "./email-layout";
 
+/** Someone in the letter: their name when their profile has one, else their @handle. */
+export type Person = { handle: string; name: string | null };
+
+export const personLabel = (person: Person) => person.name?.trim() || `@${person.handle}`;
+
 export type DigestComment = {
-  handle: string;
+  by: Person;
   body: string;
-  /** A reply under someone's comment, rather than a comment of its own. */
-  replyTo: string | null;
+  /** A reply under someone's comment: whose, or "you" for the letter's reader. */
+  replyTo: Person | "you" | null;
 };
 
 export type AuthorBokActivity = {
@@ -40,7 +45,7 @@ export type AuthorBokActivity = {
   title: string;
   likes: number;
   /** Up to three of the people who liked it, newest first. */
-  likers: string[];
+  likers: Person[];
   comments: number;
   /** Up to five of the new comments, oldest first, as a conversation reads. */
   latest: DigestComment[];
@@ -52,7 +57,7 @@ export type ReaderReply = {
   title: string;
   /** The reader's own comment that was answered. */
   yours: string;
-  handle: string;
+  by: Person;
   body: string;
   /** The bok's author answered. */
   fromAuthor: boolean;
@@ -64,13 +69,12 @@ export type ReaderCommentLikes = {
   title: string;
   yours: string;
   likes: number;
-  likers: string[];
+  likers: Person[];
   /** The bok's author is among them. */
   authorLiked: boolean;
 };
 
 export type Digest = {
-  handle: string;
   author: AuthorBokActivity[];
   replies: ReaderReply[];
   /** Replies beyond those listed. */
@@ -97,8 +101,8 @@ export function bokCommentsUrl(siteUrl: string, bok: { bokId: string; slug: stri
   return `${siteUrl}/b/${encodeURIComponent(bok.slug ?? bok.bokId)}?comments=1&utm_source=email&utm_medium=digest`;
 }
 
-function names(handles: string[], total: number) {
-  const shown = handles.slice(0, 3).map((handle) => `@${handle}`);
+function names(people: Person[], total: number) {
+  const shown = people.slice(0, 3).map(personLabel);
   const rest = total - shown.length;
   if (shown.length === 0) return "";
   if (rest <= 0) return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(", ")} и ${shown.at(-1)}`;
@@ -122,7 +126,7 @@ export function digestSubject(digest: Digest) {
     return `${capitalise(what)} к вашим бокам${also}`;
   }
   if (authorReply) return `Вам ответил автор · «${authorReply.title}»`;
-  if (replyCount === 1) return `Новый ответ на ваш комментарий от @${digest.replies[0].handle}`;
+  if (replyCount === 1) return `Новый ответ на ваш комментарий от ${personLabel(digest.replies[0].by)}`;
   if (replyCount > 1) return `${capitalise(countReplies(replyCount))} на ваши комментарии`;
   const likes = digest.commentLikes.reduce((sum, item) => sum + item.likes, 0);
   if (digest.commentLikes.some((item) => item.authorLiked)) return "Автору понравился ваш комментарий";
@@ -140,9 +144,9 @@ const handleStyle = `font-family:${letterFonts.sans};font-size:13px;line-height:
 const authorMark = `<span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:${letterColors.band};font-family:${letterFonts.sans};font-size:11px;line-height:16px;font-weight:600;color:${letterColors.ink}">автор</span>`;
 
 function commentHtml(comment: DigestComment) {
-  const reply = comment.replyTo ? ` <span style="${small}">в ответ @${escapeHtml(comment.replyTo)}</span>` : "";
+  const reply = comment.replyTo ? ` <span style="${small}">в ответ ${comment.replyTo === "you" ? "вам" : escapeHtml(personLabel(comment.replyTo))}</span>` : "";
   return `<tr><td style="padding:0 0 12px">
-<div style="${handleStyle}">@${escapeHtml(comment.handle)}${reply}</div>
+<div style="${handleStyle}">${escapeHtml(personLabel(comment.by))}${reply}</div>
 <div style="margin-top:3px;font-family:${letterFonts.serif};font-size:16px;line-height:24px;color:${letterColors.ink}">${quoteHtml(comment.body)}</div>
 </td></tr>`;
 }
@@ -170,7 +174,7 @@ function replyHtml(reply: ReaderReply, links: DigestLinks) {
   return `<div>
 <p style="margin:0 0 8px;${small}">«<a href="${escapeHtml(bokCommentsUrl(links.siteUrl, reply))}" style="color:${letterColors.muted}">${escapeHtml(reply.title)}</a>»</p>
 ${yoursHtml(reply.yours)}
-<div style="${handleStyle}">@${escapeHtml(reply.handle)}${reply.fromAuthor ? authorMark : ""}</div>
+<div style="${handleStyle}">${escapeHtml(personLabel(reply.by))}${reply.fromAuthor ? authorMark : ""}</div>
 <div style="margin-top:3px;font-family:${letterFonts.serif};font-size:17px;line-height:25px;color:${letterColors.ink}">${quoteHtml(reply.body, 600)}</div>
 ${buttonHtml("Ответить", bokCommentsUrl(links.siteUrl, reply))}
 </div>`;
@@ -206,7 +210,7 @@ export function renderDigestEmail(digest: Digest, links: DigestLinks) {
     for (const bok of digest.author) {
       text.push(`«${bok.title}»: ${[bok.comments && countNewComments(bok.comments), bok.likes && countLikes(bok.likes)].filter(Boolean).join(", ")}`);
       if (bok.likes) text.push(`  ♥ ${names(bok.likers, bok.likes)}`);
-      for (const comment of bok.latest) text.push(`  @${comment.handle}${comment.replyTo ? ` (в ответ @${comment.replyTo})` : ""}: ${quoteText(comment.body)}`);
+      for (const comment of bok.latest) text.push(`  ${personLabel(comment.by)}${comment.replyTo ? ` (в ответ ${comment.replyTo === "you" ? "вам" : personLabel(comment.replyTo)})` : ""}: ${quoteText(comment.body)}`);
       if (bok.comments > bok.latest.length) text.push(`  и ещё ${countComments(bok.comments - bok.latest.length)}`);
       text.push(`  ${bokCommentsUrl(links.siteUrl, bok)}`, "");
     }
@@ -215,13 +219,13 @@ export function renderDigestEmail(digest: Digest, links: DigestLinks) {
   if (hasReader) {
     const replyCount = digest.replies.length + digest.moreReplies;
     const fromAuthor = digest.replies.some((reply) => reply.fromAuthor);
-    const title = replyCount ? (fromAuthor ? (replyCount > 1 ? "Вам ответили, и автор тоже" : "Вам ответил автор") : "Вам ответили") : "Ваши комментарии понравились";
+    const title = replyCount ? (fromAuthor && replyCount === 1 ? "Вам ответил автор" : "Вам ответили") : "Ваши комментарии понравились";
     const blocks = [...digest.replies.map((reply) => replyHtml(reply, links)), ...digest.commentLikes.map((item) => commentLikesHtml(item, links))];
     const more = digest.moreReplies ? `<p style="margin:18px 0 0;${small}">И ещё ${escapeHtml(countReplies(digest.moreReplies))} ждут в комментариях.</p>` : "";
     sections.push(`${headingHtml(title)}${joinBlocks(blocks)}${more}`);
     text.push(title.toUpperCase(), "");
     for (const reply of digest.replies) {
-      text.push(`«${reply.title}»`, `  Вы: «${quoteText(reply.yours, 160)}»`, `  @${reply.handle}${reply.fromAuthor ? " (автор)" : ""}: ${quoteText(reply.body, 600)}`, `  ${bokCommentsUrl(links.siteUrl, reply)}`, "");
+      text.push(`«${reply.title}»`, `  Вы: «${quoteText(reply.yours, 160)}»`, `  ${personLabel(reply.by)}${reply.fromAuthor ? " (автор)" : ""}: ${quoteText(reply.body, 600)}`, `  ${bokCommentsUrl(links.siteUrl, reply)}`, "");
     }
     for (const item of digest.commentLikes) {
       text.push(`«${item.title}»`, `  Вы: «${quoteText(item.yours, 160)}»`, `  ♥ ${countLikes(item.likes)}: ${names(item.likers, item.likes)}${item.authorLiked ? " (и автор)" : ""}`, `  ${bokCommentsUrl(links.siteUrl, item)}`, "");

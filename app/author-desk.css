@@ -591,3 +591,11 @@
 .desk .desk-music-head small,.desk .desk-music-note{font-size:13px;color:var(--muted)}
 .desk .desk-music-state{margin-left:auto}
 .desk .desk-music input{padding:10px 12px}
+/* The author's daily letter switch (components/boks/notifications/author-letter-switch.tsx). */
+.desk .desk-letters-row{display:flex;gap:14px;align-items:flex-start;cursor:pointer}
+.desk .desk-letters-row input{width:20px;height:20px;margin-top:3px;accent-color:var(--ink,#202a23);flex:none}
+.desk .desk-letters-row span{display:grid;gap:4px}
+.desk .desk-letters-row strong{font-weight:400;font-size:17px}
+.desk .desk-letters-row small{font-size:14px;color:var(--muted)}
+.desk .desk-letters-all{display:inline-block;margin-top:14px;font-size:14px;color:var(--muted)}
+.desk .desk-letters-error{margin-top:10px;font-size:14px;color:#b3261e}

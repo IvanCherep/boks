@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronRight, DoorOpen, Globe, Moon, Users } from "lucide-react";
+import { ArrowUpRight, Bell, Check, ChevronRight, DoorOpen, Globe, Moon, Users } from "lucide-react";
+import { NotificationSettings } from "./notifications/notification-settings";
+import { notificationMessages } from "./notifications/messages";
 import { ReaderBackIcon as ArrowLeft, ReaderTypeIcon as Type } from "./reader/reader-icons";
 import type { BoksUserContext } from "./client-types";
 import type { FollowedAuthor } from "./supabase-browser-data";
@@ -50,9 +52,9 @@ export type DailyLinks = {
   status: { today: string | null; total: number; letterWaiting: boolean; gameNew: boolean };
 };
 
-export type YouSection = "home" | "typography" | "languages" | "feedback" | "letters" | "saved" | "game" | "days";
+export type YouSection = "home" | "typography" | "languages" | "feedback" | "letters" | "saved" | "game" | "days" | "notifications";
 
-type Page = "home" | "app-language" | "typography" | "languages" | "appearance" | "handle" | "following" | "delete" | "feedback" | "feedback-sent" | "about" | "letters" | "saved" | "game" | "days";
+type Page = "home" | "notifications" | "app-language" | "typography" | "languages" | "appearance" | "handle" | "following" | "delete" | "feedback" | "feedback-sent" | "about" | "letters" | "saved" | "game" | "days";
 
 /** Presentation only: the parent retains every account and language controller. */
 export function YouSettings({ user, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSeries, onIntroduction, initialSection, daily, below, onOpenProfile, onReaderProfileSaved }: {
@@ -74,6 +76,7 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   onReaderProfileSaved?: (profile: MyReaderProfile) => void;
 }) {
   const dailyWords = useMessages(dailyMessages);
+  const notificationWords = useMessages(notificationMessages);
   const profileWords = useMessages(readerProfileMessages);
   const [profileEditing, setProfileEditing] = useState(false);
   // Fresh quest progress each time You opens: the card and the dot tell the truth.
@@ -108,6 +111,7 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   }, [page]);
   const titles: Record<Page, string> = {
     home: t("You", "Вы"),
+    notifications: notificationWords.title,
     "app-language": t("Settings", "Настройки"), typography: t("Reading comfort", "Удобство чтения"),
     languages: t("Reading languages", "Языки чтения"), appearance: t("Appearance", "Оформление"),
     handle: t("Your handle", "Ваше @имя"), following: t("Following", "Подписки"),
@@ -183,12 +187,14 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
       {entry(t("Reading languages", "Языки чтения"), languages.map(language => language === "ru" ? "Русский" : "English").join(" · "), "languages", <Globe />)}
       {entry(t("Appearance", "Оформление"), t("Light, dark or your device", "Светлое, тёмное или системное"), "appearance", <Moon />)}
       {onIntroduction && <button type="button" className="you-entry" onClick={onIntroduction}><span><strong>{t("Get to know boks", "Знакомство с boks")}</strong><small>{t("Languages, form and favourite classics", "Языки, форма и любимые классики")}</small></span><DoorOpen /></button>}
-      {user && <><span className="social-eyebrow you-section-label">{t("Your account", "Ваш аккаунт")}</span>{entry(t("Following", "Подписки"), t(`${follows.length} ${follows.length === 1 ? "account" : "accounts"}`, `Аккаунтов: ${follows.length}`), "following", <Users />)}{!user.bannedAt && !isAuthorAccount && <a className="you-entry" href="/author"><span><strong>{t("Author's cabinet", "Кабинет автора")}{pagesWaiting > 0 && <span className="you-entry-badge">{t("A page is ready for you", "Для вас готова страница")}</span>}</strong><small>{t("Your author page, your works, publishing", "Ваша страница автора, произведения, публикация")}</small></span><PenLine /></a>}</>}
+      {user && <><span className="social-eyebrow you-section-label">{t("Your account", "Ваш аккаунт")}</span>{entry(notificationWords.title, notificationWords.entryDetail, "notifications", <Bell />)}{entry(t("Following", "Подписки"), t(`${follows.length} ${follows.length === 1 ? "account" : "accounts"}`, `Аккаунтов: ${follows.length}`), "following", <Users />)}{!user.bannedAt && !isAuthorAccount && <a className="you-entry" href="/author"><span><strong>{t("Author's cabinet", "Кабинет автора")}{pagesWaiting > 0 && <span className="you-entry-badge">{t("A page is ready for you", "Для вас готова страница")}</span>}</strong><small>{t("Your author page, your works, publishing", "Ваша страница автора, произведения, публикация")}</small></span><PenLine /></a>}</>}
       {below}
       <div className="you-utility-links"><button type="button" onClick={() => setPage("feedback")}>{t("Feedback", "Обратная связь")}</button><button type="button" onClick={() => setPage("about")}>{t("About boks", "О boks")}</button><button type="button" onClick={user ? () => void signOut() : onClose} disabled={busy}>{user ? t("Sign out", "Выйти") : t("Keep reading", "Читать дальше")}</button></div>
       {user && <>{user.role === "admin" && <div className="you-surface-links"><a href="/admin">{t("Admin", "Админка")}<ArrowUpRight /></a></div>}{user.role !== "admin" && <button className="you-danger-link" type="button" onClick={() => setPage("delete")}>{t("Delete account", "Удалить аккаунт")}</button>}</>}
       {onFeed && onSeries && <ReaderTabs className="you-tabs" active="you" seriesIsNew={false} onFeed={onFeed} onSeries={onSeries} onYou={() => contentRef.current?.closest(".social-page")?.scrollTo({ top: 0, behavior: "smooth" })} />}
     </>}
+    {page === "notifications" && user && !user.isAnonymous && <><h1 className="social-display">{notificationWords.heading}</h1><NotificationSettings email={user.email} />{backToReading}</>}
+    {page === "notifications" && (!user || user.isAnonymous) && <><h1 className="social-display">{notificationWords.heading}</h1><p className="social-muted">{notificationWords.signIn}</p><Button className="you-wide-button" onClick={onSignIn}>{t("Create an account or sign in", "Создать аккаунт или войти")}</Button></>}
     {(page === "app-language" || page === "typography") && <ReaderPreferenceControls page={page} onDone={onClose} />}
     {page === "letters" && daily && signedIn && <ReceivedLines todayWaiting={letterWaiting} onOpenToday={daily.openToday} onOpenLetter={daily.openLetter} />}
     {page === "saved" && daily && signedIn && <SavedLines onOpenPassage={daily.openPassage} onStatus={daily.onStatus} />}

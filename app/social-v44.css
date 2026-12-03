@@ -538,3 +538,7 @@
 .you-activity-all small{color:var(--muted-foreground);font-size:13px}
 .you-activity-all svg{width:18px;height:18px;color:var(--muted-foreground)}
 @media(hover:hover){.you-activity-all:hover span{text-decoration:underline;text-underline-offset:4px}}
+/* Notification switches (components/boks/notifications): the reading-language rows with an icon. */
+.notification-switches>button{padding:18px 16px}
+.notification-switches>button>span:first-child{width:28px;display:grid;place-items:center}
+.notification-switches>button>span:first-child svg{width:22px;height:22px}

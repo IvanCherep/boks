@@ -1,6 +1,6 @@
 /**
- * The team's letters to everyone who keeps them on: news of the platform
- * (weekly) and new things to read (new Series, new authors). The same frame as
+ * The team's letters to everyone who keeps them on: the weekly digest (new on
+ * boks, what to read) and platform news, now and then. The same frame as
  * the daily letter; the content is written by the team, not gathered.
  */
 import {
@@ -16,7 +16,7 @@ import {
   type LetterFooter,
 } from "./email-layout";
 
-export type NewsletterKind = "news" | "new_content";
+export type NewsletterKind = "weekly" | "platform_news";
 
 export type NewsletterItem = {
   title: string;
@@ -32,7 +32,7 @@ export type NewsletterItem = {
 export type Newsletter = {
   kind: NewsletterKind;
   subject: string;
-  /** Over the heading: «Новости boks · 1–7 декабря». */
+  /** Over the heading: «Сводка boks · 1–7 декабря». */
   eyebrow: string;
   heading: string;
   /** The opening words, before the items. */
@@ -62,10 +62,10 @@ ${item.link ? buttonHtml(item.link.label, item.link.href) : ""}
 
 export function renderNewsletterEmail(letter: Newsletter, footer: { settingsUrl: string; unsubscribeUrl: string }) {
   const full: LetterFooter = {
-    reason: letter.kind === "news" ? "Новости boks приходят раз в неделю." : "Письма о новом на boks приходят, когда появляется что-то стоящее.",
+    reason: letter.kind === "weekly" ? "Сводка boks приходит раз в неделю." : "Новости платформы приходят изредка, когда меняется что-то важное.",
     settingsUrl: footer.settingsUrl,
     unsubscribeUrl: footer.unsubscribeUrl,
-    unsubscribeLabel: letter.kind === "news" ? "Не присылать новости" : "Не присылать о новом",
+    unsubscribeLabel: letter.kind === "weekly" ? "Не присылать сводку" : "Не присылать новости",
   };
   const outro = letter.outro ? `${ruleHtml()}${paragraphs(letter.outro, `margin:0 0 10px;font-family:${letterFonts.serif};font-size:16px;line-height:24px;font-style:italic;color:${letterColors.muted}`)}` : "";
   const body = `${eyebrowHtml(letter.eyebrow)}${headingHtml(letter.heading)}${paragraphs(letter.intro, bodyText)}${ruleHtml()}${letter.items.map(itemHtml).join(ruleHtml())}${outro}`;
