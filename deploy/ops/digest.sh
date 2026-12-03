@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Daily letters (docs/notifications.md). Once a day from cron, 11:00 Moscow:
 # everyone with something new since their last letter gets one, within the
-# day's mail budget. Resend sends at most 100 a day on our plan, shared with
-# sign-in codes, so a reserve is always left for those; whoever does not fit
+# day's mail budget (MAIL_DAILY_LIMIT, the same mark ops/alerts.sh guards),
+# shared with sign-in codes, so a reserve is always left for those; whoever does not fit
 # gets tomorrow's letter, which carries today's news too (up to three days).
 #
 #   ops/digest.sh            send
@@ -12,9 +12,9 @@
 # database straight into the mailer container, which holds the Resend key.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-DAILY_LIMIT=${DIGEST_DAILY_LIMIT:-100}   # Resend's plan
-RESERVE=${DIGEST_RESERVE:-35}            # kept for sign-in codes
-MAX=${DIGEST_MAX:-40}                    # never more than this in one run
+DAILY_LIMIT=${MAIL_DAILY_LIMIT:-5000}    # paid Resend plan since 2026-12-03, no daily cap; free was 100
+RESERVE=${DIGEST_RESERVE:-200}            # kept for sign-in codes
+MAX=${DIGEST_MAX:-2000}                   # never more than this in one run
 
 psql() { docker compose exec -T db psql -U postgres -h localhost -At -v ON_ERROR_STOP=1 "$@"; }
 

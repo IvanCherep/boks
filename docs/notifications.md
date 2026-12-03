@@ -39,8 +39,9 @@ is open (advertising law asks for prior consent to promotional mail).
 
 `deploy/ops/digest.sh`, from cron (`/etc/cron.d/boks-ops`, `0 11 * * *`):
 
-1. budget = 100 (Resend's day) − 35 kept for sign-in codes − codes sent
-   today (mailer log) − letters sent today (`notification_sends`), at most 40;
+1. budget = `MAIL_DAILY_LIMIT` (5000; Resend Pro since 2026-12-03: 50 000 a
+   month, no daily cap) − 200 kept for sign-in codes − codes sent today
+   (mailer log) − letters sent today (`notification_sends`), at most 2000;
 2. `boks_notification_digest_batch(until, budget)` gathers, per person, what
    happened since their `daily_through` (at most three days back); authors
    first, then the most recent;

@@ -101,23 +101,40 @@ SQL
   fi
 fi
 
-# 8. Resend sends at most 100 emails a day on our plan; past that, nobody can
-# sign in. Counted from the mailer's own log since midnight UTC (Resend's day).
-# Each threshold is announced once a day: at 60 it is time to upgrade the plan.
+# 8. Resend's daily ceiling; past it, nobody can sign in. Since 2026-12-03 the
+# team pays for a plan with no daily cap (the free plan's was 100), so the
+# alert guards a high mark: MAIL_DAILY_LIMIT, same as ops/digest.sh.
+# Counted from the mailer's own log since midnight UTC (Resend's day), plus the
+# letters (notification_sends). Each threshold is announced once a day.
+MAIL_DAILY_LIMIT=${MAIL_DAILY_LIMIT:-5000}
 day=$(date -u +%Y-%m-%d)
 sent_today=$(docker compose logs mailer --since "${day}T00:00:00Z" 2>/dev/null | grep -c '"event":"sent"' || true)
-# Plus the daily letters and newsletters (ops/digest.sh), which the mailer's log does not show.
 letters_today=$(docker compose exec -T db psql -U postgres -h localhost -At -c "set statement_timeout='5s'; select public.boks_notification_sent_since('${day}T00:00:00Z');" 2>/dev/null | tail -1)
 case "$letters_today" in ''|*[!0-9]*) letters_today=0 ;; esac
 sent_today=$(( sent_today + letters_today ))
-for threshold in 60 80 95; do
-  flag="$STATE/mail_quota_${threshold}.${day}"
+for percent in 60 80 95; do
+  threshold=$(( MAIL_DAILY_LIMIT * percent / 100 ))
+  flag="$STATE/mail_quota_${percent}.${day}"
   if [ "$sent_today" -ge "$threshold" ] && [ ! -f "$flag" ]; then
     touch "$flag"
-    notify "🚨 <b>Срочно: отправлено $sent_today из 100 писем за сутки</b> (Resend, сутки по UTC). На 100 письма со входом перестанут уходить. Обновите тариф Resend."
+    notify "🚨 <b>Отправлено $sent_today из $MAIL_DAILY_LIMIT писем за сутки</b> (Resend, сутки по UTC). У предела письма со входом перестанут уходить: проверьте тариф Resend."
   fi
 done
-find "$STATE" -name 'mail_quota_*' -mtime +3 -delete 2>/dev/null || true
+# The plan's real ceiling is monthly: 50 000 letters (Resend Pro, from 2026-12-03).
+MAIL_MONTHLY_LIMIT=${MAIL_MONTHLY_LIMIT:-50000}
+month=$(date -u +%Y-%m-01)
+auth_month=$(docker compose logs mailer --since "${month}T00:00:00Z" 2>/dev/null | grep -c '"event":"sent"' || true)
+letters_month=$(docker compose exec -T db psql -U postgres -h localhost -At -c "set statement_timeout='5s'; select public.boks_notification_sent_since('${month}T00:00:00Z');" 2>/dev/null | tail -1)
+case "$letters_month" in ''|*[!0-9]*) letters_month=0 ;; esac
+sent_month=$(( auth_month + letters_month ))
+for percent in 80 95; do
+  flag="$STATE/mail_quota_month_${percent}.${month}"
+  if [ "$sent_month" -ge $(( MAIL_MONTHLY_LIMIT * percent / 100 )) ] && [ ! -f "$flag" ]; then
+    touch "$flag"
+    notify "🚨 <b>Отправлено $sent_month из $MAIL_MONTHLY_LIMIT писем за месяц</b> (Resend). У предела письма со входом перестанут уходить."
+  fi
+done
+find "$STATE" -name 'mail_quota_*' -mtime +40 -delete 2>/dev/null || true
 
 # 9. The Series worker's own trouble (scripts/series-worker.mts logs "series:
 # ALERT ..."): ElevenLabs or Yandex out of money or blocked, or a build that
