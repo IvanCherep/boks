@@ -144,11 +144,12 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   const openQuests = (readerProfile?.quests ?? []).filter((quest) => !quest.claimed);
   const giftsWaiting = readerProfile?.rewardsWaiting ?? 0;
   const questGifts = openQuests.length > 0 && <span className={`you-reader-card__gifts${giftsWaiting ? " is-ready" : ""}`}>
-    <span aria-hidden="true">{openQuests.map((quest) => (
+    {/* Its exact width (22 px each, overlapping by 7): Safari on a phone measured the row short and slid it under the label. */}
+    <span aria-hidden="true" style={{ width: 22 + (openQuests.length - 1) * 15 }}>{openQuests.map((quest) => (
       // eslint-disable-next-line @next/next/no-img-element
       <img key={quest.id} src={rewardThumbSrc(quest.reward)} alt="" width={22} height={22} />
     ))}</span>
-    {giftsWaiting ? profileWords.giftsReady : profileWords.giftsForQuests(openQuests.length)}
+    <span className="you-reader-card__gifts-label">{giftsWaiting ? profileWords.giftsReady : profileWords.giftsForQuests(openQuests.length)}</span>
   </span>;
   const readerCard = user && !user.bannedAt && readerProfile && <button type="button" className={`you-reader-card${readerComplete ? "" : " you-reader-card--invite"}`} onClick={readerComplete ? openOwnPage : () => setProfileEditing(true)}>
     <ReaderAvatar size="small" look={{ handle: user.handle, displayName: readerComplete ? readerProfile.displayName : null, avatar: readerProfile.avatar, photoVersion: readerProfile.authorPhotoVersion }} />

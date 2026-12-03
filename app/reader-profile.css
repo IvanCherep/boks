@@ -463,8 +463,11 @@
 
 /* The You card's teaser: the quests' avatars and a word on them. */
 .you-reader-card__gifts { display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: #b98d43; }
-.you-reader-card__gifts > span { display: inline-flex; }
-.you-reader-card__gifts img { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 2px var(--background); }
+/* The avatars never shrink under the label (2026-12-03: on a phone they slid beneath «Подарки за задания»); the label wraps on its own. */
+.you-reader-card__gifts { max-width: 100%; }
+.you-reader-card__gifts > span:first-child { display: inline-flex; flex: none; }
+.you-reader-card__gifts-label { min-width: 0; }
+.you-reader-card__gifts img { flex: none; width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 2px var(--background); }
 .you-reader-card__gifts img + img { margin-left: -7px; }
 .you-reader-card__gifts.is-ready { color: #c58a1c; }
 .you-reader-card__gifts.is-ready img { animation: reader-quest-bob 2.4s ease-in-out infinite; }
