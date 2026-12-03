@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
     ? { url: `${boksOrigin}${card}`, width: 1200, height: 630, alt: author.name, type: card.endsWith(".webp") ? "image/webp" : card.endsWith(".gif") ? "image/gif" : "image/jpeg" }
     : photo
       ? { url: photo, width: 640, height: 640, alt: author.name, type: "image/jpeg" }
-      : { url: `${boksOrigin}/og-cover.png`, width: 1200, height: 630, alt: "boks" };
+      : { url: `${boksOrigin}/og-default.jpg`, width: 1200, height: 630, alt: "boks" };
   return {
     title,
     description,

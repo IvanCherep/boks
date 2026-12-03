@@ -90,6 +90,8 @@ def share_cover(width: int = 1200, height: int = 630, tile: int = 470) -> Image.
     return background.convert("RGB")
 
 
+# The default link preview is public/og-default.jpg (designers' cover, 2026-12-03);
+# og-cover.png stays only for links shared before then.
 cover = share_cover()
 cover.save(public / "og-cover.png", optimize=True)
 print(f"{'og-cover.png':24} {cover.width}x{cover.height}")

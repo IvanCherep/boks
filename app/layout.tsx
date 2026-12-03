@@ -27,7 +27,7 @@ import { staleReleaseBootScript } from "@/lib/boks/stale-release";
  * The canonical origin, and the reason it is written down.
  *
  * Open Graph needs absolute URLs - a messenger fetching a shared link has no
- * page to resolve `/og-cover.png` against - and `metadataBase` is what turns
+ * page to resolve `/og-default.jpg` against - and `metadataBase` is what turns
  * every relative path below into one. `read.tryboks.workers.dev` serves the
  * same Worker, and a link shared from there still previews with tryboks.com
  * images, which is right: that host is a fallback, not the brand.
@@ -81,13 +81,13 @@ export const metadata: Metadata = {
     description: boksDescription,
     url: boksOrigin,
     locale: "en_US",
-    images: [{ url: "/og-cover.png", width: 1200, height: 630, alt: "boks" }],
+    images: [{ url: "/og-default.jpg", width: 1200, height: 630, alt: "boks" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "boks",
     description: boksDescription,
-    images: ["/og-cover.png"],
+    images: ["/og-default.jpg"],
   },
 };
 

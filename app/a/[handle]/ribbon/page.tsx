@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
   const url = `${boksOrigin}/@${author.handle}`;
   const title = authorShareTitle(author.name, author.handle);
   const description = authorSharePitch(author);
-  const images = preview ? [{ ...preview.image, alt: title }] : [{ url: `${boksOrigin}/og-cover.png`, width: 1200, height: 630, alt: "boks" }];
+  const images = preview ? [{ ...preview.image, alt: title }] : [{ url: `${boksOrigin}/og-default.jpg`, width: 1200, height: 630, alt: "boks" }];
   return {
     title,
     description,
