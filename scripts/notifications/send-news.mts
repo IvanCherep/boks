@@ -8,7 +8,7 @@
  */
 import { createInterface } from "node:readline";
 import { sendLetter } from "@/lib/boks/notifications/resend";
-import { readerCabinetLetter } from "./letters/reader-cabinet-2026-12.mts";
+import { readerCabinetLetter } from "./letters/reader-cabinet-2026-12.mjs";
 
 const letters: Record<string, (token: string) => ReturnType<typeof readerCabinetLetter>> = {
   "reader-cabinet-2026-12": readerCabinetLetter,
