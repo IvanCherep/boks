@@ -531,3 +531,117 @@
   .day-row__text strong { font-size: 19px; }
   .day-card__read { margin-top: 4px; }
 }
+
+/* ---------- The day's letter: the page that unfolds out of the envelope ---------- */
+.daily-letter--sheet { scroll-behavior: smooth; }
+.day-letter__scroll { flex: 1; display: flex; justify-content: center; padding: 6px 14px calc(36px + env(safe-area-inset-bottom)); }
+.day-letter {
+  --w: 360px;
+  --ink: #1f231c;
+  --ink-soft: #4c4d43;
+  --ink-faint: #7a7a6c;
+  --accent-ink: #b4553c;
+  /* The postmark and anything else drawn in theme colours reads as ink on this paper. */
+  --foreground: var(--ink);
+  --muted-foreground: var(--ink-faint);
+  position: relative; width: min(100%, 460px); align-self: flex-start;
+  color: var(--ink); border-radius: 3px;
+  background:
+    radial-gradient(120% 50% at 20% 0%, #fffaf0 0%, transparent 55%),
+    radial-gradient(90% 40% at 100% 100%, #e3d8c2 0%, transparent 60%),
+    #efe6d4;
+  box-shadow: 0 1px 0 #fff8 inset, 0 28px 60px -28px #000b, 0 0 0 1px #00000014;
+  perspective: 1200px;
+  animation: day-letter-in .55s cubic-bezier(.2,.8,.25,1) both;
+}
+@keyframes day-letter-in { from { opacity: 0; transform: translateY(26px) scale(.965); } to { opacity: 1; transform: none; } }
+
+.day-letter__fold { position: relative; padding: 24px 26px; transform-origin: 50% 0; backface-visibility: hidden; }
+/* A crease between folds: a hairline and the shade a fold leaves on paper. */
+.day-letter__fold + .day-letter__fold { border-top: 1px solid #1f231c17; }
+.day-letter__fold + .day-letter__fold::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; pointer-events: none;
+  background: linear-gradient(180deg, #5a4a2a12, transparent);
+}
+.day-letter.is-unfolding .day-letter__fold {
+  animation: day-fold-open .75s calc(.25s + var(--fold) * .26s) cubic-bezier(.22,.8,.25,1) both;
+}
+.day-letter.is-unfolding .day-letter__head,
+.day-letter.is-unfolding .day-letter__line { animation-name: daily-fade-in; animation-duration: .45s; }
+@keyframes day-fold-open {
+  0% { opacity: 0; transform: rotateX(-96deg); filter: brightness(.72); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: rotateX(0deg); filter: none; }
+}
+
+.day-letter__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-top: 28px; }
+.day-letter__head .postmark { margin: 2px 2px 0 0; }
+.day-letter__eyebrow, .day-letter__kicker {
+  margin: 0; font: 600 10.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: .2em; text-transform: uppercase; color: var(--ink-soft);
+}
+.day-letter__date { margin: 6px 0 0; font: 400 clamp(26px, 8vw, 32px)/1.05 var(--font-serif, Georgia), serif; letter-spacing: -.02em; }
+.day-letter__date::first-letter { text-transform: uppercase; }
+.day-letter__kicker { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.day-letter__kicker span:first-child { color: var(--accent-ink); }
+.day-letter__kicker span + span { font-weight: 500; letter-spacing: .08em; text-transform: none; color: var(--ink-faint); text-align: right; }
+
+.day-letter__line { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 22px; padding-bottom: 26px; }
+.day-letter__line .day-letter__kicker { align-self: stretch; }
+.day-letter__line .daily-paper__line { margin-top: 6px; }
+.day-letter__link {
+  margin-top: 14px; padding: 8px 2px; border: 0; background: none; color: var(--ink); cursor: pointer;
+  font: 500 13.5px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-decoration: underline; text-underline-offset: .3em; text-decoration-color: #1f231c55;
+}
+.day-letter__link:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; border-radius: 2px; }
+.day-letter__title { margin: 0; font: 400 24px/1.15 var(--font-serif, Georgia), serif; letter-spacing: -.015em; text-wrap: balance; }
+.day-letter__note { margin: 8px 0 0; font: italic 400 16.5px/1.42 var(--font-serif, Georgia), serif; color: var(--ink-soft); text-wrap: pretty; }
+
+.day-letter__portrait-row { display: flex; gap: 18px; align-items: flex-start; }
+.day-letter__portrait {
+  flex: none; width: 104px; margin: 2px 0 0; padding: 6px 6px 18px; background: #fbf7ee;
+  box-shadow: 0 10px 22px -12px #0008, 0 0 0 1px #00000012; transform: rotate(-2.2deg);
+}
+.day-letter__portrait img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 22%; filter: grayscale(1) contrast(1.04); background: #d9d0be; }
+.day-letter.is-unfolding .day-letter__portrait { animation: day-photo-drop .7s calc(.55s + var(--fold) * .26s) cubic-bezier(.2,.9,.3,1.25) both; }
+@keyframes day-photo-drop { from { opacity: 0; transform: translateY(-14px) rotate(-9deg); } to { opacity: 1; transform: rotate(-2.2deg); } }
+.day-letter__who { min-width: 0; }
+.day-letter__years { margin: 6px 0 0; font: 500 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: .06em; color: var(--ink-soft); }
+.day-letter__about { margin: 8px 0 0; font: italic 400 15.5px/1.38 var(--font-serif, Georgia), serif; color: var(--ink-soft); }
+.day-letter__about::first-letter { text-transform: uppercase; }
+.day-letter__anniversary { margin: 10px 0 0; font: 500 12.5px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink-faint); }
+.day-letter__anniversary.is-round { display: inline-flex; align-items: center; gap: 7px; color: var(--accent-ink); font-weight: 600; }
+.day-letter__anniversary.is-round::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f29a7f, #d9694c 55%, #b9503a); }
+.day-letter__also { margin: 16px 0 0; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink-soft); }
+.day-letter__also span { color: var(--ink-faint); }
+.day-letter__credit { margin: 10px 0 0; font: 10px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink-faint); overflow-wrap: anywhere; }
+
+.day-letter__news-list { display: grid; margin: 0 -8px; padding: 0; list-style: none; }
+.day-letter__news-row {
+  display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 12px; width: 100%;
+  padding: 10px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); text-align: left; cursor: pointer;
+}
+.day-letter__news-row:hover, .day-letter__news-row:focus-visible { background: #1f231c0d; outline: none; }
+.day-letter__avatar {
+  display: grid; place-items: center; width: 42px; height: 42px; overflow: hidden; border-radius: 50%;
+  background: #d9d0be; color: var(--ink-soft); font: italic 400 19px/1 var(--font-serif, Georgia), serif;
+}
+.day-letter__avatar img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); }
+.day-letter__news-text { display: grid; gap: 2px; min-width: 0; }
+.day-letter__news-text strong { font: 500 15px/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-letter__news-text small { font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-letter__news-text em { font: italic 400 14px/1.2 var(--font-serif, Georgia), serif; color: var(--ink-soft); }
+.day-letter__news-go { color: var(--ink-faint); font-size: 16px; }
+
+.day-letter__end { display: grid; justify-items: center; gap: 4px; padding-top: 22px; padding-bottom: 30px; text-align: center; }
+.day-letter__signoff { margin: 0; font: italic 400 16px/1.4 var(--font-serif, Georgia), serif; color: var(--ink-soft); }
+.day-letter__signature { margin: 0; font: italic 400 34px/1 var(--font-serif, Georgia), serif; letter-spacing: -.04em; color: var(--accent-ink); transform: rotate(-5deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .day-letter, .day-letter__fold, .day-letter__portrait { animation: none !important; }
+}
+@media (max-width: 380px) {
+  .day-letter__fold { padding-left: 20px; padding-right: 20px; }
+  .day-letter__portrait { width: 88px; }
+}

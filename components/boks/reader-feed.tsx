@@ -3559,6 +3559,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       note={letterView.note}
       isToday={Boolean(letterView.letter && !letterView.note && letterView.letter.date === day.arrival?.date)}
       onOpenWork={(letter) => letter.bokId && openBokAtPassage(letter.bokId, letter.passage, "letter", letter)}
+      onOpenBok={(bokId) => openBokAtPassage(bokId, null, "letter", letterView.letter)}
+      onOpenAuthor={(handle) => { setLetterView(null); openAuthor(handle); }}
       onClose={() => setLetterView(null)}
       onRetry={() => void openTodayLetter()}
     />}

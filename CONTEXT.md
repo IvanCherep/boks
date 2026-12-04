@@ -63,8 +63,12 @@ Words of a bok a reader sends to other readers; each account opens one **letter*
 _Avoid_: quote (in code or copy), message, post
 
 **Letter**:
-One account's line of the day for one date, fixed once opened: the same line on every device.
+One account's page for one date, opened from an envelope: its line of the day (fixed once opened, the same on every device), the **almanac** of the date and news from the authors it follows.
 _Avoid_: notification, delivery (outside the hand-out SQL)
+
+**Almanac**:
+The part of a letter that is the same for everyone on a date: the day's holiday and a poet born or died on it. Static files in `public/almanac/days/`, built by `scripts/almanac/`.
+_Avoid_: calendar, digest (the digest is the email)
 
 **Passage**:
 The exact words of a bok a line carries, as the reader selected them (at most 280 characters, always words of that bok). In code and schema, the column and field holding them.

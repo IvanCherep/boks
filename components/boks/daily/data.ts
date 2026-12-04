@@ -185,3 +185,22 @@ export async function chooseGameCandidate(date: string, position: number | null)
 export async function replaceGameCandidate(date: string, position: number) {
   return unwrap<GameDay>(await client().rpc("studio_author_game_replace", { p_date: date, p_position: position }));
 }
+
+// The day's letter: news from the authors the reader follows
+
+export type LetterNewsItem = {
+  bokId: string;
+  title: string;
+  authorName: string;
+  authorHandle: string | null;
+  photoVersion: number | null;
+  format: "text" | "series";
+  at: string;
+};
+
+export type LetterNews = { follows: boolean; items: LetterNewsItem[] };
+
+/** What followed authors published in the week up to the end of `date` (`get_letter_author_news`). */
+export async function loadLetterNews(date: string) {
+  return unwrap<LetterNews>(await client().rpc("get_letter_author_news", { p_day: date, p_limit: 6 }));
+}
