@@ -117,16 +117,16 @@ function QuotesSheet({ handle, title, total, onOpenBok, onClose }: { handle: str
 
   const last = items.at(-1)?.savedAt ?? null;
   return createPortal(
-    <div className="reader-sheet-scrim" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} {...keepInside}>
-      <section className="reader-sheet reader-sheet--quotes" role="dialog" aria-modal="true" aria-labelledby="reader-quotes-title">
-        <header className="reader-sheet__head">
+    <div className="profile-sheet-scrim" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} {...keepInside}>
+      <section className="profile-sheet profile-sheet--quotes" role="dialog" aria-modal="true" aria-labelledby="reader-quotes-title">
+        <header className="profile-sheet__head">
           <h2 id="reader-quotes-title">{title}<small>{total}</small></h2>
-          <button ref={closeRef} type="button" className="reader-sheet__close" onClick={onClose} aria-label={words.close}><X aria-hidden="true" /></button>
+          <button ref={closeRef} type="button" className="profile-sheet__close" onClick={onClose} aria-label={words.close}><X aria-hidden="true" /></button>
         </header>
-        <ul className="reader-sheet__quotes">
+        <ul className="profile-sheet__quotes">
           {items.map((quote) => <li key={quote.id}><QuoteCard quote={quote} onOpenBok={onOpenBok ? (id) => { onClose(); onOpenBok(id); } : undefined} /></li>)}
         </ul>
-        {state === "loading" && <p className="reader-sheet__status" role="status">…</p>}
+        {state === "loading" && <p className="profile-sheet__status" role="status">…</p>}
         {state === "failed" && <button type="button" className="reader-quotes__all" onClick={() => void more(last)}>{words.quotesFailed}</button>}
         {state === "idle" && <button type="button" className="reader-quotes__all" onClick={() => void more(last)}>{words.moreQuotes}</button>}
       </section>
@@ -157,11 +157,11 @@ export function ReaderShareSheet({ page, name, mine, starOpen, onClose }: {
   const url = target === "author" ? authorShareUrl(page.handle, origin) : readerShareUrl(page.handle, origin);
   const shown = url.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
   return createPortal(
-    <div className="reader-sheet-scrim" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} {...keepInside}>
-      <section className="reader-sheet reader-sheet--share" role="dialog" aria-modal="true" aria-labelledby="reader-share-title">
-        <header className="reader-sheet__head">
+    <div className="profile-sheet-scrim" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} {...keepInside}>
+      <section className="profile-sheet profile-sheet--share" role="dialog" aria-modal="true" aria-labelledby="reader-share-title">
+        <header className="profile-sheet__head">
           <h2 id="reader-share-title">{mine ? words.shareMineTitle : words.shareTitle}</h2>
-          <button ref={closeRef} type="button" className="reader-sheet__close" onClick={onClose} aria-label={words.close}><X aria-hidden="true" /></button>
+          <button ref={closeRef} type="button" className="profile-sheet__close" onClick={onClose} aria-label={words.close}><X aria-hidden="true" /></button>
         </header>
         <div className="reader-share__card" aria-hidden="true">
           <ReaderAvatar size="small" look={{ handle: page.handle, displayName: page.displayName, avatar: page.avatar, photoVersion: page.photoVersion }} />
