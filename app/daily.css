@@ -645,3 +645,8 @@
   .day-letter__fold { padding-left: 20px; padding-right: 20px; }
   .day-letter__portrait { width: 88px; }
 }
+
+/* The day's letter in its envelope: only the top of the page, folded. */
+.daily-paper--day { justify-content: flex-start; gap: 8px; padding-top: 12%; color: #1f231c; --foreground: #1f231c; --muted-foreground: #7a7a6c; }
+.daily-paper--day .day-letter__date { margin: 0; text-align: center; }
+.daily-paper--day .postmark { margin-top: 14px; }

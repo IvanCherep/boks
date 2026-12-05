@@ -28,7 +28,6 @@ export const dailyMessages = defineMessages(
     noLetter: "There is no line for today yet. Come back a little later.",
     opening: "Opening the letter…",
     // The day's letter
-    letterForDay: (date: string) => `Your letter for ${date}`,
     letterEyebrow: "A letter for the day",
     lineOfTheDay: "Line of the day",
     todayHoliday: "Today",
@@ -43,7 +42,7 @@ export const dailyMessages = defineMessages(
     newSeries: "New Series",
     authorsQuiet: "Your authors were quiet this week. Silence is part of the work too.",
     followToGetNews: "Follow authors you like: their new works will come in this letter.",
-    untilTomorrow: "Until tomorrow, and a new letter.",
+    untilTomorrow: "Until tomorrow.",
     // Sending
     worldLead: "Tomorrow random boks readers will get this line in their letter.",
     linkLead: "You will get a link: the line opens in an envelope, and the whole work after it.",
@@ -127,7 +126,6 @@ export const dailyMessages = defineMessages(
       tryAgain: "Попробовать снова",
       noLetter: "Строки на сегодня пока нет. Загляните чуть позже.",
       opening: "Открываем письмо…",
-      letterForDay: (date: string) => `Ваше письмо на ${date}`,
       letterEyebrow: "Письмо на сегодня",
       lineOfTheDay: "Строка дня",
       todayHoliday: "Сегодня",
@@ -142,7 +140,7 @@ export const dailyMessages = defineMessages(
       newSeries: "Новая Серия",
       authorsQuiet: "На этой неделе ваши авторы молчат. Тишина тоже часть работы.",
       followToGetNews: "Подпишитесь на авторов, которые нравятся: их новые произведения будут приходить в это письмо.",
-      untilTomorrow: "До завтра. Завтра будет новое письмо.",
+      untilTomorrow: "До завтра.",
       worldLead: "Завтра эту строку получат случайные читатели boks в своём письме.",
       linkLead: "Получится ссылка: по ней строка откроется в конверте, а за ней всё произведение.",
       seenByMany: (handle: string) => `Получатели увидят ваш ник @${handle}`,

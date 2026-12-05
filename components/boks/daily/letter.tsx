@@ -77,10 +77,10 @@ export function LetterView({ letter, status, firstOpening, isToday, note, onOpen
     const timer = window.setTimeout(() => setEnvelope("open"), 1500);
     return () => window.clearTimeout(timer);
   }, [envelope]);
-  // The daily letter: a moment with the line out of its envelope, then the page unfolds.
+  // The daily letter: as soon as its top is out of the envelope, the page unfolds.
   useEffect(() => {
     if (!day || status !== "ready" || envelope !== "open" || stage !== "envelope") return;
-    const timer = window.setTimeout(() => setStage("unfolding"), 700);
+    const timer = window.setTimeout(() => setStage("unfolding"), 150);
     return () => window.clearTimeout(timer);
   }, [day, envelope, stage, status]);
   useEffect(() => {
@@ -121,9 +121,14 @@ export function LetterView({ letter, status, firstOpening, isToday, note, onOpen
       ? <DayLetter letter={letter} almanac={almanac} news={news} isToday={isToday} unfolding={stage === "unfolding"}
         onOpenWork={onOpenWork} onOpenBok={onOpenBok} onOpenAuthor={onOpenAuthor} />
       : <div className="daily-letter__body">
-        <span className={`daily-letter__from${ready && shown ? " is-shown" : ""}`}>{ready ? (day ? words.letterForDay(calendarDate(letter.date, language)) : letterSignature(letter, words)) : " "}</span>
+        <span className={`daily-letter__from${ready && shown ? " is-shown" : ""}`}>{ready ? (day ? words.aLineArrived : letterSignature(letter, words)) : " "}</span>
         <Envelope state={ready ? envelope : "sealed"} className="daily-letter__envelope">
-          {ready ? <div className="daily-paper">
+          {ready && day ? <div className="daily-paper daily-paper--day">
+            {/* The top of the day's page, folded: the page itself unfolds from it. */}
+            <p className="day-letter__eyebrow">{words.letterEyebrow}</p>
+            <p className="day-letter__date">{longDate(letter.date, language)}</p>
+            <Postmark caption={stampDate(letter.date)} />
+          </div> : ready ? <div className="daily-paper">
             {letter.available && letter.passage ? <>
               <blockquote className={`daily-paper__line daily-paper__line--${passageSize(letter.passage)}`} lang="und" translate="no">{letter.passage}</blockquote>
               <i className="daily-paper__rule" aria-hidden="true" />
