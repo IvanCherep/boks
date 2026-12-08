@@ -62,13 +62,13 @@ export function shiftMonth(month: string, by: number) {
 export function weekdayNames(language: "ru" | "en") {
   const monday = Date.UTC(2024, 0, 1);
   return Array.from({ length: 7 }, (_, index) => new Date(monday + index * 86_400_000)
-    .toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB", { weekday: "short", timeZone: "UTC" })
+    .toLocaleDateString(language === "ru" ? "ru-RU" : "en-US", { weekday: "short", timeZone: "UTC" })
     .replace(".", ""));
 }
 
 /** "Saturday, 15 November" / "суббота, 15 ноября". */
 export function longDate(date: string, language: "ru" | "en") {
-  return utc(date).toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  return utc(date).toLocaleDateString(language === "ru" ? "ru-RU" : "en-US", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 }
 
 /** "15.11": the date a postmark carries. */
@@ -78,5 +78,5 @@ export function stampDate(date: string) {
 
 /** "November 2026" / "ноябрь 2026". */
 export function monthTitle(month: string, language: "ru" | "en") {
-  return utc(month).toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  return utc(month).toLocaleDateString(language === "ru" ? "ru-RU" : "en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 }

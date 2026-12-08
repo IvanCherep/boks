@@ -7,6 +7,7 @@
  * picture, so it shows even where images are blocked (docs/brand/README.md
  * for its colours).
  */
+import type { UiLanguage } from "@/lib/i18n/ui-language";
 
 export const letterColors = {
   paper: "#F4EFE4",
@@ -61,13 +62,22 @@ export type LetterFooter = {
   /** One click off this kind of letter, no sign-in. */
   unsubscribeUrl: string;
   unsubscribeLabel: string;
+  /** The language of the letter; Russian when not given. */
+  language?: UiLanguage;
 };
+
+export const footerWords = {
+  ru: { settings: "Настроить уведомления", tagline: "короткая литература целиком" },
+  en: { settings: "Notification settings", tagline: "complete short literature" },
+} satisfies Record<UiLanguage, { settings: string; tagline: string }>;
 
 /** A whole letter around `body` (already HTML). `preheader` is the grey line inboxes show after the subject. */
 export function letterHtml({ title, preheader, body, footer }: { title: string; preheader: string; body: string; footer: LetterFooter }) {
   const link = `color:${letterColors.muted};text-decoration:underline`;
+  const language = footer.language ?? "ru";
+  const words = footerWords[language];
   return `<!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${escapeHtml(title)}</title></head>
+<html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${escapeHtml(title)}</title></head>
 <body style="margin:0;padding:0;background:${letterColors.paper}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${letterColors.paper}">${escapeHtml(preheader)}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${letterColors.paper}">
@@ -79,8 +89,8 @@ ${body}
 </td></tr>
 <tr><td style="padding:22px 8px 0;font-family:${sans};font-size:12px;line-height:18px;color:${letterColors.muted}">
 ${escapeHtml(footer.reason)}<br>
-<a href="${escapeHtml(footer.settingsUrl)}" style="${link}">Настроить уведомления</a> &nbsp;·&nbsp; <a href="${escapeHtml(footer.unsubscribeUrl)}" style="${link}">${escapeHtml(footer.unsubscribeLabel)}</a><br><br>
-boks · короткая литература целиком · <a href="https://tryboks.com" style="${link}">tryboks.com</a>
+<a href="${escapeHtml(footer.settingsUrl)}" style="${link}">${words.settings}</a> &nbsp;·&nbsp; <a href="${escapeHtml(footer.unsubscribeUrl)}" style="${link}">${escapeHtml(footer.unsubscribeLabel)}</a><br><br>
+boks · ${words.tagline} · <a href="https://tryboks.com" style="${link}">tryboks.com</a>
 </td></tr>
 </table>
 </td></tr></table>
@@ -107,5 +117,6 @@ export function ruleHtml() {
 
 /** The same letter as plain text, for clients that show no HTML and for spam filters that read both. */
 export function letterText(lines: string[], footer: LetterFooter) {
-  return [...lines, "", "* * *", footer.reason, `Настроить уведомления: ${footer.settingsUrl}`, `${footer.unsubscribeLabel}: ${footer.unsubscribeUrl}`].join("\n");
+  const words = footerWords[footer.language ?? "ru"];
+  return [...lines, "", "* * *", footer.reason, `${words.settings}: ${footer.settingsUrl}`, `${footer.unsubscribeLabel}: ${footer.unsubscribeUrl}`].join("\n");
 }

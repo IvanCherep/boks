@@ -28,12 +28,29 @@ const hookKey = Buffer.from(HOOK_SECRET.replace(/^v1,whsec_/, ""), "base64");
 
 // GoTrue gives the hook about five seconds; two attempts must fit in it.
 const attemptTimeoutMs = 2200;
-const subject = "Ваш код для входа в boks";
+// The letter speaks the language of the page that asked for it: the site adds
+// `ui=en` (or `ui=ru`) to the redirect address, the one thing GoTrue passes on
+// from the request. No marker (an old tab) keeps the Russian letter.
+const subjects = { ru: "Ваш код для входа в boks", en: "Your boks sign-in code" };
+
+async function readTemplate(name, language) {
+  if (language === "ru") return readFile(`${TEMPLATES_DIR}/${name}.html`, "utf8");
+  // An English template not yet on the server must not stop sign-in.
+  return readFile(`${TEMPLATES_DIR}/${name}.${language}.html`, "utf8").catch(() => readFile(`${TEMPLATES_DIR}/${name}.html`, "utf8"));
+}
 
 const templates = {
-  magiclink: await readFile(`${TEMPLATES_DIR}/magic-link.html`, "utf8"),
-  signup: await readFile(`${TEMPLATES_DIR}/confirmation.html`, "utf8"),
+  ru: { magiclink: await readTemplate("magic-link", "ru"), signup: await readTemplate("confirmation", "ru") },
+  en: { magiclink: await readTemplate("magic-link", "en"), signup: await readTemplate("confirmation", "en") },
 };
+
+function letterLanguage(redirectTo) {
+  try {
+    return new URL(String(redirectTo ?? "")).searchParams.get("ui") === "en" ? "en" : "ru";
+  } catch {
+    return "ru";
+  }
+}
 
 function verify(headers, body) {
   const id = headers["webhook-id"];
@@ -50,19 +67,22 @@ function verify(headers, body) {
   });
 }
 
-function render(type, data) {
-  const template = templates[type] ?? templates.magiclink;
+function render(type, data, language) {
+  const set = templates[language];
+  const template = set[type] ?? set.magiclink;
   const link = `${AUTH_PUBLIC_URL}/verify?token=${encodeURIComponent(data.token_hash)}&type=${encodeURIComponent(type)}&redirect_to=${encodeURIComponent(data.redirect_to ?? "")}`;
   const html = template.replaceAll("{{ .Token }}", data.token ?? "").replaceAll("{{ .ConfirmationURL }}", link);
-  const text = `Ваш код для входа в boks: ${data.token}\n\nИли откройте ссылку: ${link}\n\nКод действует один час.`;
-  return { html, text };
+  const text = language === "en"
+    ? `Your boks sign-in code: ${data.token}\n\nOr open the link: ${link}\n\nThe code works for one hour.`
+    : `Ваш код для входа в boks: ${data.token}\n\nИли откройте ссылку: ${link}\n\nКод действует один час.`;
+  return { html, text, subject: subjects[language] };
 }
 
 async function sendVia(from, to, message) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [to], reply_to: REPLY_TO, subject, ...message }),
+    body: JSON.stringify({ from, to: [to], reply_to: REPLY_TO, ...message }),
     signal: AbortSignal.timeout(attemptTimeoutMs),
   });
   if (!response.ok) throw new Error(`Resend ${response.status}: ${(await response.text()).slice(0, 200)}`);
@@ -98,10 +118,11 @@ createServer(async (request, response) => {
   const to = payload.user?.email;
   if (!to || !data.token) return reply(400, { error: { http_code: 400, message: "missing recipient or token" } });
 
-  const message = render(type, data);
+  const language = letterLanguage(data.redirect_to);
+  const message = render(type, data, language);
   try {
     const id = await sendVia(FROM_PRIMARY, to, message);
-    log("sent", { via: "primary", type, to: maskEmail(to), id });
+    log("sent", { via: "primary", type, language, to: maskEmail(to), id });
     return reply(200, {});
   } catch (primaryError) {
     log("primary_failed", { type, to: maskEmail(to), error: String(primaryError.message ?? primaryError) });

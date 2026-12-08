@@ -225,6 +225,12 @@ export type HandleStatus = "invalid" | "reserved" | "account" | "page" | "moved"
 export const checkStudioHandle = (handle: string, spaceId: string | null) =>
   call<HandleStatus>("studio_check_handle", { p_handle: handle, p_space_id: spaceId });
 
+/** Studio: every page's Latin name for the English interface (`author_spaces.name_latin`), by page id. */
+export const loadStudioLatinNames = () => call<Record<string, string>>("boks_admin_author_latin_names", {});
+/** Studio: set a page's Latin name; empty clears it (the name is then transliterated). */
+export const saveStudioLatinName = (spaceId: string, name: string) =>
+  call<string | null>("boks_admin_set_author_name_latin", { p_space_id: spaceId, p_name: name });
+
 export const saveStudioSpace = (input: { id: string | null; kind: SpaceKind; name: string; handle: string; photo: string; version: number }) =>
   call<StudioSpace>("studio_save_author_space", {
     p_space_id: input.id,

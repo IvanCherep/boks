@@ -67,8 +67,8 @@ export function shareTitle(bok: Pick<SharedBok, "title" | "authorName">) {
 /**
  * What a shared bok's link says under its title, in a messenger: what boks
  * is, not the opening of the piece (2026-11-09). The title and author already
- * name the piece; the second line is the invitation. English for an English
- * bok, Russian for everything else.
+ * name the piece; the second line is the invitation. Russian for a Russian
+ * bok, English for everything else.
  */
 export const sharePitch = {
   ru: "Короткая литература в бесконечной ленте: рассказы и стихи, которые читаются за пару минут. Листайте и находите своё на boks.",
@@ -76,7 +76,7 @@ export const sharePitch = {
 } as const;
 
 export function sharePitchFor(bok: Pick<SharedBok, "language">) {
-  return bok.language === "en" ? sharePitch.en : sharePitch.ru;
+  return !bok.language || bok.language === "ru" ? sharePitch.ru : sharePitch.en;
 }
 
 /** How many lines of a poem a preview opens with. */

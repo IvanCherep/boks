@@ -67,4 +67,23 @@ describe("the daily letter", () => {
     expect(letter.html).toContain("https://tryboks.com/b/neznakomka?comments=1");
     expect(letter.html).toContain("/api/notifications/unsubscribe?t=00000000-0000-4000-8000-000000000000&amp;k=author");
   });
+
+  it("is written in English for a reader whose interface is English, and in Russian otherwise", () => {
+    const digest = buildDigest({ author: [like("a", 1), comment("b", 2, "thanks", { replyToYou: true })], reader: [] });
+    const english = renderDigestEmail(digest, { ...links, language: "en" });
+    expect(english.subject).toBe("“Незнакомка”: 1 new comment and 1 like");
+    expect(english.html).toContain('<html lang="en">');
+    expect(english.html).toContain("Readers are writing to you");
+    expect(english.html).toContain("Notification settings");
+    expect(english.text).toContain("(in reply to you)");
+    expect(english.html + english.text).not.toMatch(/Ответить|Настроить|комментар|лайк|Сводка/);
+    const russian = renderDigestEmail(digest, links);
+    expect(russian.subject).toBe("«Незнакомка»: 1 новый комментарий и 1 лайк");
+    expect(russian.html).toContain('<html lang="ru">');
+  });
+
+  it("counts English replies with English plurals", () => {
+    const digest = buildDigest({ author: [], reader: [1, 2, 3].map((n) => reply(`r${n}`, n)) });
+    expect(digestSubject(digest, "en")).toBe("3 replies to your comments");
+  });
 });

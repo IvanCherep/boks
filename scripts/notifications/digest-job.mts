@@ -28,7 +28,7 @@ for (const recipient of batch) {
   const digest = buildDigest(recipient);
   if (digestIsEmpty(digest)) continue;
   const links = notificationLinks(siteUrl, recipient.token);
-  const letter = renderDigestEmail(digest, { ...links, day });
+  const letter = renderDigestEmail(digest, { ...links, day, language: recipient.language === "en" ? "en" : "ru" });
   try {
     const providerId = await sendLetter(apiKey, {
       to: recipient.email,

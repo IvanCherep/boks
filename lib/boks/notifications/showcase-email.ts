@@ -7,7 +7,7 @@
  * still says everything. Pictures are absolute URLs (`/m/<file>`, see
  * app/m/[file]/route.ts), 1200 px wide for sharp phones.
  */
-import { escapeHtml, letterFonts, letterText, type LetterFooter } from "./email-layout";
+import { footerWords, escapeHtml, letterFonts, letterText, type LetterFooter } from "./email-layout";
 
 export const showcaseColors = {
   night: "#0F0D18",
@@ -89,8 +89,10 @@ function blockText(block: ShowcaseBlock) {
 
 export function renderShowcaseEmail(letter: ShowcaseLetter, footer: LetterFooter) {
   const link = `color:${c.muted};text-decoration:underline`;
+  const language = footer.language ?? "ru";
+  const words = footerWords[language];
   const html = `<!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${escapeHtml(letter.subject)}</title></head>
+<html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${escapeHtml(letter.subject)}</title></head>
 <body style="margin:0;padding:0;background:${c.night}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${c.night}">${escapeHtml(letter.preheader)}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${c.night}" bgcolor="${c.night}">
@@ -100,8 +102,8 @@ ${letter.blocks.map(blockHtml).join("\n")}
 <tr><td style="padding:40px 32px 0">
 <div style="height:1px;background:${c.rule};margin:0 0 20px"></div>
 <p style="margin:0;font-family:${sans};font-size:12px;line-height:19px;color:${c.muted}">${escapeHtml(footer.reason)}<br>
-<a href="${escapeHtml(footer.settingsUrl)}" style="${link}">Настроить уведомления</a> &nbsp;·&nbsp; <a href="${escapeHtml(footer.unsubscribeUrl)}" style="${link}">${escapeHtml(footer.unsubscribeLabel)}</a><br><br>
-<span style="display:inline-block;padding:2px 10px 2px 12px;border-radius:0 10px 10px 0;background:${c.band};color:#202A23;font-family:${serif};font-weight:bold">boks</span> &nbsp;короткая литература целиком · <a href="https://tryboks.com" style="${link}">tryboks.com</a></p>
+<a href="${escapeHtml(footer.settingsUrl)}" style="${link}">${words.settings}</a> &nbsp;·&nbsp; <a href="${escapeHtml(footer.unsubscribeUrl)}" style="${link}">${escapeHtml(footer.unsubscribeLabel)}</a><br><br>
+<span style="display:inline-block;padding:2px 10px 2px 12px;border-radius:0 10px 10px 0;background:${c.band};color:#202A23;font-family:${serif};font-weight:bold">boks</span> &nbsp;${words.tagline} · <a href="https://tryboks.com" style="${link}">tryboks.com</a></p>
 </td></tr>
 </table>
 </td></tr></table>

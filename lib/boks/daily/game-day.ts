@@ -28,7 +28,7 @@ export function gameDayLead(day: Day) {
 export function calendarDate(date: string, language: "ru" | "en", withWeekday = false) {
   const [year, month, day] = date.split("-").map(Number);
   const value = new Date(Date.UTC(year, (month || 1) - 1, day || 1));
-  return value.toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB", {
+  return value.toLocaleDateString(language === "ru" ? "ru-RU" : "en-US", {
     day: "numeric", month: "long", timeZone: "UTC", ...(withWeekday ? { weekday: "short" } : {}),
   });
 }

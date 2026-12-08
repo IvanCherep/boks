@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { BoksUserContext } from "@/components/boks/client-types";
 import { describeMagicLinkRedirectError } from "@/lib/boks/magic-link-errors";
 import { readableBoksError } from "@/lib/boks/errors";
+import { deviceLanguages, readUiLanguagePreference, resolveUiLanguage, type UiLanguage } from "@/lib/i18n/ui-language";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -104,7 +105,30 @@ if (supabase) {
     if ((event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && session && !session.user.is_anonymous) {
       keepSession(session.refresh_token);
     }
+    if ((event === "INITIAL_SESSION" || event === "SIGNED_IN") && session && !session.user.is_anonymous) {
+      // Outside the callback: supabase-js must not be awaited inside its own auth event.
+      const userId = session.user.id;
+      setTimeout(() => void saveUiLanguageToProfile(userId), 0);
+    }
   });
+}
+
+/**
+ * The interface language on the person's profile (`user_profiles.ui_language`),
+ * so their letters are written in it. Saved when a signed-in page opens and
+ * when they change it; at most once per page for the same language.
+ */
+let savedUiLanguage: string | null = null;
+export async function saveUiLanguageToProfile(userId?: string) {
+  if (!supabase || typeof window === "undefined") return;
+  const language = resolveUiLanguage(readUiLanguagePreference(), deviceLanguages());
+  const id = userId ?? (await supabase.auth.getSession()).data.session?.user.id;
+  if (!id) return;
+  const key = `${id}:${language}`;
+  if (savedUiLanguage === key) return;
+  savedUiLanguage = key;
+  const { error } = await supabase.rpc("set_my_ui_language", { p_language: language });
+  if (error) savedUiLanguage = null;
 }
 
 /**
@@ -166,7 +190,7 @@ function clearAuthRedirectFromUrl() {
   if (typeof window === "undefined") return;
 
   const searchParams = new URLSearchParams(window.location.search);
-  const authSearchKeys = ["code", "error", "error_code", "error_description"];
+  const authSearchKeys = ["code", "error", "error_code", "error_description", "ui"];
   authSearchKeys.forEach((key) => searchParams.delete(key));
 
   const search = searchParams.toString();
@@ -386,9 +410,11 @@ function normalizedEmail(email: string) {
   return email.trim().toLowerCase();
 }
 
-function redirectUrl(path = "/") {
+function redirectUrl(path = "/", language?: UiLanguage) {
   if (typeof window === "undefined") return undefined;
-  return new URL(path, window.location.origin).toString();
+  const url = new URL(path, window.location.origin);
+  if (language) url.searchParams.set("ui", language);
+  return url.toString();
 }
 
 function savePendingMagicLinkProfile(profile: PendingMagicLinkProfile | null) {
@@ -428,6 +454,8 @@ export async function requestBoksMagicLink(input: {
   acceptedTermsVersion?: string | null;
   redirectPath?: string;
   shouldCreateUser?: boolean;
+  /** The interface language: the sign-in letter is written in it (deploy/mailer reads `ui` from the redirect). */
+  language?: UiLanguage;
 }) {
   if (!supabase) throw new Error("Supabase is not configured.");
 
@@ -437,7 +465,7 @@ export async function requestBoksMagicLink(input: {
   const result = await supabase.auth.signInWithOtp({
     email,
     options: {
-      emailRedirectTo: redirectUrl(input.redirectPath ?? "/"),
+      emailRedirectTo: redirectUrl(input.redirectPath ?? "/", input.language),
       shouldCreateUser: input.shouldCreateUser ?? true,
     },
   });

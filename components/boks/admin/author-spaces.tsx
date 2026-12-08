@@ -43,12 +43,15 @@ import {
   type WorkFormat,
   type WorkStatus,
   checkStudioHandle,
+  loadStudioLatinNames,
+  saveStudioLatinName,
   type HandleStatus,
 } from "@/components/boks/author-spaces/data";
 import { seriesPieceFor } from "@/components/boks/series/series-catalogue";
 import { LinkPreviewMock } from "@/components/boks/author-spaces/link-preview-mock";
 import { Conversation, shortDateTime } from "@/components/boks/author-spaces/conversation";
 import { linkOnlyCover, linkOnlyPiecePath } from "@/lib/boks/link-only";
+import { transliterate } from "@/lib/i18n/latin-name";
 import { seriesFitProblems } from "@/components/boks/author-spaces/series-fit";
 import { StoryKitSheet, type KitSubject } from "@/components/boks/story-kit/story-kit-sheet";
 import { kitSubjectsFromPreview } from "@/components/boks/story-kit/kit-subjects";
@@ -106,6 +109,10 @@ const words = defineMessages(
     kitNone: "Nothing published yet: the section appears with the first published work.",
     back: "Back to authors",
     nameLabel: "Name on the page",
+    latinLabel: "Name in Latin letters",
+    latinHint: "Shown only in the English interface (shelf, author page, search). Empty: transliterated automatically, as in the placeholder. The author never sees it.",
+    latinSave: "Save",
+    latinSaved: "Saved",
     handleLabel: "Page address",
     handleHint: "3–24 English letters, digits or _, starting with a letter. For a living author it becomes their @handle when they accept. Leave it empty and an author with an account keeps their own @handle.",
     handleState: {
@@ -273,6 +280,10 @@ const words = defineMessages(
       kitNone: "Пока ничего не опубликовано: раздел появится с первой опубликованной работой.",
       back: "К авторам",
       nameLabel: "Имя на странице",
+      latinLabel: "Имя латиницей",
+      latinHint: "Видно только в английском интерфейсе (полка, страница автора, поиск). Пусто: транслитерация, как в подсказке. Автор этого не видит.",
+      latinSave: "Сохранить",
+      latinSaved: "Сохранено",
       handleLabel: "Адрес страницы",
       handleHint: "3–24 латинские буквы, цифры или _, начинается с буквы. У живого автора станет его @именем после принятия приглашения. Оставьте пустым — автор с аккаунтом сохранит свой @ник.",
       handleState: {
@@ -812,6 +823,51 @@ function PreviewFrame({ spaceId, width, nonce }: { spaceId: string; width: "desk
 
 // ------------------------------------------------------------------ profile
 
+/** One answer per Studio visit: the team's Latin spellings, by page id. */
+let latinNames: Promise<Record<string, string>> | null = null;
+
+/** The author's name for the English interface, chosen by the team; saved on its own, the author never sees it. */
+function LatinNameField({ t, spaceId, name }: { t: Words; spaceId: string; name: string }) {
+  const [value, setValue] = useState("");
+  const [saved, setSaved] = useState("");
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [problem, setProblem] = useState("");
+  useEffect(() => {
+    let live = true;
+    latinNames ??= loadStudioLatinNames().catch(() => { latinNames = null; return {}; });
+    void latinNames.then((all) => {
+      if (!live) return;
+      setValue(all[spaceId] ?? "");
+      setSaved(all[spaceId] ?? "");
+    });
+    return () => { live = false; };
+  }, [spaceId]);
+  async function save() {
+    setState("busy");
+    setProblem("");
+    try {
+      const next = (await saveStudioLatinName(spaceId, value)) ?? "";
+      latinNames = latinNames?.then((all) => ({ ...all, [spaceId]: next })) ?? null;
+      setValue(next);
+      setSaved(next);
+      setState("done");
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String((error as { message?: string })?.message ?? error));
+      setState("idle");
+    }
+  }
+  return (
+    <label className="asp-field">
+      <span>{t.latinLabel}</span>
+      <span className="asp-address">
+        <Input value={value} maxLength={60} placeholder={transliterate(name)} onChange={(event) => { setValue(event.target.value); setState("idle"); }} />
+        <Button type="button" variant="outline" disabled={state === "busy" || value.trim() === saved} onClick={() => void save()}>{state === "done" && value.trim() === saved ? t.latinSaved : t.latinSave}</Button>
+      </span>
+      <small className={problem ? "asp-warn" : undefined} role={problem ? "alert" : undefined}>{problem || t.latinHint}</small>
+    </label>
+  );
+}
+
 function ProfileForm({
   t, spaceId = null, savedHandle = "", name, setName, handle, setHandle, owned, ownerHandle, accountHandle = null, photo, onPhoto, busy, dirty, onSave,
 }: {
@@ -886,6 +942,7 @@ function ProfileForm({
         <span>{t.nameLabel}</span>
         <Input value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
       </label>
+      {spaceId && /[А-Яа-яЁё]/.test(name) && <LatinNameField t={t} spaceId={spaceId} name={name} />}
       <label className="asp-field">
         <span>{t.handleLabel}</span>
         <span className="asp-address">

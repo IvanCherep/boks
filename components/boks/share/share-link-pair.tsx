@@ -12,6 +12,9 @@ import { russianShareUrl } from "@/lib/boks/share-link";
  * (go.tryboks.com, which Telegram and the rest of the world reach). Both
  * build the same preview; only the address differs (`lib/boks/share-link.ts`).
  * Networks are named only where naming them is safe.
+ *
+ * The split is for readers in Russia. In English there is one button, the
+ * international link, which every network outside Russia reaches.
  */
 
 export type ShareAudience = "ru" | "world";
@@ -25,6 +28,9 @@ const words = defineMessages(
     world: "International",
     worldHint: "Telegram and the rest",
     copied: "Copied",
+    copyOne: "Copy the link",
+    sendOne: "Send the link",
+    oneHint: "For any social network or messenger",
   },
   {
     ru: {
@@ -35,6 +41,9 @@ const words = defineMessages(
       world: "Международных соцсетей",
       worldHint: "Telegram и все остальные",
       copied: "Скопировано",
+      copyOne: "Скопировать ссылку",
+      sendOne: "Отправить ссылку",
+      oneHint: "Для любой соцсети или мессенджера",
     },
   }
 );
@@ -66,7 +75,10 @@ export function ShareLinkPair({
   language?: UiLanguage;
 }) {
   const device = useUiLanguage();
-  const t = words[language ?? device];
+  const shown = language ?? device;
+  const t = words[shown];
+  // Only Russian readers need the Russian-networks address.
+  const single = shown !== "ru";
   const [done, setDone] = useState<ShareAudience | null>(null);
   // No clipboard (an old browser, a denied permission): the link to copy by hand.
   const [manual, setManual] = useState<string | null>(null);
@@ -103,16 +115,16 @@ export function ShareLinkPair({
       {share
         ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 19 8-19 8 4-8zm4 8h15" /></svg>
         : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3h12v14h-4M3 7h14v14H3z" /></svg>}
-      <strong>{done === audience ? t.copied : audience === "ru" ? t.ru : t.world}</strong>
-      <small>{audience === "ru" ? t.ruHint : t.worldHint}</small>
+      <strong>{done === audience ? t.copied : single ? (share ? t.sendOne : t.copyOne) : audience === "ru" ? t.ru : t.world}</strong>
+      <small>{single ? t.oneHint : audience === "ru" ? t.ruHint : t.worldHint}</small>
     </button>
   );
 
   return (
-    <div className={`share-pair${className ? ` ${className}` : ""}`} role="group" aria-label={share ? t.sendFor : t.copyFor}>
-      {caption && <span className="share-pair__caption">{share ? t.sendFor : t.copyFor}</span>}
+    <div className={`share-pair${single ? " share-pair--single" : ""}${className ? ` ${className}` : ""}`} role="group" aria-label={single ? (share ? t.sendOne : t.copyOne) : share ? t.sendFor : t.copyFor}>
+      {caption && !single && <span className="share-pair__caption">{share ? t.sendFor : t.copyFor}</span>}
       <div className="share-pair__row">
-        {button("ru")}
+        {!single && button("ru")}
         {button("world")}
       </div>
       {manual && <input className="share-pair__manual" readOnly value={manual} aria-label={t.copyFor} autoFocus onFocus={(event) => event.currentTarget.select()} />}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuthorName } from "@/components/boks/author-name";
 import { coverSrcSet } from "@/lib/boks/cover-variant";
 import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
 import { russianShareUrl } from "@/lib/boks/share-link";
@@ -83,6 +84,7 @@ export function AuthorPortraitPage({
   preview?: { label: string };
 }) {
   const { t, preferences } = useReaderPreferences();
+  const authorName = useAuthorName();
   const [sharing, setSharing] = useState(false);
   /** A Series played here, from its link-only folder: not yet one the reader can open. */
   const [playing, setPlaying] = useState<string | null>(null);
@@ -91,8 +93,10 @@ export function AuthorPortraitPage({
   const page = useRef<HTMLDivElement>(null);
   // An account with no public name is set by its handle, without the @ (the
   // line under it says "@boks"), and its medallion carries one letter.
-  const nameless = identity.name.startsWith("@");
-  const { given, family } = splitAuthorName(nameless ? identity.name.replace(/^@+/, "") : identity.name);
+  // In English a Cyrillic name is set in Latin letters (`useAuthorName`); the story card keeps it as written.
+  const shownName = authorName(identity.name);
+  const nameless = shownName.startsWith("@");
+  const { given, family } = splitAuthorName(nameless ? shownName.replace(/^@+/, "") : shownName);
   // The address as people read it: the site's own; the two buttons below choose go. or not.
   const displayLink = russianShareUrl(profileLink).replace(/^https?:\/\//, "");
   // A long family name is set smaller rather than run off the screen.
@@ -151,7 +155,7 @@ export function AuthorPortraitPage({
   const shareIcon = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 19 8-19 8 4-8zm4 8h15" /></svg>;
 
   return (
-    <div ref={page} className={`ap${preview ? " ap--preview" : ""}`} role="dialog" aria-modal="true" aria-label={identity.name} tabIndex={-1}>
+    <div ref={page} className={`ap${preview ? " ap--preview" : ""}`} role="dialog" aria-modal="true" aria-label={shownName} tabIndex={-1}>
       {preview && <div className="ap-preview-flag" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>{preview.label}</div>}
       <AuthorStage
         photo={identity.photo}
@@ -195,13 +199,13 @@ export function AuthorPortraitPage({
               {writers.map((writer) => (
                 <li key={writer.name}>
                   <button type="button" onClick={() => onOpenWriter(writer.name)}>
-                    {writer.name}<span>{preferences.locale === "ru" ? `${writer.boks} ${plural("ru", writer.boks, { one: "бок", few: "бока", many: "боков", other: "бока" })}` : `${writer.boks} ${writer.boks === 1 ? "bok" : "boks"}`}</span>
+                    {authorName(writer.name)}<span>{preferences.locale === "ru" ? `${writer.boks} ${plural("ru", writer.boks, { one: "бок", few: "бока", many: "боков", other: "бока" })}` : `${writer.boks} ${writer.boks === 1 ? "bok" : "boks"}`}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          <ul className="ap-grid" aria-label={t(`All boks by ${identity.name}`, `Все боки: ${identity.name}`)}>
+          <ul className="ap-grid" aria-label={t(`All boks by ${shownName}`, `Все боки: ${shownName}`)}>
             {boks.map((bok, index) => {
               // A Series the page holds itself, until the reader can open it as one.
               const ownSeries = bok.seriesPiece && !poemManifestFor(bok.id) ? bok.seriesPiece : null;
@@ -269,7 +273,7 @@ export function AuthorPortraitPage({
                 : <a href={russianShareUrl(profileLink)} target="_blank" rel="noopener noreferrer">{displayLink}</a>}
             </div>
             <div className="ap-sheet__actions">
-              <ShareLinkPair url={profileLink} share={{ title: `${identity.name} · boks`, onShared: () => setSharing(false) }} onCopy={(link) => copyLink(link)} className="ap-sheet__pair" />
+              <ShareLinkPair url={profileLink} share={{ title: `${shownName} · boks`, onShared: () => setSharing(false) }} onCopy={(link) => copyLink(link)} className="ap-sheet__pair" />
             </div>
           </section>
         </div>
@@ -301,7 +305,7 @@ function bokIsSeries(bok: AuthorBok) {
  * story's sticker), on a computer it saves.
  */
 function PageKit({ identity, author, profileLink, onNotice }: { identity: AuthorPageIdentity; author: AuthorProfile | null; profileLink: string; onNotice: (text: string) => void }) {
-  const { t } = useReaderPreferences();
+  const { t, preferences } = useReaderPreferences();
   const boks = author?.boks;
   const subject = useMemo<KitSubject>(() => {
     const list = boks ?? [];
@@ -332,7 +336,7 @@ function PageKit({ identity, author, profileLink, onNotice }: { identity: Author
     if (!kit.file || !kit.ready) return;
     if (!canShareFile) { save(); return; }
     // The link goes to the clipboard in the same tap, for the story's "Link" sticker.
-    const { outcome, copied } = await shareToStory(kit.file, russianShareUrl(profileLink), { share: (data) => navigator.share(data), clipboard: navigator.clipboard });
+    const { outcome, copied } = await shareToStory(kit.file, preferences.locale === "ru" ? russianShareUrl(profileLink) : profileLink, { share: (data) => navigator.share(data), clipboard: navigator.clipboard });
     if (outcome === "failed") save();
     else if (copied) onNotice(t("Link copied: paste it into the story's “Link” sticker", "Ссылка скопирована: вставьте её в стикер «Ссылка» в сторис"));
   }

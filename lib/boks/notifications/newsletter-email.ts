@@ -3,6 +3,7 @@
  * boks, what to read) and platform news, now and then. The same frame as
  * the daily letter; the content is written by the team, not gathered.
  */
+import type { UiLanguage } from "@/lib/i18n/ui-language";
 import {
   buttonHtml,
   escapeHtml,
@@ -40,6 +41,8 @@ export type Newsletter = {
   items: NewsletterItem[];
   /** Closing words, signed by the team. */
   outro?: string;
+  /** The language it is written in; Russian when not given. Sent only to people whose interface is in it. */
+  language?: UiLanguage;
 };
 
 function paragraphs(text: string, style: string) {
@@ -60,12 +63,24 @@ ${item.link ? buttonHtml(item.link.label, item.link.href) : ""}
 </div>`;
 }
 
+const newsletterFooter = {
+  ru: {
+    weekly: { reason: "Сводка boks приходит раз в неделю.", stop: "Не присылать сводку" },
+    platform_news: { reason: "Новости платформы приходят изредка, когда меняется что-то важное.", stop: "Не присылать новости" },
+  },
+  en: {
+    weekly: { reason: "The boks summary comes once a week.", stop: "Stop the weekly summary" },
+    platform_news: { reason: "Platform news comes rarely, when something important changes.", stop: "Stop platform news" },
+  },
+} satisfies Record<UiLanguage, Record<NewsletterKind, { reason: string; stop: string }>>;
+
 export function renderNewsletterEmail(letter: Newsletter, footer: { settingsUrl: string; unsubscribeUrl: string }) {
   const full: LetterFooter = {
-    reason: letter.kind === "weekly" ? "Сводка boks приходит раз в неделю." : "Новости платформы приходят изредка, когда меняется что-то важное.",
+    reason: newsletterFooter[letter.language ?? "ru"][letter.kind].reason,
     settingsUrl: footer.settingsUrl,
     unsubscribeUrl: footer.unsubscribeUrl,
-    unsubscribeLabel: letter.kind === "weekly" ? "Не присылать сводку" : "Не присылать новости",
+    unsubscribeLabel: newsletterFooter[letter.language ?? "ru"][letter.kind].stop,
+    language: letter.language ?? "ru",
   };
   const outro = letter.outro ? `${ruleHtml()}${paragraphs(letter.outro, `margin:0 0 10px;font-family:${letterFonts.serif};font-size:16px;line-height:24px;font-style:italic;color:${letterColors.muted}`)}` : "";
   const body = `${eyebrowHtml(letter.eyebrow)}${headingHtml(letter.heading)}${paragraphs(letter.intro, bodyText)}${ruleHtml()}${letter.items.map(itemHtml).join(ruleHtml())}${outro}`;

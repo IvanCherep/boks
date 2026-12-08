@@ -84,7 +84,8 @@ export function StoryKitSheet({ subject, handle, onClose }: { subject: KitSubjec
   const canShareFile = canShareKitFile(file);
   const pageUrl = typeof window === "undefined" ? "" : work ? bokShareUrl({ id: work.bokId, slug }, window.location.origin) : authorShareUrl(handle, window.location.origin);
   // A link sticker shows no preview, so it takes the direct address: no detour abroad for a reader in Russia.
-  const stickerLink = russianShareUrl(pageUrl);
+  // Readers in Russia get the address their networks reach; everyone else the international one.
+  const stickerLink = device === "ru" ? russianShareUrl(pageUrl) : pageUrl;
 
   async function share() {
     if (!file) return;

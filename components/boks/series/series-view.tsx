@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuthorName } from "@/components/boks/author-name";
 import { coverSrcSet } from "@/lib/boks/cover-variant";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type React from "react";
@@ -62,13 +63,13 @@ function useSeriesWords() { return useMessages(seriesMessages); }
  * A collection's name, by its id in `seriesCollections`, and a line under it
  * only where the cards cannot say it: a poet's section is read by the poet,
  * and so is every author's own section from the database.
- * A name keeps its own language.
+ * A name is written in Latin letters in English (`useAuthorName`).
  */
 const collectionMessages = defineMessages({
   halloween: "Halloween",
-  prokhorov: "Алексей Прохоров",
+  prokhorov: "Aleksey Prokhorov",
   prokhorovNote: "Read by the poet",
-  "malyo-subbotina": "Дарья Мальо-Субботина",
+  "malyo-subbotina": "Darya Malyo-Subbotina",
   classics: "Classics",
   classicsNote: "In the poets' own voices",
   position: "of",
@@ -302,6 +303,7 @@ function SeriesHero({
   onOpen: () => void;
 }) {
   const words = useSeriesWords();
+  const authorName = useAuthorName();
   const { preferences } = useReaderPreferences();
   return (
     <button
@@ -310,7 +312,7 @@ function SeriesHero({
       data-series-bok-id={piece.storyId}
       onClick={onOpen}
       disabled={busy}
-      aria-label={`${piece.title}, ${piece.author}. ${words.duration}: ${seriesDurationLabel(piece.durationSeconds, preferences.locale)}. ${opening ? words.opening : heard ? words.again : words.start}`}
+      aria-label={`${piece.title}, ${authorName(piece.author)}. ${words.duration}: ${seriesDurationLabel(piece.durationSeconds, preferences.locale)}. ${opening ? words.opening : heard ? words.again : words.start}`}
     >
       {/* A plain image: the covers are already sized for the card, and this
           build has no image optimiser to hand them to. */}
@@ -329,7 +331,7 @@ function SeriesHero({
       <SeriesDuration seconds={piece.durationSeconds} />
       <span className="series-hero__body">
         <span className="series-hero__meta">
-          {piece.author}
+          {authorName(piece.author)}
         </span>
         <span className="series-hero__title">{piece.title}</span>
         <span className="series-hero__cta" aria-hidden="true">
@@ -358,10 +360,11 @@ function SeriesCollectionRow({
   onOpenAuthor?: (handle: string, name: string) => void;
 }) {
   const words = useSeriesWords();
+  const authorName = useAuthorName();
   const collectionWords = useMessages(collectionMessages);
   const { preferences } = useReaderPreferences();
   const id = collection.id;
-  const title = (collectionWords as Record<string, unknown>)[id] as string | undefined ?? collection.title ?? "";
+  const title = authorName((collectionWords as Record<string, unknown>)[id] as string | undefined ?? collection.title ?? "");
   // An author's own section (from the database) is recorded in the Series recorder, in the author's voice.
   const noteKey = collectionNotes[id] ?? (collection.title ? "prokhorovNote" : undefined);
   const note = noteKey ? collectionWords[noteKey] : null;
@@ -376,7 +379,7 @@ function SeriesCollectionRow({
         // eslint-disable-next-line @next/next/no-img-element
         <img className="series-collection__photo" src={author.photo} alt="" width={320} height={320} decoding="async" />
       ) : (
-        <span className="series-collection__photo series-collection__photo--initial" aria-hidden="true">{author.name.trim().charAt(0).toUpperCase()}</span>
+        <span className="series-collection__photo series-collection__photo--initial" aria-hidden="true">{authorName(author.name).trim().charAt(0).toUpperCase()}</span>
       ))}
       <span className="series-collection__name">
         <Title className="series-collection__title">{title}</Title>
@@ -389,7 +392,7 @@ function SeriesCollectionRow({
       {author && onOpenAuthor && linked ? (
         <header className="series-collection__head series-collection__head--author">
           <button type="button" className="series-collection__author-link" onClick={() => onOpenAuthor(author.handle, author.name)}
-            aria-label={`${author.name}: ${collectionWords.openAuthor}`}>
+            aria-label={`${authorName(author.name)}: ${collectionWords.openAuthor}`}>
             {heading}
           </button>
         </header>
@@ -407,7 +410,7 @@ function SeriesCollectionRow({
                 data-series-bok-id={piece.storyId}
                 onClick={() => onOpenPiece(piece)}
                 disabled={Boolean(openingStoryId)}
-                aria-label={`${index + 1} ${collectionWords.position} ${pieces.length}. ${piece.title}, ${piece.author}. ${words.duration}: ${seriesDurationLabel(piece.durationSeconds, preferences.locale)}. ${opening ? words.opening : words.start}`}
+                aria-label={`${index + 1} ${collectionWords.position} ${pieces.length}. ${piece.title}, ${authorName(piece.author)}. ${words.duration}: ${seriesDurationLabel(piece.durationSeconds, preferences.locale)}. ${opening ? words.opening : words.start}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -423,7 +426,7 @@ function SeriesCollectionRow({
                 <SeriesDuration seconds={piece.durationSeconds} />
                 <span className="series-collection__body">
                   <span className="series-collection__card-title">{piece.title}</span>
-                  <span className="series-collection__author">{piece.author}</span>
+                  <span className="series-collection__author">{authorName(piece.author)}</span>
                 </span>
               </button>
             </li>
@@ -437,7 +440,8 @@ function SeriesCollectionRow({
 /** The heading of a group of authors' sections (Классики), above the first of them. */
 function SeriesGroupHeading({ group }: { group: { id: string; title?: string } }) {
   const collectionWords = useMessages(collectionMessages) as Record<string, string | undefined>;
-  const title = collectionWords[group.id] ?? group.title ?? "";
+  const authorName = useAuthorName();
+  const title = authorName(collectionWords[group.id] ?? group.title ?? "");
   const note = collectionWords[`${group.id}Note`];
   return (
     <header className={`series-group series-group--${group.id}`}>
@@ -457,6 +461,7 @@ function SeriesShelf({
   onOpenPiece: (piece: SeriesPiece) => void;
 }) {
   const words = useSeriesWords();
+  const authorName = useAuthorName();
   const { preferences } = useReaderPreferences();
   return (
     <section className="series-shelf">
@@ -472,7 +477,7 @@ function SeriesShelf({
                 data-series-bok-id={piece.storyId}
                 onClick={() => onOpenPiece(piece)}
                 disabled={Boolean(openingStoryId)}
-                aria-label={`${piece.title}, ${piece.author}. ${words.duration}: ${seriesDurationLabel(piece.durationSeconds, preferences.locale)}. ${opening ? words.opening : words.start}`}
+                aria-label={`${piece.title}, ${authorName(piece.author)}. ${words.duration}: ${seriesDurationLabel(piece.durationSeconds, preferences.locale)}. ${opening ? words.opening : words.start}`}
               >
                 <span className="series-card__preview">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -492,7 +497,7 @@ function SeriesShelf({
                 </span>
                 <span className="series-card__body">
                   <span className="series-card__title">{piece.title}</span>
-                  <span className="series-card__author">{piece.author}</span>
+                  <span className="series-card__author">{authorName(piece.author)}</span>
                 </span>
               </button>
             </li>

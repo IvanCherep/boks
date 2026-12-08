@@ -38,6 +38,8 @@ export type DigestRecipient = {
   email: string;
   token: string;
   since: string;
+  /** The interface language on their profile; the letter is written in it. */
+  language?: string;
   author: AuthorEvent[];
   reader: ReaderEvent[];
 };

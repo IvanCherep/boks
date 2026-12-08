@@ -23,3 +23,13 @@ reading the request costs nothing new. The root layout now takes the language fr
 
 `UiLanguageProvider` hands that value to `useUiLanguage` as the hydration snapshot, so the server, hydration
 and the client agree. A reader whose choice predates the cookie sees one flip, once.
+
+## Amended 2026-12-08: the language travels beyond the page
+
+Letters are interface too. The person's interface language is now kept on their profile
+(`user_profiles.ui_language`), saved by the browser on every signed-in page and whenever it changes,
+and every letter (the sign-in code, the daily letter, platform news) is written in it; unknown means
+Russian, as all letters were before. A person's name drawn as interface (the shelf, an author page,
+search) is written in Latin letters in English, by the team's spelling or a transliteration; inside
+texts and story cards names keep the work's language.
+

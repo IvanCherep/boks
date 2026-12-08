@@ -440,6 +440,8 @@ export function UserAuthPanel({
         // Back to where the reader asked from: an author who signs up from
         // /author to submit a piece used to land on the reader instead.
         redirectPath: surface === "author" ? "/author" : "/",
+        // The sign-in letter comes in the language this page is shown in.
+        language: currentUiLanguage(),
       });
       recordMagicLinkSent(cleanEmail);
       // The step between "asked to sign up" and "has an account": the form is

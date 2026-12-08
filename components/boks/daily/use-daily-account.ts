@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useUiLanguage } from "@/components/boks/ui-language";
 import { loadAuthorGameStatus, loadDailyArrival, markDailyCardSeen, type DailyArrival } from "./data";
 
 /** The day whose card this account closed here, so a mark the server missed does not bring it back. */
@@ -75,11 +76,14 @@ export function useDailyAccount({ identitySettled, userId }: { identitySettled: 
   const gameAnswered = useCallback(() => setGameNew(false), []);
 
   const signedIn = Boolean(userId);
+  // Guess the author is made of Russian poems only (`boks_author_game`, language 'ru'):
+  // an English interface does not offer it until there are English puzzles.
+  const gameOffered = useUiLanguage() === "ru";
   return {
     arrival: signedIn ? arrival : null,
     cardPending: Boolean(signedIn && arrival && !cardClosed),
-    gameNew,
-    gameToday,
+    gameNew: gameOffered && gameNew,
+    gameToday: gameOffered && gameToday,
     cardShown,
     closeCard,
     letterOpened,

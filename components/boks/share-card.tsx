@@ -24,7 +24,8 @@ import { shareToStory } from "@/components/boks/story-kit/kit-share";
 type ShareStory = ShareBok & { authorHandle?: string; body?: string };
 
 export function ShareCard({ story, artwork, onClose, onShared }: { story: ShareStory; artwork?: string | null; onClose: () => void; onShared?: () => void }) {
-  const { t } = useReaderPreferences();
+  const { t, preferences } = useReaderPreferences();
+  const language = preferences.locale;
   const [status, setStatus] = useState("");
   const [showLink, setShowLink] = useState(false);
   const [fallbackLink, setFallbackLink] = useState<string | null>(null);
@@ -77,7 +78,7 @@ export function ShareCard({ story, artwork, onClose, onShared }: { story: ShareS
     if (!kit.file || !kit.ready) return;
     if (!canShareFile) { download(); return; }
     // The link goes to the clipboard in the same tap, for the story's "Link" sticker.
-    const { outcome, copied } = await shareToStory(kit.file, russianShareUrl(link), { share: (data) => navigator.share(data), clipboard: navigator.clipboard });
+    const { outcome, copied } = await shareToStory(kit.file, language === "ru" ? russianShareUrl(link) : link, { share: (data) => navigator.share(data), clipboard: navigator.clipboard });
     if (outcome === "shared") onShared?.();
     // The phone did not open its menu (some in-app browsers): the picture is saved instead, no second button.
     if (outcome === "failed") download();

@@ -27,6 +27,6 @@ describe("gameDayLead", () => {
 describe("calendarDate", () => {
   it("names the calendar day in either language", () => {
     expect(calendarDate("2026-11-17", "ru")).toBe("17 ноября");
-    expect(calendarDate("2026-11-17", "en")).toBe("17 November");
+    expect(calendarDate("2026-11-17", "en")).toBe("November 17");
   });
 });

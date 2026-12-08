@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuthorName } from "@/components/boks/author-name";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { defineMessages } from "@/lib/i18n/messages";
 import { useMessages } from "@/components/boks/ui-language";
@@ -67,6 +68,7 @@ export function AuthorSearchContent({
   active?: boolean;
 }) {
   const words = useMessages(authorSearchMessages);
+  const authorName = useAuthorName();
   const [query, setQuery] = useState("");
   const [snapshot, setSnapshot] = useState<AuthorSearchSnapshot>(initialSnapshot);
   // The rows last answered, shown faded while the next answer is on its way.
@@ -193,6 +195,7 @@ export function AuthorSearchContent({
         >
           {rows.map((author, index) => {
             const key = authorSearchTargetKey(author.target);
+            const name = authorName(author.displayName);
             return <li key={key} style={{ ["--row" as string]: Math.min(index, 12) }}>
               <button
                 type="button"
@@ -202,7 +205,7 @@ export function AuthorSearchContent({
                 onClick={() => { picked.current = key; onOpenAuthor(author); }}
               >
                 <AuthorSearchAvatar author={author} />
-                <span className="boks-author-search__name">{ready ? highlight(author.displayName, marks) : author.displayName}</span>
+                <span className="boks-author-search__name">{ready ? highlight(name, marks) : name}</span>
                 <svg className="boks-author-search__row-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
               </button>
             </li>;
@@ -215,13 +218,14 @@ export function AuthorSearchContent({
 }
 
 function AuthorSearchAvatar({ author }: { author: AuthorSearchResult }) {
+  const authorName = useAuthorName();
   const [failed, setFailed] = useState<string | null>(null);
   const url = author.avatarUrl && failed !== author.avatarUrl ? author.avatarUrl : null;
   return <span className={`boks-author-search__avatar${url ? "" : " boks-author-search__avatar--monogram"}`} aria-hidden="true">
     {url
       // eslint-disable-next-line @next/next/no-img-element -- a 52px portrait, already sized
       ? <img src={url} width={48} height={48} loading="lazy" decoding="async" alt="" onError={() => setFailed(url)} />
-      : <span>{monogram(author.displayName)}</span>}
+      : <span>{monogram(authorName(author.displayName))}</span>}
   </span>;
 }
 

@@ -67,6 +67,8 @@ export function setUiLanguagePreference(preference: UiLanguagePreference) {
   writeUiLanguagePreference(preference);
   if (typeof document !== "undefined") document.documentElement.lang = currentUiLanguage();
   notify();
+  // Letters follow the choice: kept on the profile of a signed-in reader.
+  void import("@/lib/boks/supabase-client").then((client) => client.saveUiLanguageToProfile()).catch(() => undefined);
 }
 
 /** The words of one table in the current interface language. */

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { linkOnlyCover, linkOnlyFilePath } from "@/lib/boks/link-only";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
 import { seriesSnapshot } from "@/components/boks/series/registry-snapshot";
+import { readLatinNames, type LatinNames } from "@/lib/i18n/latin-name";
 
 /**
  * Authors' own Series sections, read from the database (`get_boks_series_shelf_authors`,
@@ -147,13 +148,15 @@ export type SeriesRegistry = {
   /** Boks whose Series the team hid: read as ordinary texts. */
   hidden: ReadonlySet<string>;
   sections: readonly RegistrySection[];
+  /** Authors' names in Latin letters chosen by the team, for the English interface (`authorNameIn`). */
+  latin?: LatinNames;
 };
 
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const manifestShape = /^\/(?:l\/[A-Za-z0-9_-]{22,64}\/f|poetry\/[a-z0-9-]+)\/manifest\.json$/;
 const coverShape = /^\/[A-Za-z0-9_./-]{3,160}$/;
 
-const emptyRegistry: SeriesRegistry = { pieces: new Map(), hidden: new Set(), sections: [] };
+const emptyRegistry: SeriesRegistry = { pieces: new Map(), hidden: new Set(), sections: [], latin: new Map() };
 const dayShape = /^\d{4}-\d{2}-\d{2}$/;
 const sectionShape = /^[a-z0-9-]{2,60}$/;
 
@@ -207,7 +210,7 @@ export function readSeriesRegistry(answer: unknown): SeriesRegistry {
       position: typeof item.position === "number" && Number.isInteger(item.position) && item.position >= 0 ? item.position : null,
     });
   }
-  return { pieces, hidden, sections };
+  return { pieces, hidden, sections, latin: readLatinNames((raw as { latin?: unknown }).latin) };
 }
 
 /** What this build knew: the snapshot, until the live answer replaces it. */

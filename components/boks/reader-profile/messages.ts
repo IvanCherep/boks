@@ -39,7 +39,7 @@ export const readerProfileMessages = defineMessages(
     lastName: "Last name",
     place: "City or place",
     placeHint: "A city, a village or a region: as you would say it.",
-    placeExample: "Kazan",
+    placeExample: "Portland",
     interestsLabel: "Literary interests",
     optional: "optional",
     interestsExample: "I love fantasy, Brodsky and long winter novels",
@@ -66,7 +66,7 @@ export const readerProfileMessages = defineMessages(
     problems: {
       firstName: { missing: "Enter your first name.", letters: "A name has letters only.", length: "Up to 40 characters.", markup: "No angle brackets.", short: "Your whole first name, please, as people call you." },
       lastName: { missing: "Enter your last name.", letters: "A last name has letters only.", length: "Up to 40 characters.", markup: "No angle brackets.", short: "Your whole last name, please, not an initial." },
-      place: { missing: "Where do you live? A city or a village is enough.", letters: "Write the place in words, like “Kazan”.", length: "From 2 to 80 characters.", markup: "No angle brackets.", short: "" },
+      place: { missing: "Where do you live? A city or a village is enough.", letters: "Write the place in words, like “Portland”.", length: "From 2 to 80 characters.", markup: "No angle brackets.", short: "" },
       interests: { missing: "", letters: "", length: "Up to 280 characters.", markup: "No angle brackets.", short: "" },
     },
     // Comments and the You page
