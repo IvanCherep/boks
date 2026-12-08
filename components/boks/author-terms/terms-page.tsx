@@ -71,7 +71,7 @@ const words = defineMessages(
         { title: "How to stop it", body: "By a request to support@tryboks.com: distribution stops from the moment it is received. You can take Series down in the cabinet yourself." },
       ],
     } as Highlights,
-    russianNote: "These documents are in Russian: the contract is made under Russian law. An English version is being prepared.",
+    russianNote: "These documents are in Russian: the contract is made under Russian law.",
     forAuthors: "For authors",
     allDocuments: "All documents",
     tabsLabel: "Documents for authors",

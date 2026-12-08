@@ -94,7 +94,7 @@ const words = defineMessages(
     namePlaceholder: "As in your passport",
     onPlan: (plan: string) => ` on the “${plan}” plan`,
     signature: "The contract is concluded electronically. Signing in with the code from your email serves as a simple electronic signature. The contract number and all documents will be in the cabinet.",
-    documentsLanguage: "The documents are in Russian, as the contract is made under Russian law. An English version is being prepared.",
+    documentsLanguage: "The documents are in Russian, as the contract is made under Russian law.",
   },
   {
     ru: {
