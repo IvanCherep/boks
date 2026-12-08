@@ -3,6 +3,81 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { readingLines } from "@/lib/boks/author-desk/workflow";
+import { useMessages } from "@/components/boks/ui-language";
+import { defineMessages } from "@/lib/i18n/messages";
+
+const words = defineMessages(
+  {
+    noRecording: "This browser can’t record sound on this page. Upload a finished recording, or open the cabinet in Chrome or Safari.",
+    noMic: "The browser didn’t allow the microphone. Allow access: on a phone through “aA” or the lock next to the address, on a computer through the microphone or lock icon in the address bar. Then press “Try again”.",
+    label: "Teleprompter",
+    untitled: "Untitled",
+    cancel: "Cancel",
+    checkLead: "Let’s check the microphone. Say a few words in your usual voice.",
+    level: "Sound level",
+    allow: "If the browser asks, allow access to the microphone.",
+    loud: "A bit loud: move a little further away.",
+    good: "Sounds good.",
+    silentPick: "Silence. Say something. If the bar doesn’t move, choose another microphone below.",
+    silent: "Silence. Say something.",
+    mic: "Microphone",
+    micChosen: "Recording will use this microphone. Your choice is remembered.",
+    micPlug: "Plug in headphones or an external microphone and it will appear here to choose.",
+    tryAgain: "Try again",
+    closeUpload: "Close and upload a finished recording",
+    start: "Start recording",
+    waitingMic: "Waiting for the microphone…",
+    keys: "Keyboard: space to finish · R to start over · ← → to change the speed",
+    slower: "Slower",
+    faster: "Faster",
+    speed: "Speed",
+    speedSlower: "slower",
+    speedFaster: "faster",
+    speedNormal: "normal",
+    resume: "Resume",
+    pause: "Pause",
+    restartTitle: "Start from the first line. This recording won’t be kept; the speed stays.",
+    restart: "↺ Start over",
+    done: "Done",
+    micN: (n: number) => `Microphone ${n}`,
+  },
+  {
+    ru: {
+      noRecording: "Этот браузер не даёт записывать звук на этой странице. Загрузите готовую запись или откройте кабинет в Chrome или Safari.",
+      noMic: "Браузер не дал микрофон. Разрешите доступ: на телефоне через «аА» или замок рядом с адресом, на компьютере через значок микрофона или замка в адресной строке. Потом нажмите «Попробовать снова».",
+      label: "Суфлёр",
+      untitled: "Без названия",
+      cancel: "Отменить",
+      checkLead: "Проверим микрофон. Скажите пару слов обычным голосом.",
+      level: "Уровень звука",
+      allow: "Если браузер спросит, разрешите доступ к микрофону.",
+      loud: "Громковато: отодвиньтесь чуть дальше.",
+      good: "Хорошо слышно.",
+      silentPick: "Тишина. Скажите что-нибудь. Если полоска не двигается, выберите другой микрофон ниже.",
+      silent: "Тишина. Скажите что-нибудь.",
+      mic: "Микрофон",
+      micChosen: "Запись пойдёт с этого микрофона. Выбор запомнится.",
+      micPlug: "Подключите наушники или внешний микрофон, и он появится здесь для выбора.",
+      tryAgain: "Попробовать снова",
+      closeUpload: "Закрыть и загрузить готовую запись",
+      start: "Начать запись",
+      waitingMic: "Ждём микрофон…",
+      keys: "На клавиатуре: пробел, чтобы закончить · R, чтобы начать заново · ← →, чтобы изменить скорость",
+      slower: "Медленнее",
+      faster: "Быстрее",
+      speed: "Скорость",
+      speedSlower: "медленнее",
+      speedFaster: "быстрее",
+      speedNormal: "обычная",
+      resume: "Продолжить",
+      pause: "Пауза",
+      restartTitle: "Начать с первой строки. Эта запись не сохранится, скорость останется.",
+      restart: "↺ Начать заново",
+      done: "Готово",
+      micN: (n: number) => `Микрофон ${n}`,
+    },
+  }
+);
 
 type Phase = "check" | "count" | "rolling";
 
@@ -29,6 +104,12 @@ export function Teleprompter({
   onDone: (blob: Blob, seconds: number) => void;
   onCancel: () => void;
 }) {
+  const t = useMessages(words);
+  // The words as of now, for the microphone effect, which must not restart when the language changes.
+  const said = useRef(t);
+  useEffect(() => {
+    said.current = t;
+  }, [t]);
   const [phase, setPhase] = useState<Phase>("check");
   const [count, setCount] = useState(3);
   const [level, setLevel] = useState(0);
@@ -70,7 +151,7 @@ export function Teleprompter({
     let frame = 0;
     let context: AudioContext | null = null;
     if (!navigator.mediaDevices?.getUserMedia) {
-      const timer = window.setTimeout(() => setError("Этот браузер не даёт записывать звук на этой странице. Загрузите готовую запись или откройте кабинет в Chrome или Safari."), 0);
+      const timer = window.setTimeout(() => setError(said.current.noRecording), 0);
       return () => window.clearTimeout(timer);
     }
     let alive = true;
@@ -108,9 +189,7 @@ export function Teleprompter({
         tick();
       })
       .catch(() =>
-        setError(
-          "Браузер не дал микрофон. Разрешите доступ: на телефоне через «аА» или замок рядом с адресом, на компьютере через значок микрофона или замка в адресной строке. Потом нажмите «Попробовать снова».",
-        ),
+        setError(said.current.noMic),
       );
     // A headset plugged in while the check screen is open shows up in the list at once.
     const refresh = () =>
@@ -267,73 +346,71 @@ export function Teleprompter({
   const clock = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
 
   return createPortal(
-    <div className="desk-prompter" role="dialog" aria-label="Суфлёр">
+    <div className="desk-prompter" role="dialog" aria-label={t.label}>
       <header className="desk-prompter-top">
-        <span className="desk-prompter-title">{title || "Без названия"}</span>
+        <span className="desk-prompter-title">{title || t.untitled}</span>
         {phase === "rolling" ? (
           <span className="desk-prompter-rec">
             <i /> {clock}
           </span>
         ) : null}
         <button type="button" onClick={cancel} className="desk-prompter-close">
-          Отменить
+          {t.cancel}
         </button>
       </header>
 
       {phase === "check" ? (
         <div className="desk-prompter-check">
-          <p className="desk-prompter-lead">{lead ?? "Проверим микрофон. Скажите пару слов обычным голосом."}</p>
-          <div className="desk-level" aria-label="Уровень звука">
+          <p className="desk-prompter-lead">{lead ?? t.checkLead}</p>
+          <div className="desk-level" aria-label={t.level}>
             <span style={{ width: `${Math.min(100, level * 260)}%` }} />
           </div>
           <p className="desk-prompter-hint">
             {error ||
               (!micReady
-                ? "Если браузер спросит, разрешите доступ к микрофону."
+                ? t.allow
                 : level > 0.5
-                  ? "Громковато: отодвиньтесь чуть дальше."
+                  ? t.loud
                   : level > 0.05
-                    ? "Хорошо слышно."
+                    ? t.good
                     : mics.length > 1
-                      ? "Тишина. Скажите что-нибудь. Если полоска не двигается, выберите другой микрофон ниже."
-                      : "Тишина. Скажите что-нибудь.")}
+                      ? t.silentPick
+                      : t.silent)}
           </p>
           {micReady && !error && mics.length ? (
             <label className="desk-prompter-mic">
-              <span>Микрофон</span>
+              <span>{t.mic}</span>
               {mics.length > 1 ? (
                 <select value={activeMic} onChange={(event) => chooseMic(event.target.value)}>
                   {mics.map((mic, index) => (
                     <option key={mic.deviceId} value={mic.deviceId}>
-                      {micName(mic, index)}
+                      {micName(mic, index, t.micN)}
                     </option>
                   ))}
                 </select>
               ) : (
-                <b>{micName(mics[0], 0)}</b>
+                <b>{micName(mics[0], 0, t.micN)}</b>
               )}
               <small>
-                {mics.length > 1
-                  ? "Запись пойдёт с этого микрофона. Выбор запомнится."
-                  : "Подключите наушники или внешний микрофон, и он появится здесь для выбора."}
+                {mics.length > 1 ? t.micChosen : t.micPlug}
               </small>
             </label>
           ) : null}
           {error ? (
             <div className="desk-prompter-retry">
               <button type="button" className="desk-btn desk-btn-red" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>
-                Попробовать снова
+                {t.tryAgain}
               </button>
               <button type="button" className="desk-quiet" onClick={onCancel}>
-                Закрыть и загрузить готовую запись
+                {t.closeUpload}
               </button>
             </div>
           ) : (
             <button type="button" className="desk-btn desk-btn-red" onClick={start} disabled={!micReady}>
-              {micReady ? "Начать запись" : "Ждём микрофон…"}
+              {micReady ? t.start : t.waitingMic}
             </button>
           )}
-          <p className="desk-prompter-keys">На клавиатуре: пробел, чтобы закончить · R, чтобы начать заново · ← →, чтобы изменить скорость</p>
+          <p className="desk-prompter-keys">{t.keys}</p>
         </div>
       ) : null}
 
@@ -351,25 +428,25 @@ export function Teleprompter({
           </div>
           <footer className="desk-prompter-bar">
             <span className="desk-prompter-speed">
-              <button type="button" onClick={() => setPace((value) => Math.max(0.2, +(value - 0.1).toFixed(1)))} aria-label="Медленнее">
+              <button type="button" onClick={() => setPace((value) => Math.max(0.2, +(value - 0.1).toFixed(1)))} aria-label={t.slower}>
                 −
               </button>
               <span>
-                Скорость: {pace < defaultPace - 0.05 ? "медленнее" : pace > defaultPace + 0.05 ? "быстрее" : "обычная"}
+                {t.speed}: {pace < defaultPace - 0.05 ? t.speedSlower : pace > defaultPace + 0.05 ? t.speedFaster : t.speedNormal}
                 <small>{Math.round(pace * 100)}%</small>
               </span>
-              <button type="button" onClick={() => setPace((value) => Math.min(2, +(value + 0.1).toFixed(1)))} aria-label="Быстрее">
+              <button type="button" onClick={() => setPace((value) => Math.min(2, +(value + 0.1).toFixed(1)))} aria-label={t.faster}>
                 +
               </button>
             </span>
             <button type="button" onClick={() => setHeld((value) => !value)}>
-              {held ? "Продолжить" : "Пауза"}
+              {held ? t.resume : t.pause}
             </button>
-            <button type="button" onClick={restart} title="Начать с первой строки. Эта запись не сохранится, скорость останется.">
-              ↺ Начать заново
+            <button type="button" onClick={restart} title={t.restartTitle}>
+              {t.restart}
             </button>
             <button type="button" className="desk-btn desk-btn-red" onClick={stop}>
-              Готово
+              {t.done}
             </button>
           </footer>
         </>
@@ -431,7 +508,7 @@ function heardMic(stream: MediaStream, list: MediaDeviceInfo[]) {
 }
 
 /** A name a person recognises: without USB codes like «(046d:0825)». */
-function micName(mic: MediaDeviceInfo, index: number) {
+function micName(mic: MediaDeviceInfo, index: number, numbered: (n: number) => string) {
   const name = mic.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, "").trim();
-  return name || `Микрофон ${index + 1}`;
+  return name || numbered(index + 1);
 }
