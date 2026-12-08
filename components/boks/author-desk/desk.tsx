@@ -26,7 +26,6 @@ import {
   withHistory,
   type Material,
   type MaterialKind,
-  type OutcomeCategory,
   type Stage,
   type Work,
 } from "@/lib/boks/author-desk/workflow";
@@ -41,21 +40,10 @@ import { chooseTake, uploadTake } from "@/components/boks/author-cabinet/voice-d
 import { loadMyAuthorSpace, markMyMessagesSeen, sendMyMessage, type SpaceMessage } from "@/components/boks/author-spaces/data";
 import { voiceFingerprint } from "@/lib/boks/author/voice/rules";
 import { MusicCreditField } from "@/components/boks/author-desk/music-credit";
+import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
+import { deskWords, historyCodes, historyLine, type DeskWords } from "./desk-messages";
 
-/*
- * The workshop's words, in one place. Plain Russian, the same word for the
- * same thing everywhere: «текст», «запись», «серия», «очередь», «бок».
- */
-const stepNames: Record<Stage, string> = { text: "Текст", voice: "Голос", editors: "Серия" };
-const categoryNames: Record<OutcomeCategory, string> = { voice: "Запись", text: "Текст", law: "Законодательство", other: "Другое" };
-const kindNames: Record<MaterialKind, string> = { fact: "Факт", image: "Образ", phrase: "Слова и выражения", source: "Источник", note: "Мысль" };
-const kindHints: Record<MaterialKind, string> = {
-  fact: "Дата, деталь, цифра",
-  image: "Предмет, звук, цвет",
-  phrase: "Слово или выражение того времени",
-  source: "Книга, архив, музей, человек",
-  note: "Например: «в третьей части вернуться к этому»",
-};
+/* The Workshop's words live in `desk-messages.ts`, English and Russian side by side. */
 
 type Route = { work: null; studio?: boolean } | { work: string; step: Stage };
 
@@ -71,46 +59,19 @@ function readRoute(): Route {
   return { work: null };
 }
 
-function when(iso: string) {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days <= 0) return "сегодня";
-  if (days === 1) return "вчера";
-  if (days < 5) return `${days} дня назад`;
-  return new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
-}
-
-/** «на этой неделе», «на следующей неделе», «около 30 ноября». */
-function weekLabel(date: Date | undefined) {
+/** «на этой неделе», «на следующей неделе», «около 30 ноября»; "this week", "next week", "around November 30". */
+function weekLabel(date: Date | undefined, t: DeskWords) {
   if (!date) return "";
   const now = new Date();
   const thisWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
   const weeks = Math.round((date.getTime() - thisWeek.getTime()) / (7 * 86_400_000));
-  if (weeks <= 0) return "на этой неделе";
-  if (weeks === 1) return "на следующей неделе";
-  const sameYear = date.getFullYear() === now.getFullYear();
-  return `около ${date.toLocaleDateString("ru-RU", sameYear ? { day: "numeric", month: "long" } : { day: "numeric", month: "long", year: "numeric" })}`;
+  if (weeks <= 0) return t.thisWeek;
+  if (weeks === 1) return t.nextWeek;
+  return t.around(date, date.getFullYear() === now.getFullYear());
 }
 
 function duration(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
-}
-
-function texts(count: number) {
-  const tens = count % 100;
-  const ones = count % 10;
-  const word = tens > 10 && tens < 20 ? "текстов" : ones === 1 ? "текст" : ones >= 2 && ones <= 4 ? "текста" : "текстов";
-  return `${count} ${word}`;
-}
-
-function seriesWord(count: number) {
-  const tens = count % 100;
-  const ones = count % 10;
-  return tens > 10 && tens < 20 ? "серий" : ones === 1 ? "серия" : ones >= 2 && ones <= 4 ? "серии" : "серий";
-}
-
-function ordinal(n: number) {
-  const names = ["первой", "второй", "третьей", "четвёртой", "пятой", "шестой", "седьмой", "восьмой", "девятой", "десятой"];
-  return names[n - 1] ?? `${n}-й`;
 }
 
 /** The line a card shows: the first one with words in it, not a chapter number. */
@@ -120,6 +81,7 @@ function firstLine(text: string) {
 
 /** The queue as it stands: what is being drawn now, the order, the planned weeks, this year's allowance. */
 function useQueue(desk: Desk) {
+  const t = useMessages(deskWords);
   const works = desk.state?.works ?? [];
   const queue = desk.state?.queue ?? [];
   const year = new Date().getFullYear();
@@ -155,32 +117,34 @@ function useQueue(desk: Desk) {
      * the editors make them (no week promised).
      */
     pace,
-    whenDue: (date: Date | undefined) => (pace === "weekly" ? weekLabel(date) : pace === "after-payment" ? "после оплаты" : "в ближайших сериях"),
+    whenDue: (date: Date | undefined) => (pace === "weekly" ? weekLabel(date, t) : pace === "after-payment" ? t.afterPayment : t.nextSeries),
   };
 }
 
 function useStatus(work: Work, desk: Desk) {
+  const t = useMessages(deskWords);
   const { queue, planned, whenDue } = useQueue(desk);
   const step = work.editors.step;
-  if (!step && work.outcome?.kind === "declined") return "Редакция не сможет выпустить этот текст";
-  if (!step && work.outcome?.kind === "changes") return "Редакция просит доработать";
-  if (work.shelved && !step) return "Отложено. Вернётесь, когда захотите";
-  if (step === "published") return `Опубликовано ${work.editors.publishedAt ? when(work.editors.publishedAt) : ""}`;
-  if (step === "approval") return "Серия готова. Посмотрите и опубликуйте";
-  if (step === "production") return work.editors.revising ? `Редакция исправляет серию, до ${revisionDays} дней` : "Редакция рисует серию, обычно неделю";
+  if (!step && work.outcome?.kind === "declined") return t.statusDeclined;
+  if (!step && work.outcome?.kind === "changes") return t.statusChanges;
+  if (work.shelved && !step) return t.statusShelved;
+  if (step === "published") return t.statusPublished(work.editors.publishedAt ? t.when(work.editors.publishedAt) : "");
+  if (step === "approval") return t.statusReady;
+  if (step === "production") return work.editors.revising ? t.statusRevising(revisionDays) : t.statusDrawing;
   if (step === "queued") {
     const place = queue.findIndex((item) => item.id === work.id) + 1;
-    return `В очереди ${ordinal(place)}, ${whenDue(planned.get(work.id))}`;
+    return t.statusQueued(place, whenDue(planned.get(work.id)));
   }
   if (stageOf(work) === "voice") {
     const chosen = work.takes.find((take) => take.id === work.chosenTake);
-    if (chosen && isStale(chosen, work.text)) return "Текст изменился после записи. Запишите заново";
-    return chosen ? "Запись есть. Можно отдать редакции" : "Ждёт вашего голоса";
+    if (chosen && isStale(chosen, work.text)) return t.statusStale;
+    return chosen ? t.statusRecorded : t.statusNeedsVoice;
   }
-  return work.text.trim() ? "Черновик" : "Новый текст";
+  return work.text.trim() ? t.statusDraft : t.statusNew;
 }
 
 export function AuthorDesk() {
+  const t = useMessages(deskWords);
   const desk = useDesk();
   const [route, setRoute] = useState<Route>({ work: null });
   const [support, setSupport] = useState(false);
@@ -240,19 +204,19 @@ export function AuthorDesk() {
     <main className="acab desk">
       <header className="desk-top">
         <a href="#" className="desk-brand" onClick={(event) => (event.preventDefault(), go(""))}>
-          boks <span>Мастерская</span>
+          boks <span>{t.workshop}</span>
         </a>
         <nav className="desk-top-links">
-          <a href="/author#my-page">Моя страница</a>
+          <a href="/author#my-page">{t.myPage}</a>
           <button type="button" onClick={() => setSupport(true)}>
-            Написать редакции{unread ? <b className="desk-badge">{unread}</b> : null}
+            {t.writeEditors}{unread ? <b className="desk-badge">{unread}</b> : null}
           </button>
         </nav>
       </header>
       {desk.problem ? (
         <div className="desk-problem" role="alert">
           <span>{desk.problem}</span>
-          <button type="button" className="desk-x" aria-label="Закрыть" onClick={desk.clearProblem}>
+          <button type="button" className="desk-x" aria-label={t.close} onClick={desk.clearProblem}>
             ×
           </button>
         </div>
@@ -260,10 +224,10 @@ export function AuthorDesk() {
       {route.work && !work ? (
         <div className="desk-work">
           <div className="desk-empty">
-            <h3>Такого текста нет</h3>
-            <p>Возможно, он удалён или ссылка устарела.</p>
+            <h3>{t.noText}</h3>
+            <p>{t.noTextBody}</p>
             <a className="desk-btn desk-btn-ink" href="#" onClick={(event) => (event.preventDefault(), go(""))}>
-              В мастерскую
+              {t.toWorkshop}
             </a>
           </div>
         </div>
@@ -301,16 +265,17 @@ export function AuthorDesk() {
 
 /** Before the Workshop can open: loading, signed out, not one of the invited authors, or a failure. */
 function DeskGate({ status, problem, onRetry }: { status: DeskStatus; problem: string; onRetry: () => void }) {
+  const t = useMessages(deskWords);
   return (
     <main className="acab desk">
       <header className="desk-top">
         <a href="/author" className="desk-brand">
-          boks <span>Мастерская</span>
+          boks <span>{t.workshop}</span>
         </a>
       </header>
       <div className="desk-home">
         {status === "loading" ? (
-          <div className="desk-loading" aria-busy="true" aria-label="Загружаем мастерскую">
+          <div className="desk-loading" aria-busy="true" aria-label={t.loadingWorkshop}>
             <span />
             <span />
             <span />
@@ -319,26 +284,26 @@ function DeskGate({ status, problem, onRetry }: { status: DeskStatus; problem: s
           <div className="desk-empty">
             {status === "signed-out" ? (
               <>
-                <h3>Войдите, чтобы открыть мастерскую</h3>
-                <p>Мастерская открывается из кабинета автора.</p>
+                <h3>{t.signInTitle}</h3>
+                <p>{t.signInBody}</p>
                 <a className="desk-btn desk-btn-red" href="/author">
-                  Войти
+                  {t.signIn}
                 </a>
               </>
             ) : status === "not-author" ? (
               <>
-                <h3>Мастерская открыта авторам boks</h3>
-                <p>Её получают авторы, которых пригласила редакция. Если вас пригласили, войдите той почтой, на которую пришло приглашение.</p>
+                <h3>{t.notAuthorTitle}</h3>
+                <p>{t.notAuthorBody}</p>
                 <a className="desk-btn desk-btn-ink" href="/author">
-                  В кабинет
+                  {t.toCabinet}
                 </a>
               </>
             ) : (
               <>
-                <h3>Не получилось открыть мастерскую</h3>
-                <p>{problem || "Проверьте интернет и попробуйте ещё раз."}</p>
+                <h3>{t.failedTitle}</h3>
+                <p>{problem || t.checkConnection}</p>
                 <button type="button" className="desk-btn desk-btn-red" onClick={onRetry}>
-                  Попробовать ещё раз
+                  {t.tryAgain}
                 </button>
               </>
             )}
@@ -354,6 +319,8 @@ function DeskGate({ status, problem, onRetry }: { status: DeskStatus; problem: s
 /* ------------------------------------------------------------------ */
 
 function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; onHelp: () => void }) {
+  const t = useMessages(deskWords);
+  const language = useUiLanguage();
   const works = desk.state!.works;
   const { ready } = useQueue(desk);
   const [adding, setAdding] = useState(false);
@@ -368,7 +335,7 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
     return () => window.clearTimeout(timer);
   }, []);
   const hour = new Date().getHours();
-  const greeting = hour < 6 ? "Доброй ночи" : hour < 12 ? "Доброе утро" : hour < 18 ? "Добрый день" : "Добрый вечер";
+  const greeting = t.greeting(hour);
   const active = works.filter((work) => !work.shelved || work.editors.step);
   const shelved = works.filter((work) => work.shelved && !work.editors.step).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   // A refusal asks nothing of the author: it waits a week in «Ждёт вас», then rests with the drafts.
@@ -387,7 +354,7 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
   // Published Series with no link to the author's post yet (a contract's sharing condition, 30 days; a date only under a contract).
   const unshared = (shares.series ?? []).filter((item) => !item.links.length && item.publishedAt);
   const firstDue = unshared.map((item) => shareDeadline(item.publishedAt)).filter((date): date is Date => Boolean(date)).sort((a, b) => a.getTime() - b.getTime())[0];
-  const unsharedDue = firstDue ? firstDue.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) : null;
+  const unsharedDue = firstDue ? t.dayMonth(firstDue) : null;
   const hasWaiting = ready.length || needVoice.length || recorded.length || replies.length || answered.length || teamReady.length || unshared.length;
   // The online contract while it waits for its payment («Договор и оплата»).
   const contract = useMyAgreement();
@@ -436,15 +403,15 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
         </h1>
         {desk.state?.author.handle ? (
           <p className="desk-address">
-            {authorShareLabel(desk.state.author.handle)} · <a href="/author?address=1#my-page">изменить адрес</a>
+            {authorShareLabel(desk.state.author.handle)} · <a href="/author?address=1#my-page">{t.changeAddress}</a>
           </p>
         ) : null}
         <div className="desk-hero-actions">
           <button type="button" className="desk-btn desk-btn-red" onClick={() => setAdding(true)}>
-            Добавить текст
+            {t.addText}
           </button>
           <button type="button" className="desk-quiet" onClick={() => void startDraft()}>
-            или начать черновик
+            {t.orDraft}
           </button>
         </div>
       </section>
@@ -469,7 +436,7 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
 
       {hasWaiting ? (
         <section className="desk-section">
-          <h2 className="desk-h2">Ждёт вас</h2>
+          <h2 className="desk-h2">{t.waiting}</h2>
           <div className="desk-waiting">
             {ready.map((work) => (
               <article key={work.id} className="desk-ready">
@@ -477,15 +444,11 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
                   <span>{work.title}</span>
                 </div>
                 <div className="desk-ready-body">
-                  <p className="desk-ready-kicker">Серия готова</p>
+                  <p className="desk-ready-kicker">{t.seriesReady}</p>
                   <h3>{work.title}</h3>
-                  <p>
-                    {desk.state?.author.pageStatus === "published"
-                      ? "Редакция нарисовала серию с вашим голосом. Посмотрите и опубликуйте, когда захотите."
-                      : "Редакция нарисовала серию с вашим голосом. Посмотрите её: страница откроется вместе с сериями, которые вы отметите."}
-                  </p>
+                  <p>{desk.state?.author.pageStatus === "published" ? t.readyPageOpen : t.readyPageClosed}</p>
                   <a className="desk-btn desk-btn-red" href={`#w/${work.id}/editors`}>
-                    Посмотреть
+                    {t.watch}
                   </a>
                 </div>
               </article>
@@ -495,33 +458,39 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
               <a href={`#w/${unshared[0].bokId}/editors`} className="desk-nudge is-share">
                 <span>
                   {unshared.length > 1 ? (
-                    <>Поделитесь сериями в своей соцсети и пришлите нам ссылки на посты</>
+                    <>{t.shareMany}</>
                   ) : (
-                    <>Поделитесь серией <b>«{unshared[0].title}»</b> в своей соцсети и пришлите нам ссылку на пост</>
+                    <>
+                      {t.shareOne.before}
+                      <b>{t.quote(unshared[0].title)}</b>
+                      {t.shareOne.after}
+                    </>
                   )}
-                  {shares.duty && unsharedDue ? ` до ${unsharedDue}` : ""}
+                  {shares.duty && unsharedDue ? t.shareBy(unsharedDue) : ""}
                 </span>
-                <span className="desk-nudge-go">Поделиться</span>
+                <span className="desk-nudge-go">{t.share}</span>
               </a>
             ) : null}
 
             {answered.map((work) => (
               <a key={work.id} href={`#w/${work.id}/editors`} className={`desk-answer ${work.outcome!.kind === "declined" ? "is-declined" : ""}`}>
                 <span className="desk-answer-kicker">
-                  {work.outcome!.kind === "changes" ? "Редакция просит доработать" : "Редакция не сможет выпустить"} · {categoryNames[work.outcome!.category]}
+                  {work.outcome!.kind === "changes" ? t.statusChanges : t.cantPublish} · {t.categories[work.outcome!.category]}
                 </span>
                 <b>{work.title}</b>
-                <span className="desk-answer-reason">«{work.outcome!.reason}»</span>
-                <span className="desk-nudge-go">{work.outcome!.kind === "changes" ? "Доработать" : "Подробнее"}</span>
+                <span className="desk-answer-reason">{t.quote(work.outcome!.reason)}</span>
+                <span className="desk-nudge-go">{work.outcome!.kind === "changes" ? t.revise : t.more}</span>
               </a>
             ))}
 
             {teamReady.map((item) => (
               <a key={item.workId} href="/author#my-page" className="desk-nudge">
                 <span>
-                  Редакция подготовила <b>«{item.title}»</b> для вашей страницы
+                  {t.teamReady.before}
+                  <b>{t.quote(item.title)}</b>
+                  {t.teamReady.after}
                 </span>
-                <span className="desk-nudge-go">Посмотреть</span>
+                <span className="desk-nudge-go">{t.view}</span>
               </a>
             ))}
 
@@ -529,12 +498,12 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
               <article className="desk-card-voice">
                 <div className="desk-card-voice-head">
                   <div>
-                    <h3>Прочитайте вслух {texts(needVoice.length)}</h3>
-                    <p>Без вашего голоса бок не выходит. Читайте по одному или все подряд.</p>
+                    <h3>{t.readAloudCount(needVoice.length)}</h3>
+                    <p>{t.readAloudLead}</p>
                   </div>
                   {needVoice.length > 1 ? (
                     <button type="button" className="desk-btn desk-btn-red" onClick={() => setRow(needVoice)}>
-                      Прочитать все подряд
+                      {t.readAll}
                     </button>
                   ) : null}
                 </div>
@@ -542,15 +511,15 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
                   {needVoice.map((work) => (
                     <li key={work.id}>
                       <a href={`#w/${work.id}/voice`}>
-                        <span className="desk-voice-title">{work.title || "Без названия"}</span>
+                        <span className="desk-voice-title">{work.title || t.untitled}</span>
                         <span className="desk-voice-meta">
-                          {work.importedFrom ? `со ${work.importedFrom === "Стихи.ру" ? "Стихов.ру" : "Прозы.ру"} · ` : ""}
-                          {Math.max(1, Math.round(readingSeconds(work.text, work.form) / 60))} мин
+                          {work.importedFrom ? t.importedFrom(work.importedFrom) : ""}
+                          {t.minutesShort(Math.max(1, Math.round(readingSeconds(work.text, work.form) / 60)))}
                         </span>
-                        <span className="desk-voice-go">Прочитать</span>
+                        <span className="desk-voice-go">{t.read}</span>
                       </a>
-                      <button type="button" className="desk-later" onClick={() => shelve(work)} title="Убрать в «Отложено»: текст останется, но не будет ждать голоса">
-                        Позже
+                      <button type="button" className="desk-later" onClick={() => shelve(work)} title={t.laterTitle}>
+                        {t.later}
                       </button>
                     </li>
                   ))}
@@ -562,8 +531,8 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
               <article className="desk-card-voice">
                 <div className="desk-card-voice-head">
                   <div>
-                    <h3>Записано: {texts(recorded.length)}</h3>
-                    <p>Послушайте, если хотите, и отдайте редакции: текст встанет в вашу очередь на серию.</p>
+                    <h3>{t.recordedCount(recorded.length)}</h3>
+                    <p>{t.recordedLead}</p>
                   </div>
                   {recorded.some((work) => canQueue(work).ok) ? (
                     <button
@@ -580,7 +549,7 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
                         }
                       }}
                     >
-                      {sendingAll ? "Отдаём…" : recorded.filter((work) => canQueue(work).ok).length > 1 ? `Отдать все (${recorded.filter((work) => canQueue(work).ok).length})` : "Отдать редакции"}
+                      {sendingAll ? t.sendingAll : recorded.filter((work) => canQueue(work).ok).length > 1 ? t.sendAll(recorded.filter((work) => canQueue(work).ok).length) : t.giveToEditors}
                     </button>
                   ) : null}
                 </div>
@@ -588,9 +557,9 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
                   {recorded.map((work) => (
                     <li key={work.id}>
                       <a href={`#w/${work.id}/voice`}>
-                        <span className="desk-voice-title">{work.title || "Без названия"}</span>
-                        <span className="desk-voice-meta">{canQueue(work).ok ? "записан" : lengthProblem(work) ? `длиннее ${minutesWord(workMinutes(work))}` : "запись не совпадает с текстом"}</span>
-                        <span className="desk-voice-go">Послушать</span>
+                        <span className="desk-voice-title">{work.title || t.untitled}</span>
+                        <span className="desk-voice-meta">{canQueue(work).ok ? t.recordedMeta : lengthProblem(work) ? t.longerThan(minutesWord(workMinutes(work), language)) : t.mismatch}</span>
+                        <span className="desk-voice-go">{t.listen}</span>
                       </a>
                     </li>
                   ))}
@@ -600,9 +569,11 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
             {replies.map((work) => (
               <a key={work.id} href={`#w/${work.id}/editors`} className="desk-nudge">
                 <span>
-                  Редакция ответила про <b>«{work.title}»</b>
+                  {t.replied.before}
+                  <b>{t.quote(work.title)}</b>
+                  {t.replied.after}
                 </span>
-                <span className="desk-nudge-go">Прочитать</span>
+                <span className="desk-nudge-go">{t.read}</span>
               </a>
             ))}
           </div>
@@ -613,15 +584,15 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
 
       {drafts.length ? (
         <section className="desk-section">
-          <h2 className="desk-h2">Черновики</h2>
+          <h2 className="desk-h2">{t.drafts}</h2>
           <div className="desk-shelf">
             {drafts.map((work) => (
               <a key={work.id} href={`#w/${work.id}/text`} className="desk-book">
-                <span className="desk-book-title">{work.title || "Без названия"}</span>
-                <span className="desk-book-line">{firstLine(work.text) || work.idea.notes.at(-1)?.text || "Пока пусто"}</span>
+                <span className="desk-book-title">{work.title || t.untitled}</span>
+                <span className="desk-book-line">{firstLine(work.text) || work.idea.notes.at(-1)?.text || t.empty}</span>
                 <span className="desk-book-meta">
-                  {work.outcome?.kind === "declined" ? "Редакция не взяла · " : ""}
-                  {when(work.updatedAt)}
+                  {work.outcome?.kind === "declined" ? t.notTaken : ""}
+                  {t.when(work.updatedAt)}
                 </span>
               </a>
             ))}
@@ -632,15 +603,15 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
       {shelved.length ? (
         <section className="desk-section">
           <div className="desk-h2-row">
-            <h2 className="desk-h2">Отложено</h2>
-            <span className="desk-h2-note">Тексты на потом. Они ничего не ждут, вернитесь к ним, когда захотите.</span>
+            <h2 className="desk-h2">{t.shelved}</h2>
+            <span className="desk-h2-note">{t.shelvedNote}</span>
           </div>
           <div className="desk-shelf">
             {shelved.map((work) => (
               <a key={work.id} href={`#w/${work.id}/${stageOf(work)}`} className="desk-book is-shelved">
-                <span className="desk-book-title">{work.title || "Без названия"}</span>
-                <span className="desk-book-line">{firstLine(work.text) || work.idea.notes.at(-1)?.text || "Пока пусто"}</span>
-                <span className="desk-book-meta">{work.takes.length ? "есть запись · " : ""}{when(work.updatedAt)}</span>
+                <span className="desk-book-title">{work.title || t.untitled}</span>
+                <span className="desk-book-line">{firstLine(work.text) || work.idea.notes.at(-1)?.text || t.empty}</span>
+                <span className="desk-book-meta">{work.takes.length ? t.hasRecording : ""}{t.when(work.updatedAt)}</span>
               </a>
             ))}
           </div>
@@ -649,15 +620,15 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
 
       {published.length ? (
         <section className="desk-section">
-          <h2 className="desk-h2">Опубликовано</h2>
+          <h2 className="desk-h2">{t.published}</h2>
           <div className="desk-shelf">
             {published.map((work) => (
               <a key={work.id} href={`#w/${work.id}/editors`} className="desk-book is-out">
                 <span className="desk-book-cover" aria-hidden />
                 <span className="desk-book-title">{work.title}</span>
-                <span className="desk-book-meta">{work.editors.publishedAt ? when(work.editors.publishedAt) : ""}</span>
-                {shareMarker(shares.series?.find((item) => item.bokId === work.id), shares.duty) ? (
-                  <span className="desk-book-meta desk-share-mark">{shareMarker(shares.series?.find((item) => item.bokId === work.id), shares.duty)}</span>
+                <span className="desk-book-meta">{work.editors.publishedAt ? t.when(work.editors.publishedAt) : ""}</span>
+                {shareMarker(shares.series?.find((item) => item.bokId === work.id), shares.duty, language) ? (
+                  <span className="desk-book-meta desk-share-mark">{shareMarker(shares.series?.find((item) => item.bokId === work.id), shares.duty, language)}</span>
                 ) : null}
               </a>
             ))}
@@ -669,10 +640,10 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
 
       <footer className="desk-footer">
         <button type="button" onClick={onHelp}>
-          Как это устроено
+          {t.howItWorks}
         </button>
         {contract.agreement ? (
-          <a href="/author/billing">{contract.agreement.priceRub > 0 && contract.agreement.payState !== "waived" ? "Договор и оплаты" : "Договор и документы"}</a>
+          <a href="/author/billing">{contract.agreement.priceRub > 0 && contract.agreement.payState !== "waived" ? t.contractPayments : t.contractDocuments}</a>
         ) : null}
       </footer>
     </div>
@@ -682,6 +653,7 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
 /* The queue ---------------------------------------------------------- */
 
 function QueueBlock({ desk, onHelp }: { desk: Desk; onHelp: () => void }) {
+  const t = useMessages(deskWords);
   const { making, revising, queue, planned, used, perYear, pace, whenDue } = useQueue(desk);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
@@ -691,15 +663,11 @@ function QueueBlock({ desk, onHelp }: { desk: Desk; onHelp: () => void }) {
   return (
     <section className="desk-section" id="queue">
       <div className="desk-h2-row">
-        <h2 className="desk-h2">Очередь</h2>
+        <h2 className="desk-h2">{t.queue}</h2>
         <span className="desk-h2-note">
-          {pace === "weekly"
-            ? "Редакция рисует по одной серии в неделю, в вашем порядке."
-            : pace === "after-payment"
-              ? "Редакция начнёт серии после оплаты, в вашем порядке."
-              : "Редакция делает серии в вашем порядке и пришлёт каждую вам посмотреть."}{" "}
+          {pace === "weekly" ? t.paceWeekly : pace === "after-payment" ? t.paceAfterPayment : t.paceBatch}{" "}
           <button type="button" onClick={onHelp}>
-            Подробнее
+            {t.more}
           </button>
         </span>
       </div>
@@ -710,9 +678,9 @@ function QueueBlock({ desk, onHelp }: { desk: Desk; onHelp: () => void }) {
               <i className="desk-pulse" />
             </span>
             <a href={`#w/${work.id}/editors`} className="desk-q-title" title={work.title}>
-              {work.title || "Без названия"}
+              {work.title || t.untitled}
             </a>
-            <span className="desk-q-when">Редакция работает</span>
+            <span className="desk-q-when">{t.atWork}</span>
             <span className="desk-q-moves" />
           </li>
         ))}
@@ -722,9 +690,9 @@ function QueueBlock({ desk, onHelp }: { desk: Desk; onHelp: () => void }) {
               ✎
             </span>
             <a href={`#w/${work.id}/editors`} className="desk-q-title" title={work.title}>
-              {work.title || "Без названия"}
+              {work.title || t.untitled}
             </a>
-            <span className="desk-q-when">Исправляем по вашей просьбе</span>
+            <span className="desk-q-when">{t.fixing}</span>
             <span className="desk-q-moves" />
           </li>
         ))}
@@ -751,14 +719,14 @@ function QueueBlock({ desk, onHelp }: { desk: Desk; onHelp: () => void }) {
           >
             <span className="desk-q-n">{index + 1}</span>
             <a href={`#w/${work.id}/editors`} className="desk-q-title" title={work.title}>
-              {work.title || "Без названия"}
+              {work.title || t.untitled}
             </a>
             {pace === "weekly" ? <span className="desk-q-when">{whenDue(planned.get(work.id))}</span> : null}
             <span className="desk-q-moves">
-              <button type="button" aria-label="Раньше" title="Раньше" disabled={index === 0} onClick={() => desk.shift(work.id, -1)}>
+              <button type="button" aria-label={t.earlier} title={t.earlier} disabled={index === 0} onClick={() => desk.shift(work.id, -1)}>
                 ↑
               </button>
-              <button type="button" aria-label="Позже" title="Позже" disabled={index === queue.length - 1} onClick={() => desk.shift(work.id, 1)}>
+              <button type="button" aria-label={t.later} title={t.later} disabled={index === queue.length - 1} onClick={() => desk.shift(work.id, 1)}>
                 ↓
               </button>
             </span>
@@ -766,8 +734,8 @@ function QueueBlock({ desk, onHelp }: { desk: Desk; onHelp: () => void }) {
         ))}
       </ol>
       <p className="desk-queue-foot">
-        {left !== null ? <>В этом году ещё {left} {seriesWord(left)}.{" "}</> : null}
-        <Hint text="Сроки примерные: редакция берёт тексты по порядку, но иногда работа над серией занимает больше недели." />
+        {left !== null ? <>{t.yearLeft(left)}{" "}</> : null}
+        <Hint text={t.datesHint} />
       </p>
     </section>
   );
@@ -780,6 +748,7 @@ function QueueBlock({ desk, onHelp }: { desk: Desk; onHelp: () => void }) {
 type Update = (change: (work: Work) => Work) => void;
 
 function WorkScreen({ work, step, go, desk }: { work: Work; step: Stage; go: (hash: string) => void; desk: Desk }) {
+  const t = useMessages(deskWords);
   const reached = stages.indexOf(stageOf(work));
   const update: Update = (change) => desk.update(work.id, change);
   const status = useStatus(work, desk);
@@ -787,7 +756,7 @@ function WorkScreen({ work, step, go, desk }: { work: Work; step: Stage; go: (ha
   return (
     <div className="desk-work">
       <a href="#" className="desk-back" onClick={(event) => (event.preventDefault(), go(""))}>
-        ← Мастерская
+        {t.backToWorkshop}
       </a>
       <TitleField
         value={work.title}
@@ -798,20 +767,20 @@ function WorkScreen({ work, step, go, desk }: { work: Work; step: Stage; go: (ha
       <div className="desk-status-row">
         <p className="desk-status">{status}</p>
         {work.editors.step ? null : work.shelved ? (
-          <button type="button" className="desk-btn desk-btn-ink" onClick={() => update((current) => withHistory({ ...current, shelved: false }, "author", "Вернул в работу"))}>
-            Вернуть в работу
+          <button type="button" className="desk-btn desk-btn-ink" onClick={() => update((current) => withHistory({ ...current, shelved: false }, "author", historyCodes.returned))}>
+            {t.backToWork}
           </button>
         ) : (
           <button
             type="button"
             className="desk-quiet"
-            title="Текст останется у вас и не будет ждать голоса"
+            title={t.shelveTitle}
             onClick={() => {
-              update((current) => withHistory({ ...current, shelved: true }, "author", "Отложил на потом"));
+              update((current) => withHistory({ ...current, shelved: true }, "author", historyCodes.shelved));
               go("");
             }}
           >
-            Отложить на потом
+            {t.shelve}
           </button>
         )}
         {!work.editors.step && !work.outcome ? (
@@ -819,17 +788,17 @@ function WorkScreen({ work, step, go, desk }: { work: Work; step: Stage; go: (ha
             type="button"
             className="desk-quiet"
             onClick={() => {
-              if (!window.confirm(`Удалить черновик «${work.title || "Без названия"}»? Текст и записи удалятся, вернуть их будет нельзя.`)) return;
+              if (!window.confirm(t.deleteDraft(work.title || t.untitled))) return;
               go("");
               void desk.removeDraft(work.id);
             }}
           >
-            Удалить
+            {t.delete}
           </button>
         ) : null}
       </div>
 
-      <nav className="desk-steps" aria-label="Шаги">
+      <nav className="desk-steps" aria-label={t.stepsLabel}>
         {stages.map((name, index) => (
           <a
             key={name}
@@ -838,7 +807,7 @@ function WorkScreen({ work, step, go, desk }: { work: Work; step: Stage; go: (ha
             aria-current={name === step ? "step" : undefined}
           >
             <span className="desk-step-n">{index < reached || out ? "✓" : index + 1}</span>
-            {stepNames[name]}
+            {t.steps[name]}
           </a>
         ))}
       </nav>
@@ -853,6 +822,8 @@ function WorkScreen({ work, step, go, desk }: { work: Work; step: Stage; go: (ha
 /* 1. Text ------------------------------------------------------------ */
 
 function TextStep({ work, update, go }: { work: Work; update: Update; go: (hash: string) => void }) {
+  const t = useMessages(deskWords);
+  const language = useUiLanguage();
   const [notesOpen, setNotesOpen] = useState(false);
   const locked = work.editors.step && work.editors.step !== "queued";
   const seconds = readingSeconds(work.text, work.form);
@@ -865,35 +836,35 @@ function TextStep({ work, update, go }: { work: Work; update: Update; go: (hash:
     <div className={`desk-write ${hasNotes ? "has-notes" : ""}`}>
       <section className="desk-paper">
         <div className="desk-paper-top">
-          <div className="desk-switch" role="group" aria-label="Стихи или проза">
+          <div className="desk-switch" role="group" aria-label={t.formLabel}>
             {(["poem", "prose"] as const).map((form) => (
               <button key={form} type="button" disabled={!!locked} className={work.form === form ? "is-on" : ""} onClick={() => update((current) => ({ ...current, form }))}>
-                {form === "poem" ? "Стихи" : "Проза"}
+                {form === "poem" ? t.poem : t.prose}
               </button>
             ))}
           </div>
           <button type="button" className="desk-quiet" onClick={() => setNotesOpen(true)}>
-            {hasNotes ? "Заметки" : "Добавить заметки"}
+            {hasNotes ? t.notes : t.addNotes}
           </button>
         </div>
-        {locked ? <p className="desk-calm">Редакция уже рисует серию по этому тексту, поэтому он закреплён.</p> : null}
+        {locked ? <p className="desk-calm">{t.lockedText}</p> : null}
         <textarea
           className={`desk-editor is-${work.form}`}
           value={work.text}
           readOnly={!!locked}
-          placeholder={work.form === "poem" ? "Строка за строкой. Пустая строка разделяет строфы." : "Начните с того, что видите."}
-          aria-label="Текст"
+          placeholder={work.form === "poem" ? t.poemPlaceholder : t.prosePlaceholder}
+          aria-label={t.text}
           onChange={(event) => update((current) => ({ ...current, text: event.target.value }))}
           spellCheck
         />
         <MusicCreditField bokId={work.id} />
         <div className="desk-paper-foot">
           <span>
-            {words} слов · около {Math.max(1, Math.round(seconds / 60))} мин вслух
-            {seconds > textLimitSeconds(workMinutes(work)) ? <b className="desk-warn"> · длиннее {minutesWord(workMinutes(work))}: оставьте фрагмент</b> : null}
+            {t.wordsAloud(words, Math.max(1, Math.round(seconds / 60)))}
+            {seconds > textLimitSeconds(workMinutes(work)) ? <b className="desk-warn">{t.keepPassage(minutesWord(workMinutes(work), language))}</b> : null}
           </span>
           <button type="button" className="desk-btn desk-btn-red" disabled={work.text.trim().length < textMinimum || seconds > textLimitSeconds(workMinutes(work))} onClick={() => go(`w/${work.id}/voice`)}>
-            Дальше: прочитать вслух
+            {t.nextReadAloud}
           </button>
         </div>
         
@@ -912,7 +883,7 @@ function TextStep({ work, update, go }: { work: Work; update: Update; go: (hash:
             </div>
           ))}
           <button type="button" className="desk-quiet" onClick={() => setNotesOpen(true)}>
-            Все заметки
+            {t.allNotes}
           </button>
         </aside>
       ) : null}
@@ -923,13 +894,14 @@ function TextStep({ work, update, go }: { work: Work; update: Update; go: (hash:
 }
 
 function PlanList({ work, update, compact }: { work: Work; update: Update; compact?: boolean }) {
+  const t = useMessages(deskWords);
   const [draft, setDraft] = useState("");
   const items = work.idea.concept?.plan ?? [];
   const setPlan = (next: typeof items) =>
     update((current) => ({ ...current, idea: { ...current.idea, concept: { about: "", approach: "", form: "", ...current.idea.concept, plan: next } } }));
   return (
     <div className="desk-plan">
-      <span className="desk-label">Что должно быть в тексте</span>
+      <span className="desk-label">{t.planTitle}</span>
       <ul>
         {items.map((point) => (
           <li key={point.id} className={point.done ? "is-done" : ""}>
@@ -937,14 +909,14 @@ function PlanList({ work, update, compact }: { work: Work; update: Update; compa
               type="button"
               className="desk-check"
               aria-pressed={point.done}
-              aria-label={point.done ? "Отметить как ненаписанное" : "Отметить как написанное"}
+              aria-label={point.done ? t.markUnwritten : t.markWritten}
               onClick={() => setPlan(items.map((item) => (item.id === point.id ? { ...item, done: !item.done } : item)))}
             >
               {point.done ? "✓" : ""}
             </button>
             <span>{point.text}</span>
             {compact ? null : (
-              <button type="button" className="desk-x" aria-label="Убрать" onClick={() => setPlan(items.filter((item) => item.id !== point.id))}>
+              <button type="button" className="desk-x" aria-label={t.remove} onClick={() => setPlan(items.filter((item) => item.id !== point.id))}>
                 ×
               </button>
             )}
@@ -960,7 +932,7 @@ function PlanList({ work, update, compact }: { work: Work; update: Update; compa
             setDraft("");
           }}
         >
-          <input value={draft} placeholder="Сцена, мотив, мысль. Enter, чтобы добавить" onChange={(event) => setDraft(event.target.value)} />
+          <input value={draft} placeholder={t.planPlaceholder} onChange={(event) => setDraft(event.target.value)} />
         </form>
       )}
     </div>
@@ -969,6 +941,7 @@ function PlanList({ work, update, compact }: { work: Work; update: Update; compa
 
 /** Everything around the text in one side panel: what it is about, what it must hold, thoughts, materials. */
 function NotesSheet({ work, update, onClose }: { work: Work; update: Update; onClose: () => void }) {
+  const t = useMessages(deskWords);
   useEscape(onClose);
   const [thought, setThought] = useState("");
   const [kind, setKind] = useState<MaterialKind>("fact");
@@ -998,24 +971,24 @@ function NotesSheet({ work, update, onClose }: { work: Work; update: Update; onC
 
   return (
     <div className="desk-sheet-back" onClick={onClose}>
-      <aside className="desk-sheet desk-notes" role="dialog" aria-label="Заметки" onClick={(event) => event.stopPropagation()}>
+      <aside className="desk-sheet desk-notes" role="dialog" aria-label={t.notes} onClick={(event) => event.stopPropagation()}>
         <div className="desk-sheet-head">
-          <h3>Заметки</h3>
-          <button type="button" className="desk-x" onClick={onClose} aria-label="Закрыть">
+          <h3>{t.notes}</h3>
+          <button type="button" className="desk-x" onClick={onClose} aria-label={t.close}>
             ×
           </button>
         </div>
-        <p className="desk-calm">Всё здесь видите только вы. Заполнять не обязательно.</p>
+        <p className="desk-calm">{t.notesPrivate}</p>
 
         <label className="desk-field">
-          <span className="desk-label">О чём текст</span>
-          <textarea rows={2} value={about} placeholder="Одной-двумя фразами, для себя" onChange={(event) => setAbout(event.target.value)} />
+          <span className="desk-label">{t.about}</span>
+          <textarea rows={2} value={about} placeholder={t.aboutPlaceholder} onChange={(event) => setAbout(event.target.value)} />
         </label>
 
         <PlanList work={work} update={update} />
 
         <div className="desk-field">
-          <span className="desk-label">Мысли</span>
+          <span className="desk-label">{t.thoughts}</span>
           <form
             className="desk-inline"
             onSubmit={(event) => {
@@ -1025,34 +998,34 @@ function NotesSheet({ work, update, onClose }: { work: Work; update: Update; onC
               setThought("");
             }}
           >
-            <input value={thought} placeholder="Запишите, пока не забыли" aria-label="Мысль" onChange={(event) => setThought(event.target.value)} />
+            <input value={thought} placeholder={t.thoughtPlaceholder} aria-label={t.thought} onChange={(event) => setThought(event.target.value)} />
             <button type="submit" className="desk-btn desk-btn-ink" disabled={!thought.trim()}>
-              Записать
+              {t.addThought}
             </button>
           </form>
           <ul className="desk-thoughts">
             {[...work.idea.notes].reverse().map((entry, index) => (
               <li key={entry.at + index}>
                 <p>{entry.text}</p>
-                <small>{when(entry.at)}</small>
+                <small>{t.when(entry.at)}</small>
               </li>
             ))}
           </ul>
         </div>
 
         <div className="desk-field">
-          <span className="desk-label">Материалы</span>
-          <div className="desk-chips" role="group" aria-label="Что это">
+          <span className="desk-label">{t.materials}</span>
+          <div className="desk-chips" role="group" aria-label={t.whatItIs}>
             {materialKinds.map((item) => (
               <button key={item} type="button" className={kind === item ? "is-on" : ""} onClick={() => setKind(item)}>
-                {kindNames[item]}
+                {t.kinds[item]}
               </button>
             ))}
           </div>
-          <textarea rows={2} value={text} placeholder={kindHints[kind]} aria-label="Материал" onChange={(event) => setText(event.target.value)} />
+          <textarea rows={2} value={text} placeholder={t.kindHints[kind]} aria-label={t.material} onChange={(event) => setText(event.target.value)} />
           <div className="desk-inline">
-            <input value={source} placeholder="Откуда (по желанию)" aria-label="Откуда" onChange={(event) => setSource(event.target.value)} />
-            <input list="desk-parts" value={pinTo} placeholder="К какой части текста" aria-label="К какой части текста" onChange={(event) => setPinTo(event.target.value)} />
+            <input value={source} placeholder={t.sourcePlaceholder} aria-label={t.source} onChange={(event) => setSource(event.target.value)} />
+            <input list="desk-parts" value={pinTo} placeholder={t.whichPart} aria-label={t.whichPart} onChange={(event) => setPinTo(event.target.value)} />
             <datalist id="desk-parts">
               {parts.map((part) => (
                 <option key={part} value={part} />
@@ -1060,24 +1033,24 @@ function NotesSheet({ work, update, onClose }: { work: Work; update: Update; onC
             </datalist>
           </div>
           <button type="button" className="desk-btn desk-btn-ink" disabled={!text.trim()} onClick={addMaterial}>
-            Сохранить материал
+            {t.saveMaterial}
           </button>
           <ul className="desk-materials">
             {work.materials.map((item) => (
               <li key={item.id}>
-                <span className="desk-kind">{kindNames[item.kind]}</span>
+                <span className="desk-kind">{t.kinds[item.kind]}</span>
                 <p>{item.text}</p>
                 {item.source ? <small>{item.source}</small> : null}
                 <div className="desk-material-foot">
-                  <select value={item.pinTo ?? ""} onChange={(event) => change(item.id, { pinTo: event.target.value || undefined })} aria-label="К какой части текста">
-                    <option value="">не привязано</option>
+                  <select value={item.pinTo ?? ""} onChange={(event) => change(item.id, { pinTo: event.target.value || undefined })} aria-label={t.whichPart}>
+                    <option value="">{t.notLinked}</option>
                     {parts.map((part) => (
                       <option key={part} value={part}>
-                        к части: {part}
+                        {t.toPart(part)}
                       </option>
                     ))}
                   </select>
-                  <button type="button" className="desk-x" aria-label="Удалить" onClick={() => update((current) => ({ ...current, materials: current.materials.filter((m) => m.id !== item.id) }))}>
+                  <button type="button" className="desk-x" aria-label={t.delete} onClick={() => update((current) => ({ ...current, materials: current.materials.filter((m) => m.id !== item.id) }))}>
                     ×
                   </button>
                 </div>
@@ -1093,6 +1066,8 @@ function NotesSheet({ work, update, onClose }: { work: Work; update: Update; onC
 /* 2. Voice ----------------------------------------------------------- */
 
 function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; desk: Desk; go: (hash: string) => void }) {
+  const t = useMessages(deskWords);
+  const language = useUiLanguage();
   const [recording, setRecording] = useState(false);
   const [editing, setEditing] = useState(false);
   const [fileNote, setFileNote] = useState("");
@@ -1108,7 +1083,7 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
   const takes = voice.takes?.takes ?? [];
 
   const attach = (file: File) => {
-    const problem = fileProblem(file);
+    const problem = fileProblem(file, language);
     if (problem) {
       setFileNote(problem);
       return;
@@ -1118,14 +1093,14 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
     const audio = new Audio();
     const done = (ms: number) => {
       URL.revokeObjectURL(url);
-      const late = durationProblem(ms, workMinutes(work));
+      const late = durationProblem(ms, workMinutes(work), language);
       if (late) return setFileNote(late);
       void voice.add(file, Math.round(ms / 1000), "upload", file.name);
     };
     audio.onloadedmetadata = () => done(Number.isFinite(audio.duration) ? audio.duration * 1000 : 0);
     audio.onerror = () => {
       URL.revokeObjectURL(url);
-      setFileNote("Браузер не смог прочитать этот файл. Сохраните запись в mp3 или m4a и загрузите снова.");
+      setFileNote(t.unreadableFile);
     };
     audio.src = url;
   };
@@ -1133,10 +1108,10 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
   if (work.text.trim().length < textMinimum) {
     return (
       <div className="desk-empty">
-        <h3>Сначала текст</h3>
-        <p>Голос записывается к готовому тексту: суфлёр покажет его строка за строкой.</p>
+        <h3>{t.textFirst}</h3>
+        <p>{t.textFirstBody}</p>
         <a className="desk-btn desk-btn-ink" href={`#w/${work.id}/text`}>
-          К тексту
+          {t.toText}
         </a>
       </div>
     );
@@ -1146,29 +1121,25 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
     <div className="desk-voice">
       <section className={`desk-voice-main${takes.length && !locked ? " has-takes" : ""}`}>
         {locked ? (
-          <p className="desk-calm">Серия уже у редакции, запись закреплена. Если что-то не так, напишите на шаге «Серия».</p>
+          <p className="desk-calm">{t.voiceLocked}</p>
         ) : (
           <>
-            <h2 className="desk-h2">{takes.length ? "Ваши записи" : "Прочитайте вслух"}</h2>
-            <p className="desk-lead">
-              {sent
-                ? "Текст уже у редакции. Новая запись заменит отправленную, пока редакция не взяла текст в работу."
-                : "Можно записать здесь или загрузить готовую запись. Пробовать можно сколько угодно раз."}
-            </p>
+            <h2 className="desk-h2">{takes.length ? t.yourRecordings : t.readItAloud}</h2>
+            <p className="desk-lead">{sent ? t.sentLead : t.voiceLead}</p>
             <div className="desk-ways">
               <button type="button" className="desk-way is-main" disabled={!!voice.uploading} onClick={() => setRecording(true)}>
                 <span className="desk-way-icon" aria-hidden>
                   <i />
                 </span>
-                <b>{takes.length ? "Записать ещё раз" : "Записать с суфлёром"}</b>
-                <small>Текст сам идёт по экрану в темпе чтения. Около {Math.max(1, Math.round(seconds / 60))} мин.</small>
+                <b>{takes.length ? t.recordAgain : t.recordWithPrompter}</b>
+                <small>{t.prompterNote(Math.max(1, Math.round(seconds / 60)))}</small>
               </button>
               <label className={`desk-way ${voice.uploading ? "is-off" : ""}`}>
                 <span className="desk-way-icon" aria-hidden>
                   ↑
                 </span>
-                <b>Загрузить готовую запись</b>
-                <small>Например, из студии. Файлы mp3, m4a, wav, до {minutesWord(workMinutes(work))} и 25 МБ.</small>
+                <b>{t.uploadRecording}</b>
+                <small>{t.uploadNote(minutesWord(workMinutes(work), language))}</small>
                 <input
                   type="file"
                   accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm"
@@ -1193,10 +1164,10 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
 
         {voice.uploading ? (
           <p className="desk-uploading" role="status">
-            <i className="desk-pulse" /> Загружаем запись… Не закрывайте страницу.
+            <i className="desk-pulse" /> {t.uploading}
           </p>
         ) : null}
-        {voice.loading ? <p className="desk-calm">Загружаем ваши записи…</p> : null}
+        {voice.loading ? <p className="desk-calm">{t.loadingTakes}</p> : null}
 
         {takes.length ? (
           <ul className="desk-takes">
@@ -1207,27 +1178,27 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
                 <li key={take.file} className={`desk-take ${on ? "is-on" : ""}`}>
                   <Player url={voice.urls[take.file]} seconds={Math.round(take.durationMs / 1000)} />
                   <div className="desk-take-info">
-                    <b>Запись {index + 1}</b>
+                    <b>{t.take(index + 1)}</b>
                     <small title={take.name ?? undefined}>
-                      {take.source === "upload" ? take.name || "загружена" : "суфлёр"} · {when(take.createdAt)}
+                      {take.source === "upload" ? take.name || t.uploaded : t.prompter} · {t.when(take.createdAt)}
                     </small>
-                    {stale && isStale(stale, work.text) ? <small className="desk-stale">записана до правки текста</small> : null}
+                    {stale && isStale(stale, work.text) ? <small className="desk-stale">{t.recordedBeforeEdit}</small> : null}
                   </div>
                   {on ? (
-                    <span className="desk-take-chosen">Пойдёт в серию</span>
+                    <span className="desk-take-chosen">{t.goesIntoSeries}</span>
                   ) : locked ? (
                     <span />
                   ) : (
                     <button type="button" className="desk-quiet" onClick={() => void voice.choose(take.file)}>
-                      Выбрать
+                      {t.choose}
                     </button>
                   )}
                   {locked ? null : (
                     <button
                       type="button"
                       className="desk-x"
-                      aria-label={`Удалить запись ${index + 1}`}
-                      onClick={() => window.confirm(`Удалить запись ${index + 1}?`) && void voice.remove(take.file)}
+                      aria-label={t.deleteTake(index + 1)}
+                      onClick={() => window.confirm(t.deleteTakeConfirm(index + 1)) && void voice.remove(take.file)}
                     >
                       ×
                     </button>
@@ -1241,24 +1212,22 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
         {chosenStale && !locked ? (
           <div className="desk-next is-warn">
             <div>
-              <b>Текст изменился после записи</b>
-              <p>Запишите ещё раз, чтобы голос совпадал со словами на странице.</p>
+              <b>{t.textChanged}</b>
+              <p>{t.textChangedBody}</p>
             </div>
           </div>
         ) : work.outcome?.kind === "changes" && !resendCheck(work).ok ? (
           <div className="desk-next is-warn">
             <div>
-              <b>Редакция просит доработать</b>
-              <p>{work.outcome.category === "text" ? "Исправьте текст, затем запишите его заново." : "Запишите текст заново или загрузите новую запись, и можно будет отправить снова."}</p>
+              <b>{t.changesAsked}</b>
+              <p>{work.outcome.category === "text" ? t.changesText : t.changesOther}</p>
             </div>
           </div>
         ) : work.outcome && !resendCheck(work).ok ? null : work.chosenTake && !work.editors.step ? (
           <div className="desk-next">
             <div>
-              <b>{work.outcome ? "Готово. Отправить снова?" : "Всё готово. Отдать редакции?"}</b>
-              <p>
-                Будет {ordinal(queue.length + 1)} в очереди{pace === "weekly" ? `, ${weekLabel(landing)}` : pace === "after-payment" ? ": редакция начнёт после оплаты" : ""}. Порядок можно менять.
-              </p>
+              <b>{work.outcome ? t.sendAgainQuestion : t.giveQuestion}</b>
+              <p>{t.willBe(queue.length + 1, pace, weekLabel(landing, t))}</p>
             </div>
             <button
               type="button"
@@ -1269,7 +1238,7 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
                 go(`w/${work.id}/editors`);
               }}
             >
-              {busy ? "Отправляем…" : "Отдать в работу"}
+              {busy ? t.sending : t.sendToEditors}
             </button>
           </div>
         ) : null}
@@ -1277,15 +1246,15 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
 
       <aside className="desk-voice-text">
         <div className="desk-voice-text-head">
-          <span className="desk-label">Текст</span>
+          <span className="desk-label">{t.text}</span>
           {locked ? null : (
             <button type="button" className="desk-quiet" onClick={() => setEditing(!editing)}>
-              {editing ? "Готово" : "Исправить текст"}
+              {editing ? t.done : t.editText}
             </button>
           )}
         </div>
         {editing ? (
-          <textarea className={`desk-voice-edit is-${work.form}`} value={work.text} autoFocus aria-label="Текст" onChange={(event) => update((current) => ({ ...current, text: event.target.value }))} />
+          <textarea className={`desk-voice-edit is-${work.form}`} value={work.text} autoFocus aria-label={t.text} onChange={(event) => update((current) => ({ ...current, text: event.target.value }))} />
         ) : (
           <div className={`desk-voice-preview is-${work.form}`}>{work.text}</div>
         )}
@@ -1299,7 +1268,7 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
           onCancel={() => setRecording(false)}
           onDone={(blob, takeSeconds) => {
             setRecording(false);
-            const late = durationProblem(takeSeconds * 1000, workMinutes(work));
+            const late = durationProblem(takeSeconds * 1000, workMinutes(work), language);
             if (late) return setFileNote(late);
             void voice.add(blob, takeSeconds, "teleprompter");
           }}
@@ -1310,6 +1279,7 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
 }
 
 function Player({ url, seconds }: { url?: string; seconds: number }) {
+  const t = useMessages(deskWords);
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -1319,9 +1289,9 @@ function Player({ url, seconds }: { url?: string; seconds: number }) {
       <button
         type="button"
         className="desk-play"
-        aria-label={playing ? "Пауза" : "Слушать"}
+        aria-label={playing ? t.pause : t.play}
         disabled={!url}
-        title={url ? undefined : "Демо-запись без звука"}
+        title={url ? undefined : t.demoTake}
         onClick={() => {
           const element = audio.current;
           if (!element) return;
@@ -1364,6 +1334,8 @@ function Player({ url, seconds }: { url?: string; seconds: number }) {
 /* 3. Series ---------------------------------------------------------- */
 
 function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: string) => void }) {
+  const t = useMessages(deskWords);
+  const language = useUiLanguage();
   const busy = Boolean(desk.busy[work.id]);
   const seriesPiece = desk.state?.series[work.id]?.seriesPiece ?? null;
   const pageOpen = desk.state?.author.pageStatus === "published";
@@ -1394,37 +1366,25 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
       <div className="desk-state is-answer">
         <span className="desk-state-big">✎</span>
         <div>
-          <p className="desk-answer-kicker">Редакция просит доработать · {categoryNames[outcome.category]}</p>
+          <p className="desk-answer-kicker">{t.changesAsked} · {t.categories[outcome.category]}</p>
           <blockquote className="desk-reason">{outcome.reason}</blockquote>
-          <p>
-            {outcome.category === "voice"
-              ? "Запишите текст ещё раз и отправьте снова: он встанет в очередь."
-              : outcome.category === "text"
-                ? "Исправьте текст, запишите его заново и отправьте снова."
-                : "Исправьте, что просит редакция, и отправьте снова. Если что-то непонятно, спросите в переписке справа."}
-          </p>
+          <p>{outcome.category === "voice" ? t.fixVoice : outcome.category === "text" ? t.fixText : t.fixOther}</p>
           <div className="desk-state-actions">
             {outcome.category === "text" ? (
               <a className="desk-btn desk-btn-ink" href={`#w/${work.id}/text`}>
-                Исправить текст
+                {t.editText}
               </a>
             ) : (
               <a className="desk-btn desk-btn-ink" href={`#w/${work.id}/voice`}>
-                Записать заново
+                {t.recordAnew}
               </a>
             )}
             <button type="button" className="desk-btn desk-btn-red" disabled={!resend.ok || busy} onClick={() => void desk.enqueue(work.id)}>
-              {busy ? "Отправляем…" : "Отправить снова"}
+              {busy ? t.sending : t.sendAgain}
             </button>
           </div>
           {!resend.ok ? (
-            <p className="desk-calm">
-              {resend.reason === "new-take"
-                ? "Сначала запишите текст заново или загрузите новую запись."
-                : resend.reason === "edit-text"
-                  ? "Сначала исправьте текст, затем запишите его заново."
-                  : "Текст изменился: запишите его заново, и можно будет отправить."}
-            </p>
+            <p className="desk-calm">{resend.reason === "new-take" ? t.needNewTake : resend.reason === "edit-text" ? t.needEditText : t.needRerecord}</p>
           ) : null}
         </div>
       </div>
@@ -1434,9 +1394,9 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
       <div className="desk-state is-answer is-declined">
         <span className="desk-state-big">·</span>
         <div>
-          <p className="desk-answer-kicker">Редакция не сможет выпустить этот текст · {categoryNames[outcome.category]}</p>
+          <p className="desk-answer-kicker">{t.declinedKicker} · {t.categories[outcome.category]}</p>
           <blockquote className="desk-reason">{outcome.reason}</blockquote>
-          <p>Текст остаётся у вас, мы ничего не удаляем. Если не согласны или хотите уточнить, напишите редакции в переписке справа.</p>
+          <p>{t.declinedBody}</p>
         </div>
       </div>
     );
@@ -1444,24 +1404,24 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
     const missing = check.ok ? [] : check.missing;
     main = (
       <div className="desk-empty is-left">
-        <h3>Серию рисует редакция</h3>
-        <p>Как только у текста будет ваш голос, отдайте его редакции. Рисунки и сборку серии делаем мы.</p>
-        {missing.includes("long") ? <p className="desk-warn">{tooLongNote(workMinutes(work), lengthProblem(work) ?? "text")}</p> : null}
+        <h3>{t.editorsDraw}</h3>
+        <p>{t.editorsDrawBody}</p>
+        {missing.includes("long") ? <p className="desk-warn">{tooLongNote(workMinutes(work), lengthProblem(work) ?? "text", language)}</p> : null}
         {missing.includes("long") ? (
           <a className="desk-btn desk-btn-ink" href={`#w/${work.id}/${lengthProblem(work) === "recording" ? "voice" : "text"}`}>
-            {lengthProblem(work) === "recording" ? "К записи" : "К тексту"}
+            {lengthProblem(work) === "recording" ? t.toRecording : t.toText}
           </a>
         ) : missing.includes("voice") || missing.includes("stale") ? (
           <a className="desk-btn desk-btn-red" href={`#w/${work.id}/voice`}>
-            Прочитать вслух
+            {t.readAloud}
           </a>
         ) : missing.includes("text") ? (
           <a className="desk-btn desk-btn-ink" href={`#w/${work.id}/text`}>
-            К тексту
+            {t.toText}
           </a>
         ) : (
           <button type="button" className="desk-btn desk-btn-red" disabled={busy} onClick={() => void desk.enqueue(work.id)}>
-            {busy ? "Отправляем…" : "Отдать в работу"}
+            {busy ? t.sending : t.sendToEditors}
           </button>
         )}
       </div>
@@ -1471,21 +1431,22 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
       <div className="desk-state">
         <span className="desk-state-big">{position + 1}</span>
         <div>
-          <h3>В очереди {ordinal(position + 1)}</h3>
+          <h3>{t.inQueue(position + 1)}</h3>
           <p>
-            {pace === "weekly" ? `Редакция начнёт ${weekLabel(planned.get(work.id))}. ` : pace === "after-payment" ? "Редакция начнёт после оплаты. " : ""}Пока она не взяла текст в работу, порядок можно менять, а текст можно отозвать.
+            {pace === "weekly" ? t.startsWeek(weekLabel(planned.get(work.id), t)) : pace === "after-payment" ? t.startsAfterPayment : ""}
+            {t.queuedBody}
           </p>
           <div className="desk-state-actions">
             <button type="button" className="desk-btn desk-btn-ink" onClick={toQueue}>
-              Поменять порядок
+              {t.changeOrder}
             </button>
             <button
               type="button"
               className="desk-quiet"
               disabled={busy}
-              onClick={() => window.confirm("Отозвать из редакции? Текст и запись останутся у вас, в черновиках.") && void desk.dequeue(work.id)}
+              onClick={() => window.confirm(t.withdrawConfirm) && void desk.dequeue(work.id)}
             >
-              {busy ? "Отзываем…" : "Отозвать"}
+              {busy ? t.withdrawing : t.withdraw}
             </button>
           </div>
         </div>
@@ -1498,12 +1459,8 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
           <i className="desk-pulse" />
         </span>
         <div>
-          <h3>{work.editors.revising ? "Редакция исправляет серию" : "В работе у редакции"}</h3>
-          <p>
-            {work.editors.revising
-              ? `Обычно до ${revisionDays} дней. Когда закончим, серия появится в «Ждёт вас».`
-              : "Редакция готовит Boks Series: рисунки, сборку, строки в такт вашему голосу. Вернём её вам, когда закончим. Пока текст и запись закреплены."}
-          </p>
+          <h3>{work.editors.revising ? t.editorsFixing : t.withEditors}</h3>
+          <p>{work.editors.revising ? t.revisingBody(revisionDays) : t.productionBody}</p>
         </div>
       </div>
     );
@@ -1514,12 +1471,12 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
           <span>{work.title}</span>
         </div>
         <div>
-          <h3>Серия готова</h3>
-          <p>Посмотрите её целиком. Если всё хорошо, опубликуйте. Если нет, напишите, что исправить.</p>
+          <h3>{t.readyTitle}</h3>
+          <p>{t.readyBody}</p>
           <div className="desk-state-actions">
             {seriesPiece ? (
               <a className="desk-btn desk-btn-ink" href={`/l/${seriesPiece}`} target="_blank" rel="noreferrer">
-                Посмотреть серию
+                {t.watchSeries}
               </a>
             ) : null}
             {pageOpen ? (
@@ -1527,25 +1484,25 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
                 type="button"
                 className="desk-btn desk-btn-red"
                 disabled={busy}
-                onClick={() => window.confirm("Опубликовать серию? Она появится на вашей странице и в ленте.") && void desk.approve(work.id)}
+                onClick={() => window.confirm(t.publishConfirm) && void desk.approve(work.id)}
               >
-                {busy ? "Публикуем…" : "Опубликовать"}
+                {busy ? t.publishing : t.publish}
               </button>
             ) : !firstInWork.length ? (
               <OpenPage desk={desk} ready={firstReady} />
             ) : null}
             <button type="button" id="desk-ask-fix" className="desk-quiet" onClick={askFix}>
-              Попросить исправить
+              {t.askFix}
             </button>
           </div>
           <MusicCreditField bokId={work.id} compact />
           {!pageOpen ? (
             <p className="desk-calm">
               {firstInWork.length
-                ? `Ваша страница пока закрыта. Готово серий: ${firstReady.length} из ${firstReady.length + firstInWork.length}. Когда редакция закончит остальные, вы откроете страницу одной кнопкой и отметите, какие серии выйдут.`
+                ? t.closedSome(firstReady.length, firstReady.length + firstInWork.length)
                 : firstReady.length > 1
-                  ? "Ваша страница пока закрыта. Откроете её одной кнопкой и сами отметите, какие из готовых серий выйдут вместе с ней."
-                  : "Ваша страница пока закрыта: она откроется читателям вместе с этой серией."}
+                  ? t.closedMany
+                  : t.closedOne}
             </p>
           ) : null}
         </div>
@@ -1556,9 +1513,11 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
       <div className="desk-state">
         <span className="desk-state-big">✓</span>
         <div>
-          <h3>Опубликовано</h3>
+          <h3>{t.published}</h3>
           <p>
-            {work.editors.publishedAt ? `${when(work.editors.publishedAt)}. ` : ""}Серия на вашей странице и в ленте. <a href="/series">Открыть полку серий</a>
+            {work.editors.publishedAt ? t.publishedOn(t.when(work.editors.publishedAt)) : ""}
+            {t.publishedBody}
+            <a href="/series">{t.openShelf}</a>
           </p>
           <ShareBlock bokId={work.id} shares={shares} />
           <MusicCreditField bokId={work.id} compact />
@@ -1574,14 +1533,14 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
         {main}
         <History work={work} />
       </section>
-      <aside className="desk-thread" aria-label="Переписка с редакцией">
-        <h3 className="desk-thread-title">Переписка с редакцией</h3>
+      <aside className="desk-thread" aria-label={t.thread}>
+        <h3 className="desk-thread-title">{t.thread}</h3>
         <div className="desk-thread-list">
-          {work.editors.notes.length === 0 ? <p className="desk-calm">Здесь можно задать вопрос редакции про этот текст.</p> : null}
+          {work.editors.notes.length === 0 ? <p className="desk-calm">{t.threadEmpty}</p> : null}
           {work.editors.notes.map((item, index) => (
             <div key={index} className={`desk-msg ${item.from === "author" ? "is-me" : ""}`}>
               <small>
-                {item.from === "author" ? "Вы" : "Редакция"} · {when(item.at)}
+                {item.from === "author" ? t.you : t.editors} · {t.when(item.at)}
               </small>
               <p>{item.text}</p>
             </div>
@@ -1599,18 +1558,18 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
             setMessage("");
           }}
         >
-          {asking ? <p className="desk-compose-hint">Опишите, что исправить: строку, место в записи или рисунок словами. Редакция исправит за неделю.</p> : null}
-          <textarea id="desk-write" rows={3} value={message} placeholder={asking ? "Что исправить" : "Написать редакции"} aria-label={asking ? "Что исправить" : "Написать редакции"} onChange={(event) => setMessage(event.target.value)} />
+          {asking ? <p className="desk-compose-hint">{t.fixHint}</p> : null}
+          <textarea id="desk-write" rows={3} value={message} placeholder={asking ? t.whatToFix : t.writeEditors} aria-label={asking ? t.whatToFix : t.writeEditors} onChange={(event) => setMessage(event.target.value)} />
           <div className="desk-compose-row">
             {asking ? (
               <button type="button" className="desk-quiet" onClick={() => setFixing(false)}>
-                Отмена
+                {t.cancel}
               </button>
             ) : (
               <span />
             )}
             <button type="submit" className="desk-btn desk-btn-ink" disabled={!message.trim()}>
-              {asking ? "Попросить исправить" : "Отправить"}
+              {asking ? t.askFix : t.send}
             </button>
           </div>
         </form>
@@ -1620,16 +1579,17 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
 }
 
 function History({ work }: { work: Work }) {
+  const t = useMessages(deskWords);
   const entries = work.history ?? [];
   if (!entries.length) return null;
   return (
     <details className="desk-history">
-      <summary>История</summary>
+      <summary>{t.history}</summary>
       <ol>
         {[...entries].reverse().map((entry, index) => (
           <li key={index}>
-            <span>{entry.who === "author" ? "Вы" : "Редакция"}</span> {entry.what.replace("Записал дубль с суфлёром", "Записал с суфлёром")}
-            <small>{when(entry.at)}</small>
+            <span>{entry.who === "author" ? t.you : t.editors}</span> {historyLine(entry.what, t)}
+            <small>{t.when(entry.at)}</small>
           </li>
         ))}
       </ol>
@@ -1643,7 +1603,7 @@ function History({ work }: { work: Work }) {
 
 const welcomeKey = "boks-desk-welcome-v2";
 
-async function storeTake(desk: Desk, work: Work, blob: Blob, seconds: number) {
+async function storeTake(desk: Desk, work: Work, blob: Blob, seconds: number, t: DeskWords) {
   // Reading in a row has no Голос step open: the recording goes straight up.
   try {
     await desk.flush(work.id);
@@ -1654,13 +1614,14 @@ async function storeTake(desk: Desk, work: Work, blob: Blob, seconds: number) {
     if (added && takes.chosen !== added.file) takes = await chooseTake(work.id, added.file);
     await desk.voiceChanged(work.id, takes);
   } catch (error) {
-    desk.fail(error, `«${work.title || "Без названия"}»: запись не загрузилась. Запишите этот текст ещё раз.`);
+    desk.fail(error, t.takeFailed(work.title || t.untitled));
     throw error;
   }
 }
 
 /** The title: one line to type, wrapping when it is long; Enter leaves it, no line breaks. */
 function TitleField({ value, onChange, readOnly }: { value: string; onChange: (value: string) => void; readOnly?: boolean }) {
+  const t = useMessages(deskWords);
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const field = ref.current;
@@ -1680,9 +1641,9 @@ function TitleField({ value, onChange, readOnly }: { value: string; onChange: (v
       rows={1}
       readOnly={readOnly}
       value={value}
-      placeholder="Название"
+      placeholder={t.title}
       maxLength={120}
-      aria-label="Название"
+      aria-label={t.title}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
@@ -1720,33 +1681,29 @@ function Hint({ text }: { text: string }) {
 }
 
 function Welcome({ onClose, perYear, partner = false }: { onClose: () => void; perYear: number | null; partner?: boolean }) {
+  const t = useMessages(deskWords);
   useEscape(onClose);
   return (
     <div className="desk-sheet-back is-center" onClick={onClose}>
-      <div className="desk-welcome" role="dialog" aria-label="Как устроена мастерская" onClick={(event) => event.stopPropagation()}>
-        <h2>Мастерская boks</h2>
-        <p className="desk-lead">Здесь ваши тексты становятся сериями Boks Series: ваш голос, рисунки редакции и строки в такт чтению.</p>
+      <div className="desk-welcome" role="dialog" aria-label={t.welcomeLabel} onClick={(event) => event.stopPropagation()}>
+        <h2>{t.welcomeTitle}</h2>
+        <p className="desk-lead">{t.welcomeLead}</p>
         <ol>
           <li>
-            <b>Текст</b>
-            <span>Добавьте готовый текст или пишите здесь. Заметки к тексту по желанию.</span>
+            <b>{t.steps.text}</b>
+            <span>{t.welcomeText}</span>
           </li>
           <li>
-            <b>Голос</b>
-            <span>Прочитайте с суфлёром или загрузите готовую запись. Без голоса бок не выходит. Рисунки делает редакция, от вас нужен только голос.</span>
+            <b>{t.steps.voice}</b>
+            <span>{t.welcomeVoice}</span>
           </li>
           <li>
-            <b>Серия</b>
-            <span>
-              {partner
-                ? "Редакция рисует серии в вашем порядке. Готовую серию вы смотрите первыми и публикуете сами. Если что-то нужно доработать "
-                : `Редакция рисует серии в вашем порядке, не чаще одной в неделю${perYear !== null ? `, до ${perYear} в год` : ""}. Готовую серию вы смотрите первыми и публикуете сами. Если что-то нужно доработать `}
-              или текст не может выйти, редакция всегда объяснит почему.
-            </span>
+            <b>{t.steps.editors}</b>
+            <span>{t.welcomeSeries(partner, perYear)}</span>
           </li>
         </ol>
         <button type="button" className="desk-btn desk-btn-red desk-wide" onClick={onClose}>
-          Понятно
+          {t.gotIt}
         </button>
       </div>
     </div>
@@ -1757,6 +1714,8 @@ const addDraftKey = "boks-desk-add-text-v1";
 
 /** Most authors arrive with finished texts: paste one and go straight to the voice. */
 function AddTextSheet({ onClose, onCreate, maxMinutes }: { onClose: () => void; onCreate: (work: Work, later?: boolean) => Promise<void>; maxMinutes?: number }) {
+  const t = useMessages(deskWords);
+  const language = useUiLanguage();
   const minutes = minutesOrDefault(maxMinutes);
   useEscape(onClose);
   // What is typed or pasted here survives a tap outside, Esc or a reload, until it is saved.
@@ -1796,34 +1755,34 @@ function AddTextSheet({ onClose, onCreate, maxMinutes }: { onClose: () => void; 
   const reason = !text.trim()
     ? ""
     : text.trim().length > maxBokCharacters
-      ? `Текст длиннее ${maxBokCharacters.toLocaleString("ru-RU")} знаков: бок столько не вмещает.`
-      : seconds > textLimitSeconds(minutes) ? tooLongNote(minutes, "text") : "";
+      ? t.tooManyCharacters(maxBokCharacters)
+      : seconds > textLimitSeconds(minutes) ? tooLongNote(minutes, "text", language) : "";
   return (
     <div className="desk-sheet-back" onClick={onClose}>
-      <div className="desk-sheet" role="dialog" aria-label="Добавить текст" onClick={(event) => event.stopPropagation()}>
+      <div className="desk-sheet" role="dialog" aria-label={t.addText} onClick={(event) => event.stopPropagation()}>
         <div className="desk-sheet-head">
-          <h3>Добавить текст</h3>
-          <button type="button" className="desk-x" onClick={onClose} aria-label="Закрыть">
+          <h3>{t.addText}</h3>
+          <button type="button" className="desk-x" onClick={onClose} aria-label={t.close}>
             ×
           </button>
         </div>
-        <input className="desk-sheet-title" value={title} placeholder="Название" maxLength={120} aria-label="Название" onChange={(event) => setTitle(event.target.value)} />
-        <div className="desk-switch" role="group" aria-label="Стихи или проза">
+        <input className="desk-sheet-title" value={title} placeholder={t.title} maxLength={120} aria-label={t.title} onChange={(event) => setTitle(event.target.value)} />
+        <div className="desk-switch" role="group" aria-label={t.formLabel}>
           {(["poem", "prose"] as const).map((item) => (
             <button key={item} type="button" className={form === item ? "is-on" : ""} onClick={() => setForm(item)}>
-              {item === "poem" ? "Стихи" : "Проза"}
+              {item === "poem" ? t.poem : t.prose}
             </button>
           ))}
         </div>
-        <textarea className="desk-paste" rows={12} value={text} aria-label="Текст" placeholder="Вставьте текст целиком. В стихах строка на строку, пустая строка между строфами." onChange={(event) => setText(event.target.value)} />
-        <p className="desk-calm">{reason || (text.trim() ? `Около ${Math.max(1, Math.round(seconds / 60))} мин чтения вслух.` : `До ${minutesWord(minutes)} чтения вслух: стихотворение целиком или фрагмент прозы.`)}</p>
+        <textarea className="desk-paste" rows={12} value={text} aria-label={t.text} placeholder={t.pastePlaceholder} onChange={(event) => setText(event.target.value)} />
+        <p className="desk-calm">{reason || (text.trim() ? t.aboutMinutes(Math.max(1, Math.round(seconds / 60))) : t.upTo(minutesWord(minutes, language)))}</p>
         <button
           type="button"
           className="desk-btn desk-btn-red"
           disabled={!!reason || !text.trim() || saving}
           onClick={() => void create(false)}
         >
-          {saving ? "Сохраняем…" : "Дальше: прочитать вслух"}
+          {saving ? t.saving : t.nextReadAloud}
         </button>
         <button
           type="button"
@@ -1831,9 +1790,9 @@ function AddTextSheet({ onClose, onCreate, maxMinutes }: { onClose: () => void; 
           disabled={!text.trim() || saving || text.trim().length > maxBokCharacters}
           onClick={() => void create(true)}
         >
-          Сохранить на потом
+          {t.saveForLater}
         </button>
-        <p className="desk-calm">Голос можно записать здесь с суфлёром или загрузить готовую запись, например из студии.</p>
+        <p className="desk-calm">{t.addFoot}</p>
       </div>
     </div>
   );
@@ -1844,6 +1803,7 @@ function AddTextSheet({ onClose, onCreate, maxMinutes }: { onClose: () => void; 
  * microphone is checked once; between texts, go on, read again or stop.
  */
 function RecordRow({ works, desk, onClose }: { works: Work[]; desk: Desk; onClose: () => void }) {
+  const t = useMessages(deskWords);
   const [list] = useState(works);
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<"recording" | "between" | "done">("recording");
@@ -1857,12 +1817,12 @@ function RecordRow({ works, desk, onClose }: { works: Work[]; desk: Desk; onClos
       <Teleprompter
         key={`${work.id}-${recorded[work.id] ?? "new"}`}
         text={work.text}
-        title={`${work.title} · ${index + 1} из ${list.length}`}
+        title={t.rowTitle(work.title, index + 1, list.length)}
         estimatedSeconds={readingSeconds(work.text, work.form)}
-        lead={index === 0 ? undefined : `Следующий текст: «${work.title}».`}
+        lead={index === 0 ? undefined : t.rowNext(work.title)}
         onCancel={() => setPhase("between")}
         onDone={(blob, seconds) => {
-          void storeTake(desk, work, blob, seconds).catch(() =>
+          void storeTake(desk, work, blob, seconds, t).catch(() =>
             setRecorded((current) => {
               const next = { ...current };
               delete next[work.id];
@@ -1877,20 +1837,18 @@ function RecordRow({ works, desk, onClose }: { works: Work[]; desk: Desk; onClos
   }
 
   return createPortal(
-    <div className="desk-prompter desk-row" role="dialog" aria-label="Чтение подряд">
+    <div className="desk-prompter desk-row" role="dialog" aria-label={t.row}>
       <header className="desk-prompter-top">
-        <span className="desk-prompter-title">Чтение подряд</span>
-        <span className="desk-prompter-count-line">
-          {done.length} из {list.length}
-        </span>
+        <span className="desk-prompter-title">{t.row}</span>
+        <span className="desk-prompter-count-line">{t.ofTotal(done.length, list.length)}</span>
         <button type="button" className="desk-prompter-close" onClick={onClose}>
-          Закрыть
+          {t.close}
         </button>
       </header>
       <div className="desk-prompter-check">
         {phase === "between" && work ? (
           <>
-            <p className="desk-prompter-lead">{recorded[work.id] !== undefined ? `«${work.title}» записан, ${duration(recorded[work.id])}.` : `«${work.title}» пропущен.`}</p>
+            <p className="desk-prompter-lead">{recorded[work.id] !== undefined ? t.rowRecorded(work.title, duration(recorded[work.id])) : t.rowSkipped(work.title)}</p>
             <div className="desk-row-actions">
               {next ? (
                 <button
@@ -1901,25 +1859,25 @@ function RecordRow({ works, desk, onClose }: { works: Work[]; desk: Desk; onClos
                     setPhase("recording");
                   }}
                 >
-                  Дальше: «{next.title}»
+                  {t.rowGoOn(next.title)}
                 </button>
               ) : (
                 <button type="button" className="desk-btn desk-btn-red" onClick={() => setPhase("done")}>
-                  Это был последний
+                  {t.lastOne}
                 </button>
               )}
               <button type="button" className="desk-row-secondary" onClick={() => setPhase("recording")}>
-                Записать ещё раз
+                {t.recordAgain}
               </button>
               <button type="button" className="desk-row-secondary" onClick={() => setPhase("done")}>
-                Закончить
+                {t.finish}
               </button>
             </div>
           </>
         ) : (
           <>
-            <p className="desk-prompter-lead">{done.length ? `Записано: ${texts(done.length)}.` : "Ничего не записано."}</p>
-            {done.length ? <p className="desk-prompter-hint">Отдать их редакции? Порядок потом можно поменять.</p> : null}
+            <p className="desk-prompter-lead">{done.length ? t.rowDone(done.length) : t.rowNothing}</p>
+            {done.length ? <p className="desk-prompter-hint">{t.rowGive}</p> : null}
             <div className="desk-row-actions">
               {done.length ? (
                 <button
@@ -1930,11 +1888,11 @@ function RecordRow({ works, desk, onClose }: { works: Work[]; desk: Desk; onClos
                     onClose();
                   }}
                 >
-                  Отдать в работу
+                  {t.sendToEditors}
                 </button>
               ) : null}
               <button type="button" className="desk-row-secondary" onClick={onClose}>
-                {done.length ? "Пока нет" : "Закрыть"}
+                {done.length ? t.notYet : t.close}
               </button>
             </div>
           </>
@@ -1947,7 +1905,8 @@ function RecordRow({ works, desk, onClose }: { works: Work[]; desk: Desk; onClos
 
 function SupportSheet({ desk, onClose }: { desk: Desk; onClose: () => void }) {
   useEscape(onClose);
-  const [kind, setKind] = useState("Вопрос");
+  const t = useMessages(deskWords);
+  const [kind, setKind] = useState<keyof DeskWords["supportKinds"]>("question");
   const [text, setText] = useState("");
   const [messages, setMessages] = useState<SpaceMessage[] | null>(null);
   const [sending, setSending] = useState(false);
@@ -1971,11 +1930,11 @@ function SupportSheet({ desk, onClose }: { desk: Desk; onClose: () => void }) {
     if (!body || sending) return;
     setSending(true);
     try {
-      const page = await sendMyMessage(`${kind}: ${body}`);
+      const page = await sendMyMessage(`${t.supportKinds[kind]}: ${body}`);
       setMessages(page.messages ?? []);
       setText("");
     } catch (error) {
-      desk.fail(error, "Сообщение не ушло. Попробуйте ещё раз.");
+      desk.fail(error, t.messageFailed);
     } finally {
       setSending(false);
     }
@@ -1983,31 +1942,31 @@ function SupportSheet({ desk, onClose }: { desk: Desk; onClose: () => void }) {
   const shown = [...(messages ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-40);
   return (
     <div className="desk-sheet-back" onClick={onClose}>
-      <div className="desk-sheet" role="dialog" aria-label="Написать редакции" onClick={(event) => event.stopPropagation()}>
+      <div className="desk-sheet" role="dialog" aria-label={t.writeEditors} onClick={(event) => event.stopPropagation()}>
         <div className="desk-sheet-head">
-          <h3>Написать редакции</h3>
-          <button type="button" className="desk-x" onClick={onClose} aria-label="Закрыть">
+          <h3>{t.writeEditors}</h3>
+          <button type="button" className="desk-x" onClick={onClose} aria-label={t.close}>
             ×
           </button>
         </div>
-        <p className="desk-calm">Вопросы, неполадки, предложения. Отвечаем в течение дня, ответ появится здесь же.</p>
-        {messages === null ? <p className="desk-calm">Загружаем переписку…</p> : null}
-        {messages?.length === 0 ? <p className="desk-calm">Пока сообщений нет.</p> : null}
+        <p className="desk-calm">{t.supportLead}</p>
+        {messages === null ? <p className="desk-calm">{t.loadingThread}</p> : null}
+        {messages?.length === 0 ? <p className="desk-calm">{t.noMessages}</p> : null}
         <div className="desk-thread-list">
           {shown.map((item) => (
             <div key={item.id} className={`desk-msg ${item.fromAuthor ? "is-me" : ""}`}>
               <small>
-                {item.fromAuthor ? "Вы" : "Редакция"} · {when(item.createdAt)}
-                {item.workTitle ? ` · «${item.workTitle}»` : ""}
+                {item.fromAuthor ? t.you : t.editors} · {t.when(item.createdAt)}
+                {item.workTitle ? ` · ${t.quote(item.workTitle)}` : ""}
               </small>
               <p>{item.body}</p>
             </div>
           ))}
         </div>
         <div className="desk-chips">
-          {["Вопрос", "Что-то не работает", "Предложение"].map((item) => (
+          {(Object.keys(t.supportKinds) as (keyof DeskWords["supportKinds"])[]).map((item) => (
             <button key={item} type="button" className={kind === item ? "is-on" : ""} onClick={() => setKind(item)}>
-              {item}
+              {t.supportKinds[item]}
             </button>
           ))}
         </div>
@@ -2018,11 +1977,11 @@ function SupportSheet({ desk, onClose }: { desk: Desk; onClose: () => void }) {
             void send();
           }}
         >
-          <textarea rows={3} value={text} maxLength={4000} aria-label="Сообщение" onChange={(event) => setText(event.target.value)} placeholder="Напишите, мы ответим здесь же" />
+          <textarea rows={3} value={text} maxLength={4000} aria-label={t.message} onChange={(event) => setText(event.target.value)} placeholder={t.messagePlaceholder} />
           <div className="desk-compose-row">
-            <span className="desk-calm">{text.length > 3500 ? `${text.length} из 4000` : ""}</span>
+            <span className="desk-calm">{text.length > 3500 ? t.ofTotal(text.length, 4000) : ""}</span>
             <button type="submit" className="desk-btn desk-btn-ink" disabled={!text.trim() || sending}>
-              {sending ? "Отправляем…" : "Отправить"}
+              {sending ? t.sending : t.send}
             </button>
           </div>
         </form>

@@ -4,8 +4,35 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/boks/supabase-client";
 import { readableBoksError } from "@/lib/boks/errors";
 import { maxMusicCredit, musicCreditNames } from "@/lib/boks/music-credit";
+import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
+import { defineMessages } from "@/lib/i18n/messages";
 
 type Saving = "idle" | "saving" | "saved" | "failed";
+
+const words = defineMessages(
+  {
+    failed: "Could not save. Try again.",
+    music: "Music",
+    optional: "optional",
+    saving: "Saving…",
+    saved: "Saved",
+    placeholder: "For example: J. Smith, A. Jones",
+    readersSee: (names: string) => `Readers will see under your name: “Music: ${names}”.`,
+    note: "If there is music in the Series, name its authors: one or several, however you like to name them. The line appears under your name.",
+  },
+  {
+    ru: {
+      failed: "Не получилось сохранить. Попробуйте ещё раз.",
+      music: "Музыка",
+      optional: "необязательно",
+      saving: "Сохраняем…",
+      saved: "Сохранено",
+      placeholder: "Например: Л. Булдыгин, В. Рвачев",
+      readersSee: (names: string) => `Читатели увидят под вашим именем: «Музыка: ${names}».`,
+      note: "Если в серии звучит музыка, напишите её авторов: одного или нескольких, как хотите их назвать. Строка появится под вашим именем.",
+    },
+  }
+);
 
 /**
  * «Музыка»: who made the music in the piece's Series, optional
@@ -15,6 +42,8 @@ type Saving = "idle" | "saving" | "saved" | "failed";
  * queue or publishing, and can be added after the Series is out.
  */
 export function MusicCreditField({ bokId, compact = false }: { bokId: string; compact?: boolean }) {
+  const t = useMessages(words);
+  const language = useUiLanguage();
   const [value, setValue] = useState("");
   const [loadedFor, setLoadedFor] = useState("");
   const loaded = loadedFor === bokId;
@@ -43,7 +72,7 @@ export function MusicCreditField({ bokId, compact = false }: { bokId: string; co
     const { error } = await supabase.rpc("set_my_bok_music", { p_bok_id: bokId, p_music: music });
     if (error) {
       setSaving("failed");
-      setProblem(readableBoksError(error, "Не получилось сохранить. Попробуйте ещё раз.", "ru"));
+      setProblem(readableBoksError(error, t.failed, language));
       return;
     }
     saved.current = music;
@@ -55,15 +84,15 @@ export function MusicCreditField({ bokId, compact = false }: { bokId: string; co
   return (
     <label className={`desk-music${compact ? " is-compact" : ""}`}>
       <span className="desk-music-head">
-        <b>Музыка</b>
-        <small>необязательно</small>
-        {saving === "saving" ? <small className="desk-music-state">Сохраняем…</small> : saving === "saved" ? <small className="desk-music-state">Сохранено</small> : null}
+        <b>{t.music}</b>
+        <small>{t.optional}</small>
+        {saving === "saving" ? <small className="desk-music-state">{t.saving}</small> : saving === "saved" ? <small className="desk-music-state">{t.saved}</small> : null}
       </span>
       <input
         value={value}
         disabled={!loaded}
         maxLength={maxMusicCredit}
-        placeholder="Например: Л. Булдыгин, В. Рвачев"
+        placeholder={t.placeholder}
         aria-describedby={`desk-music-note-${bokId}`}
         onChange={(event) => {
           setValue(event.target.value);
@@ -81,8 +110,8 @@ export function MusicCreditField({ bokId, compact = false }: { bokId: string; co
         {problem
           ? problem
           : names
-            ? `Читатели увидят под вашим именем: «Музыка: ${names}».`
-            : "Если в серии звучит музыка, напишите её авторов: одного или нескольких, как хотите их назвать. Строка появится под вашим именем."}
+            ? t.readersSee(names)
+            : t.note}
       </small>
     </label>
   );

@@ -11,6 +11,9 @@
  * (`20261202140000_boks_short_format.sql`, `boks_short_format_gate`).
  */
 
+import { defineMessages, plural } from "@/lib/i18n/messages";
+import type { UiLanguage } from "@/lib/i18n/ui-language";
+
 export const defaultMaxMinutes = 5;
 
 /** What Studio offers: the default and the two longer allowances. */
@@ -31,13 +34,29 @@ export const recordingLimitMs = (minutes: number) => (minutes * 60 + recordingGr
 /** The longest estimated reading (`readingSeconds`) accepted under a limit of `minutes`. */
 export const textLimitSeconds = (minutes: number) => Math.round(minutes * 60 * textGrace);
 
-/** «5 минут», «10 минут», «15 минут». */
-export const minutesWord = (minutes: number) => `${minutes} минут`;
+const words = defineMessages(
+  {
+    minutes: (minutes: number) => `${minutes} ${plural("en", minutes, { one: "minute", other: "minutes" })}`,
+    tooLong: (limit: string, what: "text" | "recording") =>
+      what === "recording"
+        ? `The recording is longer than ${limit}. A boks Series lasts up to ${limit}: read a passage. If you need a longer one, write to the editors.`
+        : `The text takes longer than ${limit} to read aloud. A boks Series lasts up to ${limit}: keep the passage you want heard. If you need a longer one, write to the editors.`,
+  },
+  {
+    ru: {
+      minutes: (minutes: number) => `${minutes} минут`,
+      tooLong: (limit: string, what: "text" | "recording") =>
+        what === "recording"
+          ? `Запись длиннее ${limit}. Серия boks длится до ${limit}: прочитайте фрагмент. Если нужен выпуск длиннее, напишите редакции.`
+          : `Текст длиннее ${limit} чтения. Серия boks длится до ${limit}: оставьте фрагмент, который хочется услышать. Если нужен выпуск длиннее, напишите редакции.`,
+    },
+  }
+);
+
+/** «5 минут», «10 минут», «15 минут»; "5 minutes" in English. Studio's words are Russian, hence the default. */
+export const minutesWord = (minutes: number, language: UiLanguage = "ru") => words[language].minutes(minutes);
 
 /** What the author reads when a piece is longer than its limit. */
-export function tooLongNote(minutes: number, what: "text" | "recording") {
-  const limit = minutesWord(minutes);
-  return what === "recording"
-    ? `Запись длиннее ${limit}. Серия boks длится до ${limit}: прочитайте фрагмент. Если нужен выпуск длиннее, напишите редакции.`
-    : `Текст длиннее ${limit} чтения. Серия boks длится до ${limit}: оставьте фрагмент, который хочется услышать. Если нужен выпуск длиннее, напишите редакции.`;
+export function tooLongNote(minutes: number, what: "text" | "recording", language: UiLanguage = "ru") {
+  return words[language].tooLong(minutesWord(minutes, language), what);
 }

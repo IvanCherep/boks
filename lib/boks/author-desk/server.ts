@@ -6,16 +6,18 @@ import { deleteOwnDraft, saveOwnBok } from "@/components/boks/author-cabinet/com
 import { chooseTake, deleteTake, loadTakes, takeUrl, uploadTake, withdrawMySentBok } from "@/components/boks/author-cabinet/voice-data";
 import { publishMyAuthorSpace, requestSpaceChanges, sendMyMessage } from "@/components/boks/author-spaces/data";
 import { isWorkshopClosed, notesProblem } from "./server-rules";
+import { defineMessages } from "@/lib/i18n/messages";
+import { deviceLanguages, readUiLanguagePreference, resolveUiLanguage, type UiLanguage } from "@/lib/i18n/ui-language";
 
 /**
  * The Workshop's server client (`docs/workshop-server.md`): its own three
  * calls and thin wrappers of the cabinet's, all failing with one error type
- * that carries a Russian message for the author.
+ * that carries a message for the author in the page's interface language.
  */
 
 export class WorkshopError extends Error {
   constructor(
-    /** For the author, in Russian (`lib/boks/errors.ts`). */
+    /** For the author, in the interface language (`lib/boks/errors.ts`). */
     message: string,
     /** The database's errcode when there is one (`42501` for a refusal). */
     readonly code: string | null,
@@ -28,12 +30,22 @@ export class WorkshopError extends Error {
   }
 }
 
-const fallback = "Не получилось. Попробуйте ещё раз.";
+const words = defineMessages(
+  { failed: "That didn’t work. Try again.", unreachable: "Could not reach boks." },
+  { ru: { failed: "Не получилось. Попробуйте ещё раз.", unreachable: "Не удалось связаться с boks." } }
+);
+
+/** The interface language this page shows, read outside React (English on the server). */
+function pageLanguage(): UiLanguage {
+  if (typeof window === "undefined") return "en";
+  return resolveUiLanguage(readUiLanguagePreference(), deviceLanguages());
+}
 
 function asWorkshopError(error: unknown) {
   if (error instanceof WorkshopError) return error;
   const code = (error as { code?: string } | null)?.code ?? null;
-  return new WorkshopError(readableBoksError(error, fallback, "ru"), code, isWorkshopClosed(error), error);
+  const language = pageLanguage();
+  return new WorkshopError(readableBoksError(error, words[language].failed, language), code, isWorkshopClosed(error), error);
 }
 
 /** Runs a call, turning any failure into a `WorkshopError`. */
@@ -46,7 +58,7 @@ export async function workshopCall<T>(run: () => Promise<T>): Promise<T> {
 }
 
 async function rpc<T>(name: string, args: Record<string, unknown> = {}) {
-  if (!supabase) throw new WorkshopError("Не удалось связаться с boks.", null, false, null);
+  if (!supabase) throw new WorkshopError(words[pageLanguage()].unreachable, null, false, null);
   const result = await supabase.rpc(name, args);
   if (result.error) throw asWorkshopError(result.error);
   return result.data as T;

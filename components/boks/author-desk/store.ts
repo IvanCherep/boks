@@ -12,15 +12,86 @@ import { voiceFingerprint, voiceLimits, type VoiceTakes } from "@/lib/boks/autho
 import { readableBoksError } from "@/lib/boks/errors";
 import { supabase } from "@/lib/boks/supabase-client";
 import { maxBokCharacters } from "@/lib/boks/contracts";
-import { defaultMaxMinutes, recordingLimitMs, tooLongNote } from "@/lib/boks/author/length";
+import { recordingLimitMs, tooLongNote } from "@/lib/boks/author/length";
+import { useUiLanguage } from "@/components/boks/ui-language";
+import { defineMessages } from "@/lib/i18n/messages";
+import { intlLocale } from "@/lib/i18n/locale";
+import type { UiLanguage } from "@/lib/i18n/ui-language";
 
 /**
  * The Workshop's state, on the server (`docs/workshop-server.md`): the
  * author's pieces come from `get_my_workshop()` and every change goes back
  * through the cabinet's own calls. The page answers at once; writes follow in
  * the background, text a moment after typing stops. A failed write says so in
- * Russian and the page reloads what the server has.
+ * the interface language and the page reloads what the server has.
  */
+
+const words = defineMessages(
+  {
+    saveFailed: "Could not save. Check your connection and try again.",
+    offline: "No internet connection. Everything you write is kept in this browser and saves itself when the connection is back.",
+    loadFailed: "Could not load the Workshop. Reload the page.",
+    tooLong: (limit: string) => `The text is longer than a bok can hold (${limit} characters). Shorten it and it will save.`,
+    addFailed: "Could not save the text. Check your connection and try again.",
+    enqueueFailed: "Could not send to the editors. Try again.",
+    dequeueFailed: "Could not withdraw. The editors may have started work on the text already.",
+    reorderFailed: "Could not save the order. Try again.",
+    notReady: "The Series isn’t ready to publish yet. Reload the page.",
+    publishFailed: "Could not publish. Try again.",
+    notAllReady: "Not every Series is ready to publish. Reload the page.",
+    openFailed: "Could not open the page. Try again.",
+    fixFailed: "Could not send the request. Try again.",
+    messageFailed: "The message didn’t go through. Try again.",
+    untitled: "Untitled",
+    titled: (title: string, text: string) => `“${title}”: ${text}`,
+    deleteFailed: "Could not delete the draft.",
+    notAudio: "This isn’t an audio file. Use mp3, m4a, wav, ogg or webm.",
+    tooBig: (mb: number) => `The file is larger than ${mb} MB. Save the recording as mp3 or m4a to make it smaller.`,
+    emptyFile: "The file is empty or damaged.",
+    tooShort: "The recording is too short.",
+    tooManyTakes: (n: number) => `You can keep up to ${n} recordings. Delete one and record again.`,
+    uploadFailed: "The recording did not upload. Check your connection and try again.",
+    deleteTakeFailed: "Could not delete the recording.",
+  },
+  {
+    ru: {
+      saveFailed: "Не получилось сохранить. Проверьте интернет и попробуйте ещё раз.",
+      offline: "Нет связи с интернетом. Всё, что вы пишете, хранится в этом браузере и сохранится само, когда связь вернётся.",
+      loadFailed: "Не получилось загрузить мастерскую. Обновите страницу.",
+      tooLong: (limit: string) => `Текст длиннее, чем помещается в бок (${limit} знаков). Сократите его, и он сохранится.`,
+      addFailed: "Не получилось сохранить текст. Проверьте интернет и попробуйте ещё раз.",
+      enqueueFailed: "Не получилось отправить в редакцию. Попробуйте ещё раз.",
+      dequeueFailed: "Не получилось отозвать. Возможно, редакция уже взяла текст в работу.",
+      reorderFailed: "Не получилось сохранить порядок. Попробуйте ещё раз.",
+      notReady: "Серия ещё не готова к публикации. Обновите страницу.",
+      publishFailed: "Не получилось опубликовать. Попробуйте ещё раз.",
+      notAllReady: "Не все серии готовы к публикации. Обновите страницу.",
+      openFailed: "Не получилось открыть страницу. Попробуйте ещё раз.",
+      fixFailed: "Не получилось отправить просьбу. Попробуйте ещё раз.",
+      messageFailed: "Сообщение не ушло. Попробуйте ещё раз.",
+      untitled: "Без названия",
+      titled: (title: string, text: string) => `«${title}»: ${text}`,
+      deleteFailed: "Не получилось удалить черновик.",
+      notAudio: "Это не аудиофайл. Подойдут mp3, m4a, wav, ogg или webm.",
+      tooBig: (mb: number) => `Файл больше ${mb} МБ. Сохраните запись в mp3 или m4a: так она станет меньше.`,
+      emptyFile: "Файл пустой или повреждён.",
+      tooShort: "Запись слишком короткая.",
+      tooManyTakes: (n: number) => `Можно хранить до ${n} записей. Удалите лишнюю и запишите снова.`,
+      uploadFailed: "Запись не загрузилась. Проверьте интернет и попробуйте ещё раз.",
+      deleteTakeFailed: "Не получилось удалить запись.",
+    },
+  }
+);
+
+/** The words of this page's language, read inside callbacks that outlive a render. */
+function useWords() {
+  const language = useUiLanguage();
+  const ref = useRef({ language, t: words[language] });
+  useEffect(() => {
+    ref.current = { language, t: words[language] };
+  }, [language]);
+  return ref;
+}
 
 export type DeskState = {
   works: Work[];
@@ -120,18 +191,21 @@ export function useDesk() {
   const busyRef = useRef<Record<string, boolean>>({});
   const timers = useRef<Record<string, number>>({});
   const pendingText = useRef<Record<string, () => Promise<void>>>({});
+  const said = useWords();
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
-  const fail = useCallback((error: unknown, fallback = "Не получилось сохранить. Проверьте интернет и попробуйте ещё раз.") => {
+  const fail = useCallback((error: unknown, fallback?: string) => {
+    const { language, t } = said.current;
     if (error && offlineError(error)) {
-      setProblem("Нет связи с интернетом. Всё, что вы пишете, хранится в этом браузере и сохранится само, когда связь вернётся.");
+      setProblem(t.offline);
       return;
     }
-    setProblem(error ? readableBoksError(error, fallback, "ru") : fallback);
-  }, []);
+    const message = fallback ?? t.saveFailed;
+    setProblem(error ? readableBoksError(error, message, language) : message);
+  }, [said]);
   /** Texts kept in this browser that the next load puts back and sends again. */
   const restore = useRef<string[]>([]);
 
@@ -180,9 +254,9 @@ export function useDesk() {
     } catch (error) {
       const kind = classify(error);
       setStatus(kind);
-      if (kind === "error") fail(error, "Не получилось загрузить мастерскую. Обновите страницу.");
+      if (kind === "error") fail(error, said.current.t.loadFailed);
     }
-  }, [fail]);
+  }, [fail, said]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0);
@@ -282,7 +356,7 @@ export function useDesk() {
           delete pendingText.current[id];
           const latest = stateRef.current?.works.find((work) => work.id === id) ?? after;
           if (latest.text.trim().length > maxBokCharacters) {
-            setProblem(`Текст длиннее, чем помещается в бок (${maxBokCharacters.toLocaleString("ru-RU")} знаков). Сократите его, и он сохранится.`);
+            setProblem(said.current.t.tooLong(maxBokCharacters.toLocaleString(intlLocale(said.current.language))));
             return;
           }
           if (!latest.text.trim()) return;
@@ -321,7 +395,7 @@ export function useDesk() {
         }, "shelved" in meta ? 0 : metaDelay);
       }
     },
-    [fail, local, refresh]
+    [fail, local, refresh, said]
   );
 
   /** A new piece: saved as a draft at once, so it exists on the server before anything else. */
@@ -342,13 +416,13 @@ export function useDesk() {
         if (work.shelved) meta.shelved = true;
         if (Object.keys(meta).length) await saveMeta(id, meta);
       } catch (error) {
-        fail(error, "Не получилось сохранить текст. Проверьте интернет и попробуйте ещё раз.");
+        fail(error, said.current.t.addFailed);
         setState((current) => current && { ...current, works: current.works.filter((item) => item.id !== id) });
         throw error;
       }
       return created;
     },
-    [fail]
+    [fail, said]
   );
 
   /** «Отдать в работу»: the latest text is saved, then the piece goes to the editors with its voice. */
@@ -362,13 +436,13 @@ export function useDesk() {
         await saveOwnBok({ bokId: id, title: work.title.trim(), text: work.text, publish: true, cover: null, coverByTeam: true });
         await refresh();
       } catch (error) {
-        fail(error, "Не получилось отправить в редакцию. Попробуйте ещё раз.");
+        fail(error, said.current.t.enqueueFailed);
         await refresh();
       } finally {
         mark(id, false);
       }
     },
-    [fail, flush, refresh]
+    [fail, flush, refresh, said]
   );
 
   /** «Отозвать»: back to the drafts while the editors have not taken it. */
@@ -379,13 +453,13 @@ export function useDesk() {
       try {
         await withdrawMySentBok(id);
       } catch (error) {
-        fail(error, "Не получилось отозвать. Возможно, редакция уже взяла текст в работу.");
+        fail(error, said.current.t.dequeueFailed);
       } finally {
         mark(id, false);
         await refresh();
       }
     },
-    [fail, refresh]
+    [fail, refresh, said]
   );
 
   const reorder = useCallback(
@@ -396,11 +470,11 @@ export function useDesk() {
       try {
         await setQueueOrder(next);
       } catch (error) {
-        fail(error, "Не получилось сохранить порядок. Попробуйте ещё раз.");
+        fail(error, said.current.t.reorderFailed);
         await refresh();
       }
     },
-    [fail, refresh]
+    [fail, refresh, said]
   );
   const move = useCallback((id: string, index: number) => void reorder(moveInQueue(stateRef.current?.queue ?? [], id, index)), [reorder]);
   const shift = useCallback((id: string, step: -1 | 1) => void reorder(shiftInQueue(stateRef.current?.queue ?? [], id, step)), [reorder]);
@@ -411,7 +485,7 @@ export function useDesk() {
       const current = stateRef.current;
       const link = current?.series[id];
       if (!current || !link?.workId || !link.revision) {
-        setProblem("Серия ещё не готова к публикации. Обновите страницу.");
+        setProblem(said.current.t.notReady);
         return;
       }
       if (busyRef.current[id]) return;
@@ -424,13 +498,13 @@ export function useDesk() {
           requestId: crypto.randomUUID(),
         });
       } catch (error) {
-        fail(error, "Не получилось опубликовать. Попробуйте ещё раз.");
+        fail(error, said.current.t.publishFailed);
       } finally {
         mark(id, false);
         await refresh();
       }
     },
-    [fail, refresh]
+    [fail, refresh, said]
   );
 
   /**
@@ -444,7 +518,7 @@ export function useDesk() {
       if (!current || !ids.length) return;
       const items = ids.map((id) => current.series[id]).filter((link) => link?.workId && link.revision);
       if (items.length !== ids.length) {
-        setProblem("Не все серии готовы к публикации. Обновите страницу.");
+        setProblem(said.current.t.notAllReady);
         return;
       }
       if (ids.some((id) => busyRef.current[id])) return;
@@ -457,13 +531,13 @@ export function useDesk() {
           requestId: crypto.randomUUID(),
         });
       } catch (error) {
-        fail(error, "Не получилось открыть страницу. Попробуйте ещё раз.");
+        fail(error, said.current.t.openFailed);
       } finally {
         ids.forEach((id) => mark(id, false));
         await refresh();
       }
     },
-    [fail, refresh]
+    [fail, refresh, said]
   );
 
   /** «Попросить исправить» a Series the editors sent. */
@@ -475,13 +549,13 @@ export function useDesk() {
       try {
         await requestSpaceChanges(link.workId, note);
       } catch (error) {
-        fail(error, "Не получилось отправить просьбу. Попробуйте ещё раз.");
+        fail(error, said.current.t.fixFailed);
       } finally {
         mark(id, false);
         await refresh();
       }
     },
-    [fail, refresh]
+    [fail, refresh, said]
   );
 
   /** A note to the editors about one text, through the page's conversation. */
@@ -491,12 +565,13 @@ export function useDesk() {
       const link = stateRef.current?.series[id];
       local(id, (current) => ({ ...current, editors: { ...current.editors, notes: [...current.editors.notes, { from: "author", text, at: new Date().toISOString() }] } }));
       try {
-        await sendMyMessage(link?.workId ? text : `«${work?.title || "Без названия"}»: ${text}`, link?.workId ?? null);
+        const t = said.current.t;
+        await sendMyMessage(link?.workId ? text : t.titled(work?.title || t.untitled, text), link?.workId ?? null);
       } catch (error) {
-        fail(error, "Сообщение не ушло. Попробуйте ещё раз.");
+        fail(error, said.current.t.messageFailed);
       }
     },
-    [fail, local]
+    [fail, local, said]
   );
 
   const removeDraft = useCallback(
@@ -509,12 +584,12 @@ export function useDesk() {
       try {
         await deleteOwnDraft(id);
       } catch (error) {
-        fail(error, "Не получилось удалить черновик.");
+        fail(error, said.current.t.deleteFailed);
       } finally {
         await refresh();
       }
     },
-    [fail, refresh]
+    [fail, refresh, said]
   );
 
   /** After a recording is added, chosen or deleted: the list's view of the chosen one follows. */
@@ -644,16 +719,17 @@ export type Desk = ReturnType<typeof useDesk>;
 export const audioTypes = /^audio\/(mpeg|mp3|mp4|x-m4a|aac|wav|x-wav|wave|ogg|webm)$/;
 
 /** What is wrong with a file before it is sent, in the author's words; null when it is fine. */
-export function fileProblem(file: File) {
-  if (!audioTypes.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg|oga|webm)$/i.test(file.name)) return "Это не аудиофайл. Подойдут mp3, m4a, wav, ogg или webm.";
-  if (file.size > voiceLimits.takeBytes) return `Файл больше ${Math.round(voiceLimits.takeBytes / 1024 / 1024)} МБ. Сохраните запись в mp3 или m4a: так она станет меньше.`;
-  if (file.size < 1024) return "Файл пустой или повреждён.";
+export function fileProblem(file: File, language: UiLanguage) {
+  const t = words[language];
+  if (!audioTypes.test(file.type) && !/\.(mp3|m4a|aac|wav|ogg|oga|webm)$/i.test(file.name)) return t.notAudio;
+  if (file.size > voiceLimits.takeBytes) return t.tooBig(Math.round(voiceLimits.takeBytes / 1024 / 1024));
+  if (file.size < 1024) return t.emptyFile;
   return null;
 }
 
-export function durationProblem(ms: number, minutes: number = defaultMaxMinutes) {
-  if (ms && ms > Math.min(voiceLimits.takeMs, recordingLimitMs(minutes))) return tooLongNote(minutes, "recording");
-  if (ms && ms < voiceLimits.minTakeMs) return "Запись слишком короткая.";
+export function durationProblem(ms: number, minutes: number, language: UiLanguage) {
+  if (ms && ms > Math.min(voiceLimits.takeMs, recordingLimitMs(minutes))) return tooLongNote(minutes, "recording", language);
+  if (ms && ms < voiceLimits.minTakeMs) return words[language].tooShort;
   return null;
 }
 
@@ -665,6 +741,7 @@ export function useTakes(desk: Desk, work: Work) {
   const [uploading, setUploading] = useState<string | null>(null);
   const made = useRef<string[]>([]);
   const { voiceChanged, fail, flush } = desk;
+  const t = words[useUiLanguage()];
 
   const apply = useCallback(
     async (next: VoiceTakes) => {
@@ -707,10 +784,10 @@ export function useTakes(desk: Desk, work: Work) {
 
   const add = async (blob: Blob, seconds: number, source: "teleprompter" | "upload", name?: string) => {
     if ((takes?.takes.length ?? 0) >= voiceLimits.takes) {
-      fail(null, `Можно хранить до ${voiceLimits.takes} записей. Удалите лишнюю и запишите снова.`);
+      fail(null, t.tooManyTakes(voiceLimits.takes));
       return;
     }
-    setUploading(name ?? "запись");
+    setUploading(name ?? "recording");
     try {
       await flush(work.id);
       const fingerprint = await voiceFingerprint(latestText());
@@ -726,7 +803,7 @@ export function useTakes(desk: Desk, work: Work) {
         setUrls((current) => ({ ...current, [added.file]: url }));
       }
     } catch (error) {
-      fail(error, "Запись не загрузилась. Проверьте интернет и попробуйте ещё раз.");
+      fail(error, t.uploadFailed);
     } finally {
       setUploading(null);
     }
@@ -745,7 +822,7 @@ export function useTakes(desk: Desk, work: Work) {
       const fingerprint = await voiceFingerprint(latestText());
       await apply(await deleteTake(work.id, file, fingerprint));
     } catch (error) {
-      fail(error, "Не получилось удалить запись.");
+      fail(error, t.deleteTakeFailed);
     }
   };
 

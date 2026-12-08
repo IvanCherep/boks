@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { minutesWord, tooLongNote } from "./length";
 import { daysToPay, gostPaymentQr, legalHref, legalVersionLabel, legalKindFromSlug, legalNameProblem, paymentPurpose, paymentQr, phoneLabel, requisitesQr, rub, ruDate } from "./agreement";
 
 const details = {
@@ -67,3 +68,24 @@ describe("author agreement", () => {
     expect(legalKindFromSlug("nope")).toBeNull();
   });
 });
+
+describe("in English", () => {
+  it("keeps rubles and writes numbers and dates the American way", () => {
+    expect(rub(30000, "en")).toBe("30,000 ₽");
+    expect(ruDate("2026-12-23", "en")).toBe("December 23, 2026");
+    expect(legalVersionLabel("2026-12-01.2", "en")).toBe("December 1, 2026, edition 2");
+  });
+
+  it("asks for the full name in English, by the same rule", () => {
+    expect(legalNameProblem("", "en")).toBe("Write your full legal name.");
+    expect(legalNameProblem("Anna Smith", "en")).toBe("");
+    expect(legalNameProblem("Anna", "en")).toBe("As in your passport: first and last name, letters only.");
+  });
+
+  it("says the length limit in English", () => {
+    expect(minutesWord(5, "en")).toBe("5 minutes");
+    expect(minutesWord(5)).toBe("5 минут");
+    expect(tooLongNote(5, "recording", "en")).toMatch(/^The recording is longer than 5 minutes\./);
+  });
+});
+
