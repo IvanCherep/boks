@@ -50,7 +50,10 @@ values it had before.
 
 Every field where an author or the team writes a bok's text has a «Курсив»
 button with a one-line hint (`components/boks/italic-editing.tsx`): select
-words and press it, or ⌘I / Ctrl+I; pressing it again takes the mark off. A
+words and press it; pressing it again takes the mark off. On a computer ⌘I
+(Mac) or Ctrl+I does the same. The hint never names a key, because authors
+write from phones too; the shortcut is only in the button's tooltip, in the
+computer's own words. A
 paste from Word, Google Docs or a web page keeps the document's italics: the
 plain-text paste is kept as it is (lines and stanzas exactly as before) and the
 italic words found in the HTML are marked. An uploaded `.docx` keeps them too

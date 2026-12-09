@@ -20,12 +20,12 @@ import { useMessages } from "@/components/boks/ui-language";
 const italicWords = defineMessages(
   {
     button: "Italic",
-    hint: "Select words and press «Italic» (⌘I). In the text they look like *this*; readers see italics.",
+    hint: "Select words and press «Italic». In the field they get asterisks; readers see italics.",
   },
   {
     ru: {
       button: "Курсив",
-      hint: "Выделите слова и нажмите «Курсив» (⌘I). В поле они выглядят так: *вот так*, читатель видит курсив.",
+      hint: "Выделите слова и нажмите «Курсив». В поле они встанут в звёздочки, читатель увидит курсив.",
     },
   },
 );
@@ -108,6 +108,13 @@ export function useItalicField(setValue: (next: string) => void, fieldRef?: RefO
 /** The «Курсив» button and its one-line hint, for over or under a text field. */
 export function ItalicButton({ onToggle, className = "" }: { onToggle: () => void; className?: string }) {
   const words = useMessages(italicWords);
+  // The shortcut is named only in the tooltip, which only a mouse ever shows,
+  // and in that computer's own words; a phone gets the button alone.
+  const [shortcut, setShortcut] = useState("");
+  const nameShortcut = () => {
+    if (shortcut) return;
+    setShortcut(/Mac/i.test(navigator.platform || navigator.userAgent) ? "⌘I" : "Ctrl+I");
+  };
   return (
     <div className={`italic-tool ${className}`}>
       <button
@@ -115,8 +122,10 @@ export function ItalicButton({ onToggle, className = "" }: { onToggle: () => voi
         className="italic-tool__button"
         // Keep the selection in the field: a click would otherwise take the focus.
         onMouseDown={(event) => event.preventDefault()}
+        onMouseEnter={nameShortcut}
         onClick={onToggle}
-        title={words.hint}
+        title={shortcut || undefined}
+        aria-keyshortcuts={shortcut ? (shortcut === "⌘I" ? "Meta+I" : "Control+I") : undefined}
       >
         <em>{words.button}</em>
       </button>
