@@ -7,6 +7,7 @@ import { currentAccessToken } from "@/components/boks/supabase-browser-data";
 import { supabase } from "@/lib/boks/supabase-client";
 import { readableBoksError } from "@/lib/boks/errors";
 import { voiceLimits } from "@/lib/boks/author/voice/rules";
+import { ItalicButton, useItalicField } from "@/components/boks/italic-editing";
 
 /*
  * «Тексты для кабинета» (`docs/author-agreements.md`, "The way in"): the works
@@ -106,6 +107,7 @@ export function SpaceSeedsPanel({ spaceId, owned }: { spaceId: string; owned: bo
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
+  const { attach: italicAttach, onPaste: italicPaste, onKeyDown: italicKeyDown, toggle: italicToggle } = useItalicField(setText);
   const [form, setForm] = useState<"poem" | "prose">("poem");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -209,7 +211,8 @@ export function SpaceSeedsPanel({ spaceId, owned }: { spaceId: string; owned: bo
           <Input value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} placeholder="Без названия — назовём по первой строке" />
         </label>
         <label className="aag-field">Текст
-          <textarea className="aseed-text" value={text} maxLength={20000} rows={8} onChange={(event) => setText(event.target.value)} />
+          <ItalicButton onToggle={italicToggle} />
+          <textarea ref={italicAttach} onPaste={italicPaste} onKeyDown={italicKeyDown} className="aseed-text" value={text} maxLength={20000} rows={8} onChange={(event) => setText(event.target.value)} />
         </label>
         <div className="asp-segmented" role="group" aria-label="Форма">
           <button type="button" aria-pressed={form === "poem"} onClick={() => setForm("poem")}>Стихи</button>

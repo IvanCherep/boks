@@ -9,6 +9,7 @@ import { readableBoksError } from "@/lib/boks/errors";
 import { defineMessages } from "@/lib/i18n/messages";
 import { LinkOnlyPoem } from "@/components/boks/link-only/link-only-poem";
 import { loadSpacePreview, type PreviewItem, type SpacePreview } from "./data";
+import { ItalicText } from "@/components/boks/italic-text";
 
 const words = defineMessages(
   {
@@ -196,7 +197,7 @@ export function WorkPreview({
             <small>{t.seriesNote}</small>
           </p>
         )}
-        <div className="asp-reader__text">{item.body}</div>
+        <div className="asp-reader__text"><ItalicText text={item.body ?? ""} /></div>
       </article>
     </div>
   );

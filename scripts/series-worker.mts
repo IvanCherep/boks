@@ -36,6 +36,7 @@ import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { buildPoemManifest } from "@/lib/boks/poetry/build-manifest.mjs";
+import { stripItalic } from "@/lib/boks/italic";
 import type { PoemManifest } from "@/lib/boks/poetry/manifest";
 import { raiseStanzaZones, stanzaFitProblems } from "@/lib/boks/poetry/stanza-fit";
 import { characterAlignment, matchTake, shiftAlignment, type ForcedAlignment, type SpeechWord } from "@/lib/boks/series-recorder/alignment";
@@ -155,8 +156,9 @@ async function build(dir: string, job: SeriesJob, step: (name: SeriesBuildStep) 
   await mkdir(work, { recursive: true });
   const { lines, stanzas } = poemLines(job.text);
   if (!lines.length) throw new BuildError("unexpected", "The text is empty.");
-  // What is aligned: the lines, one a line, exactly as the manifest will cut them.
-  const text = lines.join("\n");
+  // What is aligned: the lines, one a line, exactly as the manifest will cut them,
+  // without the author's italic marks (`*слово*`): those are for the manifest only.
+  const text = stripItalic(lines.join("\n"));
   const language = /[а-яё]/i.test(text) ? "ru" : "en";
 
   await step("audio");
@@ -209,7 +211,7 @@ async function build(dir: string, job: SeriesJob, step: (name: SeriesBuildStep) 
 
   const files = (name: string) => `/l/${job.token}/f/${name}`;
   const sceneMap = planSceneMap({ title: job.title, author: job.author, language, lines, stanzas, images: sceneImages });
-  const longest = Math.max(...lines.map((line) => line.length));
+  const longest = Math.max(...lines.map((line) => stripItalic(line).length));
   const { manifest } = buildPoemManifest({
     slug: job.token,
     alignment: shiftAlignment(timed, head),

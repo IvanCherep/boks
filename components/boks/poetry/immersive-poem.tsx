@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createMediaLevel } from "@/components/boks/cinema/media-level";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { ReaderBackIcon as ArrowLeft } from "@/components/boks/reader/reader-icons";
@@ -1252,7 +1252,7 @@ export function ImmersivePoem({
                           data-text={token.text}
                           className={`poem__word ${
                             token.emphasis === "lead" ? "poem__word--lead" : ""
-                          } is-${
+                          }${token.italic ? " poem__word--italic" : ""} is-${
                             state !== "now"
                               ? state === "past"
                                 ? "settled"
@@ -1314,7 +1314,7 @@ export function ImmersivePoem({
 
       {textPreview && <div className="poem-text-preview">
         <header><button type="button" onClick={() => setTextPreview(false)}><ArrowLeft /><span>{t("Back to audio", "К аудио")}</span></button></header>
-        <article lang={manifest.language}><h1>{manifest.title}</h1><div className="poem-text-preview__verse">{manifest.lines.map((verse, index) => <p key={index} className={index > 0 && verse.stanzaStart ? "is-stanza" : undefined}>{verse.tokens.map(token => token.text).join(" ")}</p>)}</div><div className="poem-text-preview__end" aria-hidden="true">b.</div></article>
+        <article lang={manifest.language}><h1>{manifest.title}</h1><div className="poem-text-preview__verse">{manifest.lines.map((verse, index) => <p key={index} className={index > 0 && verse.stanzaStart ? "is-stanza" : undefined}>{verse.tokens.map((token, at) => <Fragment key={at}>{at ? " " : ""}{token.italic ? <em>{token.text}</em> : token.text}</Fragment>)}</p>)}</div><div className="poem-text-preview__end" aria-hidden="true">b.</div></article>
       </div>}
       {/* Keyed by scene so it fades in afresh on its own picture. */}
       {gestureHint && (

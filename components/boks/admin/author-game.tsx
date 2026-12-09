@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ItalicText } from "@/components/boks/italic-text";
 import { Check, ChevronRight, RefreshCw } from "lucide-react";
 import "@/app/daily.css";
 import { Button } from "@/components/ui/button";
@@ -243,7 +244,7 @@ function CandidatePreview({ candidate, heading, optionsLabel, correctLabel }: {
     <article className="game-studio__paper">
       <p className="daily-caps" translate="no">{candidate.authorName}</p>
       <div className={`story-copy${readsAsProse(blocks) ? " story-copy--prose" : ""}`} lang="und" translate="no">
-        {blocks.map((block, index) => <p key={index} className={block.kind === "verse" ? "story-verse" : ""}>{block.lines.join("\n")}</p>)}
+        {blocks.map((block, index) => <p key={index} className={block.kind === "verse" ? "story-verse" : ""}><ItalicText text={block.lines.join("\n")} /></p>)}
       </div>
     </article>
     <h4>{optionsLabel}</h4>

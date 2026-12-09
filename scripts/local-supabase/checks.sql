@@ -7436,3 +7436,29 @@ begin
     'letters and their records are reachable only through functions, the job''s only by the owner');
 end $$;
 rollback;
+
+-- Italics in a bok's text (20261209120000_boks_italic_marks.sql): marks are
+-- not words. The same rule as lib/boks/italic.ts; the fingerprint below is the
+-- one lib/boks/author/voice/rules.ts gives for the marked text.
+begin;
+do $$
+begin
+  perform public.boks_assert(public.boks_strip_italic('убежать от *его* зубов, *он* в *неё* вошёл') = 'убежать от его зубов, он в неё вошёл',
+    'italic marks come off');
+  perform public.boks_assert(public.boks_strip_italic('*два слова* и *а*.') = 'два слова и а.', 'a phrase and a single letter come off');
+  perform public.boks_assert(public.boks_strip_italic(E'* * *\nК***\nБилибина* и Васнецова*\n2*3*4\n* не курсив *\n*начало\nконец*')
+      = E'* * *\nК***\nБилибина* и Васнецова*\n2*3*4\n* не курсив *\n*начало\nконец*',
+    'the catalogue''s own asterisks stay');
+  perform public.boks_assert(public.boks_voice_fingerprint('Первый *курсив* бок.') = public.boks_voice_fingerprint('Первый курсив бок.')
+      and public.boks_voice_fingerprint('Первый *курсив* бок.') = 'c49671bbb41d9aff',
+    'marking a word italic keeps a take current, and the site computes the same fingerprint');
+  perform public.boks_assert(public.boks_voice_fingerprint('Первый.') = public.boks_voice_fingerprint(E'Первый.\n'), 'a text without italics keeps its fingerprint');
+  perform public.boks_assert(public.boks_passage_key('от *его* зубов') = public.boks_passage_key('от его зубов'), 'a marked line matches the plain words');
+  perform public.boks_assert(public.boks_title_from_text(E'*Сестра*, ты знаешь\nвторая строка') = public.boks_title_from_plain_text(E'Сестра, ты знаешь\nвторая строка'),
+    'an untitled bok is named by plain words');
+  perform public.boks_assert(not has_function_privilege('authenticated', 'public.boks_editorial_line(uuid, date, text[])', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_editorial_line_marked(uuid, date, text[])', 'execute')
+      and not has_function_privilege('anon', 'public.boks_strip_italic(text)', 'execute'),
+    'the letter''s line stays the server''s');
+end $$;
+rollback;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type TouchEvent, type WheelEvent } from "react";
+import { ItalicText } from "@/components/boks/italic-text";
 import { ArrowLeft, Search, X } from "lucide-react";
 import type { Story } from "@/components/boks/client-types";
 import { createReaderClock } from "@/components/boks/reader-clock";
@@ -84,10 +85,10 @@ export function TextBody({ story, blocks, illustrated = false, words }: { story:
       {shaped.map((block, index) =>
         block.kind === "verse" ? (
           <p key={index} className="study-text__verse">
-            {block.lines.map((line, at) => <span key={at}>{line}<br /></span>)}
+            {block.lines.map((line, at) => <span key={at}><ItalicText text={line} /><br /></span>)}
           </p>
         ) : (
-          <p key={index}>{block.lines.join(" ")}</p>
+          <p key={index}><ItalicText text={block.lines.join(" ")} /></p>
         )
       )}
     </div>

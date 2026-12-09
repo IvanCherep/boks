@@ -71,6 +71,12 @@ export type PoemToken = {
    * word is spoken shakes the whole screen.
    */
   emphasis?: "lead";
+  /**
+   * The author set this word in italics (`*слово*` in the bok's text). Drawn in
+   * the italic face of the same font; the stanza fit measures it upright, which
+   * is wider (`docs/italics.md`).
+   */
+  italic?: true;
 };
 
 export type PoemLine = {

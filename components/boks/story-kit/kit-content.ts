@@ -5,6 +5,7 @@
  * never an epigraph or a title that is printed but not voiced. A text quotes
  * its own lines: verse line by line, prose sentence by sentence.
  */
+import { stripItalic } from "@/lib/boks/italic";
 
 /** The parts of a Series manifest a card reads. */
 export type KitManifest = {
@@ -47,7 +48,7 @@ export function manifestFrames(manifest: KitManifest): KitFrame[] {
 
 /** A text's quotable lines: verse as it is set, prose cut into sentences. */
 export function textLines(body: string): string[] {
-  return body
+  return stripItalic(body)
     .split(/\r?\n/)
     .map(tidy)
     .filter(Boolean)

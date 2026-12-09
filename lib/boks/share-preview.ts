@@ -11,6 +11,7 @@
  * rules: what a preview may say, how long it may be, and what it must never do
  * (leak a piece that is not published, or fail the page when the lookup fails).
  */
+import { stripItalic } from "@/lib/boks/italic";
 
 /** Long enough to carry an opening, short enough that no client truncates it. */
 export const shareDescriptionLimit = 200;
@@ -95,7 +96,7 @@ const verseLineLength = 80;
  * with no ellipsis after it.
  */
 export function shareDescription(text: string, limit = shareDescriptionLimit) {
-  const lines = text.split(/\r?\n/).map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const lines = stripItalic(text).split(/\r?\n/).map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
   const opening = lines.slice(0, shareDescriptionLines);
   if (lines.length >= 2 && opening.every((line) => line.length <= verseLineLength)) {
     const shown: string[] = [];

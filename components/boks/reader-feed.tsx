@@ -114,6 +114,8 @@ import {
 import { displayedLikeCount, formatCompactCount } from "@/components/boks/client-format";
 import { attachReaderClock, createReaderClock, type ReaderClock } from "@/components/boks/reader-clock";
 import { formatReaderBody, readsAsProse } from "@/components/boks/reader-text";
+import { ItalicText } from "@/components/boks/italic-text";
+import { stripItalic } from "@/lib/boks/italic";
 import { haptic } from "@/components/boks/reader-haptics";
 import { AuthorSheet } from "@/components/boks/author-sheet";
 import { ReaderSheet } from "@/components/boks/reader-sheet";
@@ -1788,7 +1790,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   // Where the marked line sits in the bok on screen, block by block.
   const passageRanges = useMemo(
     () => passageMark && currentStory?.id === passageMark.storyId
-      ? locatePassage(storyBlocks.map((block) => block.lines.join("\n")), passageMark.passage)
+      ? locatePassage(storyBlocks.map((block) => stripItalic(block.lines.join("\n"))), passageMark.passage)
       : null,
     [currentStory?.id, passageMark, storyBlocks]
   );
@@ -3801,7 +3803,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
                       key={`${currentStory.id}-${index}`}
                       className={block.kind === "verse" ? "story-verse" : ""}
                     >
-                      {range ? <>{text.slice(0, range.start)}<mark className="daily-passage">{text.slice(range.start, range.end)}</mark>{text.slice(range.end)}</> : text}
+                      <ItalicText text={text} highlight={range} highlightClassName="daily-passage" />
                     </p>
                   );
                 })}

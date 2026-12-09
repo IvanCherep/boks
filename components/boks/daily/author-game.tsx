@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ItalicText } from "@/components/boks/italic-text";
 import "@/app/daily.css";
 import { formatReaderBody, readsAsProse } from "@/components/boks/reader-text";
 import { useMessages } from "@/components/boks/ui-language";
@@ -103,7 +104,7 @@ export function AuthorGamePage({ signedIn, onSignIn, onOpenWork, onAnswered }: {
   return <div className="daily-game">
     <h1 className="social-display daily-game__heading">{words.guessAuthor}</h1>
     <div className={`daily-game__text story-copy${readsAsProse(blocks) ? " story-copy--prose" : ""}`} lang="und" translate="no">
-      {blocks.map((block, index) => <p key={index} className={block.kind === "verse" ? "story-verse" : ""}>{block.lines.join("\n")}</p>)}
+      {blocks.map((block, index) => <p key={index} className={block.kind === "verse" ? "story-verse" : ""}><ItalicText text={block.lines.join("\n")} /></p>)}
     </div>
     <fieldset className="daily-options" disabled={busy}>
       <legend>{words.whoWrote}</legend>

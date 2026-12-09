@@ -1,5 +1,6 @@
 import { parseFrontMatter } from "@/lib/boks/import/parse-catalogue";
 import { maxBokCharacters } from "@/lib/boks/contracts";
+import { markRuns } from "@/lib/boks/italic";
 
 /**
  * The files an author already has, turned into pieces the cabinet can send.
@@ -144,7 +145,8 @@ export function episodeTitle(title: string, index: number, language: "en" | "ru"
  * The text of a Word document: its paragraphs, a blank line between them.
  * A `.docx` is a zip; `word/document.xml` holds the body. Read with the
  * browser's own `DecompressionStream`, so no library is shipped for it.
- * Formatting is dropped - a bok is plain text.
+ * Formatting is dropped - a bok is plain text - except italics, which become
+ * the bok's own mark (`*слово*`, lib/boks/italic.ts).
  */
 export async function readDocxText(data: ArrayBuffer): Promise<string> {
   const xml = await unzipEntry(new Uint8Array(data), "word/document.xml");
@@ -156,14 +158,20 @@ export function docxXmlToText(xml: string): string {
   const body = xml.match(/<w:body[\s>][\s\S]*<\/w:body>/)?.[0] ?? xml;
   const paragraphs = body.match(/<w:p[\s>][\s\S]*?<\/w:p>|<w:p\/>/g) ?? [];
   const lines = paragraphs.map((paragraph) => {
-    let line = "";
-    const tokens = paragraph.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:tab\/>|<w:br(?:\s[^>]*)?\/>|<w:cr\/>/g) ?? [];
-    for (const token of tokens) {
-      if (token.startsWith("<w:tab")) line += "\t";
-      else if (token.startsWith("<w:br") || token.startsWith("<w:cr")) line += "\n";
-      else line += decodeXml(token.replace(/^<w:t(?:\s[^>]*)?>/, "").replace(/<\/w:t>$/, ""));
-    }
-    return line;
+    // Run by run, so the author's italics come through as `*слово*`.
+    const runs = (paragraph.match(/<w:r[\s>][\s\S]*?<\/w:r>/g) ?? []).map((run) => {
+      let text = "";
+      const tokens = run.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:tab\/>|<w:br(?:\s[^>]*)?\/>|<w:cr\/>/g) ?? [];
+      for (const token of tokens) {
+        if (token.startsWith("<w:tab")) text += "\t";
+        else if (token.startsWith("<w:br") || token.startsWith("<w:cr")) text += "\n";
+        else text += decodeXml(token.replace(/^<w:t(?:\s[^>]*)?>/, "").replace(/<\/w:t>$/, ""));
+      }
+      const properties = run.match(/<w:rPr>[\s\S]*?<\/w:rPr>/)?.[0] ?? "";
+      const italic = /<w:i(?:\s+w:val="(?:1|true|on)")?\s*\/>/.test(properties);
+      return { text, italic };
+    });
+    return markRuns(runs);
   });
   // A Word paragraph is a paragraph: one blank line between them, as a bok has.
   return tidyText(lines.join("\n\n"));

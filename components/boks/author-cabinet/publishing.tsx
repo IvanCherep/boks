@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ItalicText } from "@/components/boks/italic-text";
 import { randomBoksId } from "@/lib/boks/browser-id";
 import { estimateMinutes } from "@/components/boks/client-format";
 import { readableBoksError } from "@/lib/boks/errors";
@@ -17,6 +18,8 @@ import { submitBokForReview } from "@/components/boks/supabase-browser-data";
 import type { UiLanguage } from "@/lib/i18n/ui-language";
 import type { CabinetWords } from "./messages";
 import { Icon, Topbar } from "./ui";
+import { stripItalic } from "@/lib/boks/italic";
+import { ItalicButton, useItalicField } from "@/components/boks/italic-editing";
 
 /**
  * Publishing in the author cabinet (design v51): write or upload, look at it
@@ -102,6 +105,7 @@ export function usePublishing({
   toast: (text: string) => void;
 }) {
   const [draft, setDraft] = useState<Draft>({ title: "", body: "", authorName: "" });
+  const { attach: italicAttach, onPaste: italicPaste, onKeyDown: italicKeyDown, toggle: italicToggle } = useItalicField((next) => setDraft((current) => ({ ...current, body: next })));
   const [revising, setRevising] = useState<Revising | null>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [editKey, setEditKey] = useState<string | null>(null);
@@ -414,7 +418,11 @@ export function usePublishing({
           <label className="pub-sr-only" htmlFor="pub-body">
             {w.text}
           </label>
+          <ItalicButton onToggle={italicToggle} />
           <textarea
+            ref={italicAttach}
+            onPaste={italicPaste}
+            onKeyDown={italicKeyDown}
             id="pub-body"
             className="pub-body-input"
             placeholder={w.bodyPlaceholder}
@@ -458,7 +466,7 @@ export function usePublishing({
               {paragraph.split("\n").map((line, lineIndex) => (
                 <span key={lineIndex}>
                   {lineIndex > 0 && <br />}
-                  {line}
+                  <ItalicText text={line} />
                 </span>
               ))}
             </p>
@@ -813,19 +821,19 @@ export function usePublishing({
                 {open ? (
                   <div className="pub-part-full">
                     {body.split(/\n\s*\n+/).map((paragraph, paragraphIndex) => (
-                      <p key={paragraphIndex}>{paragraph}</p>
+                      <p key={paragraphIndex}><ItalicText text={paragraph} /></p>
                     ))}
                   </div>
                 ) : (
                   <div className="pub-boundary">
                     <small>{w.partBeginning}</small>
                     <p>
-                      {body.slice(0, 145)}
-                      {body.length > 145 ? "…" : ""}
+                      {stripItalic(body).slice(0, 145)}
+                      {stripItalic(body).length > 145 ? "…" : ""}
                     </p>
                     <div className="pub-cutline">···</div>
                     <small>{w.partEnding}</small>
-                    <p>…{body.slice(-170)}</p>
+                    <p>…{stripItalic(body).slice(-170)}</p>
                   </div>
                 )}
               </article>

@@ -5292,6 +5292,12 @@ body:has(.poem, .cinema) .reader-dock {
   font-weight: 600;
 }
 
+/* The author's italics (`*слово*` in the text): the real italic face of the
+   display font, loaded only when a Series uses it. */
+.poem__word--italic {
+  font-style: italic;
+}
+
 /*
  * Said, and still there - but as smoke rather than as dimmer text.
  *
@@ -6575,3 +6581,37 @@ body:has(.poem, .cinema) .reader-dock {
 .onboarding-frame.is-loaded iframe { opacity: 1; }
 .onboarding-frame.is-leaving { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .onboarding-frame, .onboarding-frame iframe { transition: none; } }
+
+/* Italics in a text field (components/boks/italic-editing.tsx): a quiet
+   «Курсив» over the field and one line saying how it works. */
+.italic-tool {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 6px;
+  font: 400 13px/1.35 var(--font-sans, system-ui), sans-serif;
+  color: var(--muted, #6b6b6b);
+}
+/* Doubled class: the Workshop and Studio reset their buttons more specifically. */
+.italic-tool .italic-tool__button.italic-tool__button {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink, #1c1c1c);
+  font: inherit;
+  cursor: pointer;
+}
+.italic-tool .italic-tool__button em {
+  font-family: Georgia, "Source Serif 4 Variable", serif;
+  font-style: italic;
+  font-size: 14px;
+}
+.italic-tool .italic-tool__button:hover,
+.italic-tool .italic-tool__button:focus-visible {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.italic-tool__hint {
+  min-width: 0;
+}

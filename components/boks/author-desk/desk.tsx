@@ -42,6 +42,9 @@ import { voiceFingerprint } from "@/lib/boks/author/voice/rules";
 import { MusicCreditField } from "@/components/boks/author-desk/music-credit";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { deskWords, historyCodes, historyLine, type DeskWords } from "./desk-messages";
+import { ItalicText } from "@/components/boks/italic-text";
+import { stripItalic } from "@/lib/boks/italic";
+import { ItalicButton, useItalicField } from "@/components/boks/italic-editing";
 
 /* The Workshop's words live in `desk-messages.ts`, English and Russian side by side. */
 
@@ -76,7 +79,7 @@ function duration(seconds: number) {
 
 /** The line a card shows: the first one with words in it, not a chapter number. */
 function firstLine(text: string) {
-  return text.split("\n").map((line) => line.trim()).find((line) => line.length > 3 && !/^[IVXLC]+\.?$/.test(line)) ?? "";
+  return stripItalic(text).split("\n").map((line) => line.trim()).find((line) => line.length > 3 && !/^[IVXLC]+\.?$/.test(line)) ?? "";
 }
 
 /** The queue as it stands: what is being drawn now, the order, the planned weeks, this year's allowance. */
@@ -823,6 +826,7 @@ function WorkScreen({ work, step, go, desk }: { work: Work; step: Stage; go: (ha
 
 function TextStep({ work, update, go }: { work: Work; update: Update; go: (hash: string) => void }) {
   const t = useMessages(deskWords);
+  const { attach: italicAttach, onPaste: italicPaste, onKeyDown: italicKeyDown, toggle: italicToggle } = useItalicField((next) => update((current) => ({ ...current, text: next })));
   const language = useUiLanguage();
   const [notesOpen, setNotesOpen] = useState(false);
   const locked = work.editors.step && work.editors.step !== "queued";
@@ -848,7 +852,11 @@ function TextStep({ work, update, go }: { work: Work; update: Update; go: (hash:
           </button>
         </div>
         {locked ? <p className="desk-calm">{t.lockedText}</p> : null}
+        {locked ? null : <ItalicButton onToggle={italicToggle} />}
         <textarea
+          ref={italicAttach}
+          onPaste={italicPaste}
+          onKeyDown={italicKeyDown}
           className={`desk-editor is-${work.form}`}
           value={work.text}
           readOnly={!!locked}
@@ -1067,6 +1075,7 @@ function NotesSheet({ work, update, onClose }: { work: Work; update: Update; onC
 
 function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; desk: Desk; go: (hash: string) => void }) {
   const t = useMessages(deskWords);
+  const { attach: italicAttach, onPaste: italicPaste, onKeyDown: italicKeyDown, toggle: italicToggle } = useItalicField((next) => update((current) => ({ ...current, text: next })));
   const language = useUiLanguage();
   const [recording, setRecording] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -1254,9 +1263,12 @@ function VoiceStep({ work, update, desk, go }: { work: Work; update: Update; des
           )}
         </div>
         {editing ? (
-          <textarea className={`desk-voice-edit is-${work.form}`} value={work.text} autoFocus aria-label={t.text} onChange={(event) => update((current) => ({ ...current, text: event.target.value }))} />
+          <>
+            <ItalicButton onToggle={italicToggle} />
+            <textarea ref={italicAttach} onPaste={italicPaste} onKeyDown={italicKeyDown} className={`desk-voice-edit is-${work.form}`} value={work.text} autoFocus aria-label={t.text} onChange={(event) => update((current) => ({ ...current, text: event.target.value }))} />
+          </>
         ) : (
-          <div className={`desk-voice-preview is-${work.form}`}>{work.text}</div>
+          <div className={`desk-voice-preview is-${work.form}`}><ItalicText text={work.text} /></div>
         )}
       </aside>
 
@@ -1729,6 +1741,7 @@ function AddTextSheet({ onClose, onCreate, maxMinutes }: { onClose: () => void; 
   const [title, setTitle] = useState(kept.title ?? "");
   const [form, setForm] = useState<Work["form"]>(kept.form === "prose" ? "prose" : "poem");
   const [text, setText] = useState(kept.text ?? "");
+  const { attach: italicAttach, onPaste: italicPaste, onKeyDown: italicKeyDown, toggle: italicToggle } = useItalicField(setText);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     try {
@@ -1774,7 +1787,8 @@ function AddTextSheet({ onClose, onCreate, maxMinutes }: { onClose: () => void; 
             </button>
           ))}
         </div>
-        <textarea className="desk-paste" rows={12} value={text} aria-label={t.text} placeholder={t.pastePlaceholder} onChange={(event) => setText(event.target.value)} />
+        <ItalicButton onToggle={italicToggle} />
+        <textarea ref={italicAttach} onPaste={italicPaste} onKeyDown={italicKeyDown} className="desk-paste" rows={12} value={text} aria-label={t.text} placeholder={t.pastePlaceholder} onChange={(event) => setText(event.target.value)} />
         <p className="desk-calm">{reason || (text.trim() ? t.aboutMinutes(Math.max(1, Math.round(seconds / 60))) : t.upTo(minutesWord(minutes, language)))}</p>
         <button
           type="button"

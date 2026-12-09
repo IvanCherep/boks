@@ -8,6 +8,7 @@
  * asked of its opening - enough for the mood, small enough for the filter.
  */
 import { ArtServiceError, artPrompt, drawPicture, quietScenes, readScenes, type YandexKeys } from "@/lib/boks/series-recorder/art";
+import { stripItalic } from "@/lib/boks/italic";
 
 export const coverSystem = [
   "Ты художник-постановщик обложек для коротких литературных произведений.",
@@ -21,7 +22,7 @@ export const coverSystem = [
 export const coverExcerptLimit = 1500;
 
 export function coverExcerpt(text: string) {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n").map((line) => line.trim()).filter(Boolean);
+  const lines = stripItalic(text).replace(/\r\n?/g, "\n").split("\n").map((line) => line.trim()).filter(Boolean);
   const kept: string[] = [];
   let length = 0;
   for (const line of lines) {

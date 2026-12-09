@@ -11,6 +11,7 @@ import type { Story } from "@/components/boks/client-types";
 import type { StudyWords } from "@/components/boks/studies/study-copy";
 import { a2InstrumentVersion } from "@/lib/boks/studies/protocol";
 import type { A2SessionSurvey } from "@/lib/boks/studies/session";
+import { stripItalic } from "@/lib/boks/italic";
 
 /**
  * The forms a study participant sees, without data access: each takes what to
@@ -241,7 +242,7 @@ function CoverTile({ story }: { story: Story }) {
 
 /** A bok to choose: cover, title, byline, the cover summary; never its kind or format. */
 export function BokCard({ story, words, onOpen, opening = false, formatLabel }: { story: Story; words: StudyWords; onOpen?: () => void; opening?: boolean; formatLabel?: string }) {
-  const preview = opening ? story.body.trim().slice(0, 160).replace(/\s+/g, " ") : story.summary;
+  const preview = opening ? stripItalic(story.body).trim().slice(0, 160).replace(/\s+/g, " ") : story.summary;
   const body = (
     <>
       <CoverTile story={story} />
@@ -262,7 +263,7 @@ export function BokCard({ story, words, onOpen, opening = false, formatLabel }: 
 /** A bok as the feed shows it: its cover, with Read. */
 export function BokCover({ story, words, onOpen, onNext, opening = false }: { story: Story; words: StudyWords; onOpen: () => void; onNext?: () => void; opening?: boolean }) {
   const artwork = getBokArtwork(story);
-  const preview = opening ? story.body.trim().slice(0, 180).replace(/\s+/g, " ") : story.summary;
+  const preview = opening ? stripItalic(story.body).trim().slice(0, 180).replace(/\s+/g, " ") : story.summary;
   return (
     <article className="reader-cover" style={{ ...coverStyle(story), ...bokArtworkStyle(story.id) } as CSSProperties}>
       {artwork ? <img className="reader-cover__art" src={artwork} alt="" draggable={false} /> : <span className="reader-cover__letter" aria-hidden="true">{story.title.charAt(0)}</span>}

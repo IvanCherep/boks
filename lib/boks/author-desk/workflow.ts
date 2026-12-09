@@ -16,6 +16,7 @@
  */
 
 import { minutesOrDefault, recordingLimitMs, textLimitSeconds } from "@/lib/boks/author/length";
+import { stripItalic } from "@/lib/boks/italic";
 
 export const stages = ["text", "voice", "editors"] as const;
 export type Stage = (typeof stages)[number];
@@ -287,7 +288,8 @@ export function blankWork(title = ""): Work {
  */
 export function readingLines(text: string, width = 70) {
   const out: string[] = [];
-  for (const raw of text.split("\n")) {
+  // The teleprompter shows plain words: italic marks would read as asterisks.
+  for (const raw of stripItalic(text).split("\n")) {
     const line = raw.trim();
     if (line.length <= width) {
       out.push(line);

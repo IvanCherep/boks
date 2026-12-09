@@ -34,6 +34,7 @@ import {
 } from "@/components/boks/cinema/narration-track";
 import { sceneImageFor, sceneImagesFor } from "@/components/boks/cinema/scene-image";
 import type { Story } from "@/components/boks/client-types";
+import { stripItalic } from "@/lib/boks/italic";
 
 /** A prose bok with its authored scenes, narration and story moments. */
 
@@ -234,7 +235,7 @@ export function CinemaMode({
   const closedCurtain = useCallback(() => setCurtainDown(true), []);
 
   const language = useMemo(() => languageOf(story.body), [story.body]);
-  const plan = useMemo(() => planScenes({ id: story.id, text: story.body }), [story.id, story.body]);
+  const plan = useMemo(() => planScenes({ id: story.id, text: stripItalic(story.body) }), [story.id, story.body]);
   const totalSeconds = useMemo(
     () => estimateNarrationSeconds(plan.spoken, language),
     [plan.spoken, language]

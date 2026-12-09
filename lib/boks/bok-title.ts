@@ -8,6 +8,7 @@
  * are held together by shared test vectors in `bok-title.test.ts` and
  * `scripts/local-supabase/checks.sql`.
  */
+import { stripItalic } from "@/lib/boks/italic";
 
 /** A first line longer than this is cut at a word, and the cut is marked. */
 export const maxDerivedTitleLength = 80;
@@ -22,7 +23,7 @@ const leadingMark = /^[\s*•·—–-]+/u;
 const hasWords = /[^\s*•·.,;:!?…—–_=~#"'«»()[\]-]/u;
 
 export function titleFromText(text: string | null | undefined): string {
-  const firstLine = (text ?? "")
+  const firstLine = stripItalic(text ?? "")
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((line) => line.replace(/\s+/g, " ").trim())

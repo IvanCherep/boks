@@ -7,6 +7,8 @@
  * `20261122120000_boks_author_voice.sql`).
  */
 
+import { stripItalic } from "@/lib/boks/italic";
+
 export const voiceLimits = {
   /** Takes kept for one piece at a time. */
   takes: 5,
@@ -50,11 +52,12 @@ export const isBokId = (value: unknown): value is string =>
 /**
  * The text as a reading of it is compared: runs of spaces, tabs and line
  * breaks made one space, the ends trimmed. The database does the same
- * (`boks_voice_fingerprint`), so a change of line breaks alone keeps a take
- * current and any change of words makes it old.
+ * (`boks_voice_fingerprint`), so a change of line breaks or of italics
+ * (`*слово*`) alone keeps a take current and any change of words makes it old.
  */
 export function voiceText(text: string) {
-  return text.replace(/[ \t\r\n]+/g, " ").replace(/^ +| +$/g, "");
+  // The author's italic marks are not words: marking one keeps a take current.
+  return stripItalic(text).replace(/[ \t\r\n]+/g, " ").replace(/^ +| +$/g, "");
 }
 
 /** The first 16 hex digits of SHA-256 of `voiceText`: `boks_voice_fingerprint` in SQL. */
@@ -99,7 +102,8 @@ const promptLineChars = 64;
  */
 export function promptStanzas(text: string): string[][] {
   const stanzas: string[][] = [];
-  for (const block of text.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/)) {
+  // The teleprompter shows plain words: italic marks would read as asterisks.
+  for (const block of stripItalic(text).replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/)) {
     const lines = block.split("\n").map((line) => line.replace(/[ \t]+/g, " ").trim()).filter(Boolean).flatMap(cutLine);
     if (lines.length) stanzas.push(lines);
   }

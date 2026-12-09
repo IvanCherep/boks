@@ -66,6 +66,7 @@ import { spaceStage, spaceTimeline, type SpaceStage, type StageInput, type Timel
 import { useLivePoll } from "@/components/boks/author-spaces/live-poll";
 import { defineMessages, plural } from "@/lib/i18n/messages";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
+import { ItalicButton, useItalicField } from "@/components/boks/italic-editing";
 
 /**
  * Studio → Authors (2026-11-14): pages prepared by the team.
@@ -1161,6 +1162,7 @@ function WorkForm({
 }) {
   const [title, setTitle] = useState(work?.title ?? "");
   const [body, setBody] = useState(work?.body ?? "");
+  const { attach: italicAttach, onPaste: italicPaste, onKeyDown: italicKeyDown, toggle: italicToggle } = useItalicField(setBody);
   const [format, setFormat] = useState<WorkFormat>(work?.format ?? "text");
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<FoundBok[]>([]);
@@ -1239,7 +1241,8 @@ function WorkForm({
       {mode === "text" && (
         <label className="asp-field">
           <span>{t.textLabel}</span>
-          <textarea className="asp-textarea" value={body} rows={12} disabled={needBody} onChange={(event) => setBody(event.target.value)} />
+          <ItalicButton onToggle={italicToggle} />
+          <textarea ref={italicAttach} onPaste={italicPaste} onKeyDown={italicKeyDown} className="asp-textarea" value={body} rows={12} disabled={needBody} onChange={(event) => setBody(event.target.value)} />
           <small>{t.characters(body.length)}</small>
         </label>
       )}

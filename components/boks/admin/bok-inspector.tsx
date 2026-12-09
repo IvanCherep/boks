@@ -14,6 +14,7 @@ import {
 import { currentUiLanguage, useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { defineMessages, plural } from "@/lib/i18n/messages";
 import type { UiLanguage } from "@/lib/i18n/ui-language";
+import { ItalicText } from "@/components/boks/italic-text";
 
 export const bokStatusLabels = defineMessages<Record<AdminBokStatus, string>>({
   draft: "Draft",
@@ -271,7 +272,7 @@ export function BokInspector({
 
       <section className="grid gap-2" aria-label={t.text}>
         <h3 className="inspector-heading">{t.text}</h3>
-        {!reading ? <><p className="studio-inspector-quote">{bok.body.split("\n").find((paragraph) => paragraph.trim())}</p><button className="studio-author-link" type="button" onClick={() => setReading(true)}>{t.readComplete} <span>↗</span></button></> : <><button type="button" className="studio-text-link" onClick={() => setReading(false)}>{t.backToRecord}</button><div className="inspector-text" lang={bok.language || undefined}>{bok.body.split("\n").map((paragraph, index) => <p key={index}>{paragraph || " "}</p>)}<div className="studio-endmark">b.</div></div></>}
+        {!reading ? <><p className="studio-inspector-quote"><ItalicText text={bok.body.split("\n").find((paragraph) => paragraph.trim()) ?? ""} /></p><button className="studio-author-link" type="button" onClick={() => setReading(true)}>{t.readComplete} <span>↗</span></button></> : <><button type="button" className="studio-text-link" onClick={() => setReading(false)}>{t.backToRecord}</button><div className="inspector-text" lang={bok.language || undefined}>{bok.body.split("\n").map((paragraph, index) => <p key={index}>{paragraph ? <ItalicText text={paragraph} /> : " "}</p>)}<div className="studio-endmark">b.</div></div></>}
       </section>
 
       <section className="grid gap-2" aria-label={t.commentsHeading}>

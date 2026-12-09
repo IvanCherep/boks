@@ -30,6 +30,7 @@ import {
 import { clock, recorderMessages } from "./messages";
 import { levelVerdict, useMicrophone } from "./microphone";
 import { Teleprompter } from "./teleprompter";
+import { stripItalic } from "@/lib/boks/italic";
 
 type Step = "text" | "record" | "pictures" | "build";
 const steps: Step[] = ["text", "record", "pictures", "build"];
@@ -275,7 +276,7 @@ function RecordStep({ draft, onSaved, onError, onNext }: StepProps & { onNext: (
     const groups: string[][] = [];
     let cursor = 0;
     for (const size of poem.stanzas) {
-      groups.push(poem.lines.slice(cursor, cursor + size));
+      groups.push(poem.lines.slice(cursor, cursor + size).map((line) => stripItalic(line)));
       cursor += size;
     }
     return groups;

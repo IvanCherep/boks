@@ -4,6 +4,9 @@ import "@fontsource-variable/source-serif-4/standard-italic.css";
 // A high-contrast display serif, used only where a word is part of a
 // picture rather than part of a paragraph. See `--font-display`.
 import "@fontsource-variable/playfair-display/wght.css";
+// Its italic, for the words an author set in italics in a Series. A face is
+// fetched only when a page draws an italic word, so it costs nothing elsewhere.
+import "@fontsource-variable/playfair-display/wght-italic.css";
 import "./globals.css";
 import "./v44-fonts.css";
 import "./reader-v44.css";

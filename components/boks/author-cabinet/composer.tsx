@@ -15,6 +15,7 @@ import { DecisionNote } from "./decision-note";
 import { loadMyDecisions, loadMySeriesWork } from "./voice-data";
 import type { EditorDecision } from "@/lib/boks/author/editor-decisions";
 import { voiceText } from "@/lib/boks/author/voice/rules";
+import { ItalicButton, useItalicField } from "@/components/boks/italic-editing";
 
 /**
  * A new bok, from the author's own page (`docs/author-publishing.md`): paste
@@ -220,6 +221,7 @@ export function Composer({ go, toast }: { go: (view: "my-page") => void; toast: 
   const [locked, setLocked] = useState(false);
   const onVoiceReady = useCallback((ready: boolean) => setVoiceReady(ready), []);
   const textArea = useRef<HTMLTextAreaElement>(null);
+  const { attach: italicAttach, onPaste: italicPaste, onKeyDown: italicKeyDown, toggle: italicToggle } = useItalicField((next) => { setText(next); setProblem(""); }, textArea);
 
   useEffect(() => {
     opening = null;
@@ -407,8 +409,11 @@ export function Composer({ go, toast }: { go: (view: "my-page") => void; toast: 
             ) : !title.trim() && derived ? <small className="acomp-hint">{w.titleWillBe(derived)}</small> : null}
             <label className="acomp-text">
               <span className="acomp-label">{w.textLabel}</span>
+              {refused ? null : <ItalicButton onToggle={italicToggle} />}
               <textarea
-                ref={textArea}
+                ref={italicAttach}
+                onPaste={italicPaste}
+                onKeyDown={italicKeyDown}
                 value={text}
                 autoFocus={!editingId}
                 spellCheck

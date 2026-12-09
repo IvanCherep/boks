@@ -17,6 +17,8 @@ import { AuthorVoicePanel } from "@/components/boks/admin/author-voice";
 import { EditorDecisionDialog, RefusedDecision, editorDecisionWords } from "@/components/boks/admin/editor-decision";
 import { loadUnpaidAuthors, studioAccept, type UnpaidAuthor } from "@/components/boks/author-cabinet/voice-data";
 import { readableBoksError } from "@/lib/boks/errors";
+import { stripItalic } from "@/lib/boks/italic";
+import { ItalicText } from "@/components/boks/italic-text";
 
 const words = defineMessages({
   rightsLoadFailed: "Could not load the rights record. Retry or open the complete record.",
@@ -211,7 +213,7 @@ export function ModerationQueue({ items, busy, onReview, onRefresh }: {
             <span>{String(index + 1).padStart(2, "0")} · {item.submittedAt ? new Date(item.submittedAt).toLocaleDateString(language) : t.notSubmitted}</span>
             <h2>{item.title}</h2><p>{[item.authorName, item.authorHandle ? `@${item.authorHandle.replace(/^@+/, "")}` : ""].filter(Boolean).join(" · ")}</p>
             <small>{t.minutes(item.minutes)} · {item.status === "rejected" ? t.refused : t.privateSubmission}{coverRequests.has(item.id) && !coverRequests.get(item.id) ? ` · ${t.needsCover}` : ""}{item.queuePos ? ` · ${t.authorOrder(item.queuePos)}` : ""}{item.authorUserId && unpaid.has(item.authorUserId) ? (language === "ru" ? " · ждёт оплаты" : " · awaiting payment") : ""}</small>
-            <p className="studio-review-excerpt">{item.body.slice(0, 140)}{item.body.length > 140 ? "…" : ""}</p>
+            <p className="studio-review-excerpt">{stripItalic(item.body).slice(0, 140)}{item.body.length > 140 ? "…" : ""}</p>
             <span className="studio-review-open">{t.readAndReview} <ArrowUpRight /></span>
           </button>
         ))}
@@ -221,7 +223,7 @@ export function ModerationQueue({ items, busy, onReview, onRefresh }: {
         <Button variant="ghost" className="studio-review-back" onClick={() => { setReading(false); window.scrollTo({ top: 0, behavior: "instant" }); }}><ArrowLeft /> {t.reviewQueue}</Button>
         <span className="studio-eyebrow">{selected.status === "rejected" ? t.refusedSubmission : t.privateSubmission}</span>
         <h2>{selected.title}</h2><p className="studio-review-byline">{selected.authorName || `@${selected.authorHandle}`}</p>
-        <div>{selected.body.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
+        <div>{selected.body.split(/\n\s*\n/).map((paragraph, index) => <p key={index}><ItalicText text={paragraph} /></p>)}</div>
         <div className="studio-endmark" aria-hidden="true">b.</div>
       </article>
       <aside className="studio-review-evidence">
