@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseReaderPreferences } from "@/components/boks/reader-preferences";
-import { bokShareUrl, wrapPosterText } from "@/components/boks/share-card-export";
+import { bokShareUrl, posterUnits, wrapPosterText } from "@/components/boks/share-card-export";
 import { authorShareUrl } from "@/lib/boks/share-link";
 
 describe("device reading preferences", () => {
@@ -25,5 +25,13 @@ describe("real bok share poster", () => {
     const lines = wrapPosterText(context, title, 80);
     expect(lines.every((line) => context.measureText(line).width <= 80)).toBe(true);
     expect(lines.join("").replaceAll(" ", "")).toBe(title.replaceAll(" ", ""));
+  });
+
+  it("never ends a line on a short word or starts one with a dash", () => {
+    const context = { measureText: (value: string) => ({ width: Array.from(value).length * 10 }) as TextMetrics };
+    expect(wrapPosterText(context, "О доблестях, о подвигах, о славе…", 150)).toEqual(["О доблестях,", "о подвигах,", "о славе…"]);
+    expect(posterUnits("Слава — в нас и с нами")).toEqual(["Слава —", "в нас", "и с нами"]);
+    // A pair that cannot fit one line is parted rather than cut into letters.
+    expect(wrapPosterText(context, "в Сверхдлинноеслово", 120)[0]).toBe("в");
   });
 });

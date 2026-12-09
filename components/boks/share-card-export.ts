@@ -15,10 +15,37 @@ function loadArtwork(source: string): Promise<HTMLImageElement> {
   });
 }
 
+/** A one- or two-letter word (в, о, и, на, of, a) goes to the next line with the word it leads. */
+const leadingWord = /^\p{L}{1,2}$/u;
+/** A dash never starts a line: it stays with the word before it. */
+const loneDash = /^[—–-]$/u;
+
+/** The title's words, with those a line must not part joined: «о подвигах», «слава —». */
+export function posterUnits(text: string): string[] {
+  const units: string[] = [];
+  let pending = "";
+  for (const word of text.trim().split(/\s+/u).filter(Boolean)) {
+    if (loneDash.test(word) && units.length && !pending) {
+      units[units.length - 1] += ` ${word}`;
+      continue;
+    }
+    const unit = pending ? `${pending} ${word}` : word;
+    if (leadingWord.test(word)) pending = unit;
+    else {
+      units.push(unit);
+      pending = "";
+    }
+  }
+  if (pending) units.push(pending);
+  return units;
+}
+
 export function wrapPosterText(context: Pick<CanvasRenderingContext2D, "measureText">, text: string, width: number): string[] {
   const lines: string[] = [];
   let line = "";
-  for (const word of text.trim().split(/\s+/u)) {
+  // A joined pair wider than the line is let apart again, word by word.
+  const units = posterUnits(text).flatMap((unit) => (unit.includes(" ") && context.measureText(unit).width > width ? unit.split(" ") : [unit]));
+  for (const word of units) {
     if (context.measureText(word).width > width) {
       if (line) { lines.push(line); line = ""; }
       for (const letter of Array.from(word)) {
