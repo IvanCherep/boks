@@ -11,7 +11,8 @@ node deploy/about/build.mjs "$BOKS_ABOUT_ASSET_PREFIX" /tmp/boks-about
 Set `BOKS_ABOUT_ASSET_PREFIX` to the same-origin folder used by the current
 collage, in the form `/l/<folder-token>/f/`. Keep the token, the generated
 HTML and the authors' artwork in the link-only store. The build uses the
-tracked Source Serif 4 files and needs only Node.
+tracked Source Serif 4 files and needs only Node. `collage-assets.sha256`
+identifies the WebP files that accompany this version.
 
 Push the source changes before updating the hosted files. Stage both generated
 pages and keep copies of the previous pair. For a new asset folder, publish

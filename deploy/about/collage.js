@@ -190,11 +190,12 @@
       gl.uniform4f(rect, backdrop.x, backdrop.y, backdrop.width, backdrop.height);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.uniform1i(drawBackdrop, 0);
+      const progress = (elapsed % 70000) / 70000;
       rows.forEach((row, index) => {
         gl.bindTexture(gl.TEXTURE_2D, textures[index]);
         gl.uniform4f(rect, row.x, row.y, row.width - row.period, row.height);
         gl.uniform2f(tileSize, row.period, row.height);
-        gl.uniform1f(phase, (elapsed % 70000) / 70000 - row.offset / row.period);
+        gl.uniform1f(phase, -progress - row.offset / row.period);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       });
     }

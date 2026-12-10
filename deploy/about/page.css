@@ -355,8 +355,9 @@ html { overscroll-behavior-y: none; }
 }
 
 @keyframes about-cover-travel {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(var(--about-travel), 0, 0); }
+  /* The strip starts one period left of the window and travels to the right. */
+  from { transform: translate3d(var(--about-travel), 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 
 @media (max-width: 44rem) {

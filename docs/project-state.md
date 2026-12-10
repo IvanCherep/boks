@@ -16,7 +16,8 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 ## Live, every study switched off
 
 **Animated About collage (2026-12-10).** The Russian and English `/about`
-pages end with a silent 70-second collage of authors and works. Phones render
+pages end with a silent 70-second collage of authors and works that moves
+from the lower left to the upper right. Phones render
 the covers on a fixed-size canvas so the collage can keep moving as readers
 zoom. Desktop uses CSS transforms. Reduced motion and data saving use a
 still cover. The [page source and build](../deploy/about/README.md) reproduce
