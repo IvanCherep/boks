@@ -3,12 +3,10 @@
  * authors and Series covers), at /about, linked from «О boks» in settings and
  * from the letter to authors.
  *
- * The page is a self-contained HTML file (fonts and pictures inline, no
- * scripts) that is not in this repository: it carries living authors' covers
- * and the repository is public (`docs/link-only-pieces.md`). It lives on the
- * server in the link-only store, `/opt/boks/link-only/site/boks-o-proekte.html`,
- * and is read through Caddy's internal port like the link-only pieces. To
- * replace it, copy a new file over that one; no release is needed.
+ * Build both HTML pages from deploy/about. The generated files and the
+ * authors' covers live in the link-only store (docs/link-only-pieces.md).
+ * This route reads the HTML through Caddy's internal port. The source and
+ * publication steps are in deploy/about/README.md.
  *
  * The English page (`site/boks-about-en.html`, the same page translated) is
  * served to an English interface; while it is missing, the Russian one is.
