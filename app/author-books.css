@@ -115,6 +115,9 @@ html:has(.bk), html:has(.bk) body { background: #faf9f6; color-scheme: light }
 .bk-quote { margin: 1.3em 0 0; padding-left: 1.1em; border-left: 2px solid #97452c40 }
 .bk-quote blockquote { font-style: italic }
 .bk-quote figcaption { margin-top: 11px; font-size: .9rem; color: var(--bk-muted) }
+.bk-blurb { margin: 0 }
+.bk-blurb figcaption { margin-top: 14px; font: 450 .92rem/1.4 var(--bk-sans); color: var(--bk-muted) }
+.bk-blurb figcaption a { color: inherit; text-decoration: underline; text-underline-offset: .23em; text-decoration-thickness: 1px }
 .bk-quote figcaption a { color: var(--bk-accent); text-decoration: underline; text-underline-offset: .23em; text-decoration-thickness: 1px; text-decoration-color: #97452c59 }
 
 .bk-contents { border-top: 1px solid var(--bk-rule); margin-top: clamp(45px, 5vw, 78px); padding-top: clamp(24px, 3vw, 42px) }

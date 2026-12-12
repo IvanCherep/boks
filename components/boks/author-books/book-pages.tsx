@@ -330,7 +330,20 @@ export function BookView({ data, handle, slug }: { data: AuthorBook | null; hand
             {(paragraphs.length > 0 || book.quote) && (
               <div className="bk-prose">
                 {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-                {book.quote && (
+                {/* A quote with no description of its own is the book's description: plain text, its author signed below. */}
+                {book.quote && paragraphs.length === 0 && (
+                  <figure className="bk-blurb">
+                    <p>{book.quote}</p>
+                    {book.quoteCredit && (
+                      <figcaption>
+                        {book.quoteUrl
+                          ? <a href={book.quoteUrl} target="_blank" rel="noopener noreferrer">{book.quoteCredit}</a>
+                          : book.quoteCredit}
+                      </figcaption>
+                    )}
+                  </figure>
+                )}
+                {book.quote && paragraphs.length > 0 && (
                   <figure className="bk-quote">
                     <blockquote>{book.quote}</blockquote>
                     {book.quoteCredit && (
