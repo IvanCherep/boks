@@ -48,8 +48,10 @@ export type Book = BookCard & {
 
 /** The author a book page names. */
 export type BooksAuthor = { handle: string; name: string | null; photoVersion: number | null };
+/** The shelf's own preview picture and the author page's card, both from the link-only store. */
+export type BooksShelfCards = { shareCard: string | null; booksShareCard: string | null };
 
-export type AuthorBooks = BooksAuthor & { books: BookCard[] };
+export type AuthorBooks = BooksAuthor & BooksShelfCards & { books: BookCard[] };
 export type AuthorBook = BooksAuthor & { book: Book };
 
 export type BookSeller = { id: string; name: string; buyRu: string; buyEn: string; hosts: string[] };
@@ -57,6 +59,8 @@ export type BookSeller = { id: string; name: string; buyRu: string; buyEn: strin
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const slugPattern = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const handlePattern = /^[a-z0-9_.-]{1,40}$/i;
+const shareCardPattern = /^\/l\/[A-Za-z0-9_-]{22,64}\/f\/[a-z0-9-]+-share\.(jpg|webp|gif)$/;
+const shareCard = (value: unknown) => (typeof value === "string" && shareCardPattern.test(value) ? value : null);
 
 type Raw = Record<string, unknown>;
 const record = (value: unknown): Raw | null => (value && typeof value === "object" && !Array.isArray(value) ? (value as Raw) : null);
@@ -150,7 +154,12 @@ export function authorBooksFrom(value: unknown): AuthorBooks | null {
   const raw = record(value);
   const author = raw && authorFrom(raw);
   if (!raw || !author) return null;
-  return { ...author, books: list(raw.books).map(bookCardFrom).filter((book): book is BookCard => Boolean(book)) };
+  return {
+    ...author,
+    shareCard: shareCard(raw.shareCard),
+    booksShareCard: shareCard(raw.booksShareCard),
+    books: list(raw.books).map(bookCardFrom).filter((book): book is BookCard => Boolean(book)),
+  };
 }
 
 export function authorBookFrom(value: unknown): AuthorBook | null {

@@ -63,6 +63,13 @@ describe("author books model", () => {
     expect(authorBooksFrom({ handle: "../etc", books: [] })).toBeNull();
   });
 
+  it("keeps the shelf's preview pictures only when they are link-only store cards", () => {
+    const card = "/l/AbCdEfGhIjKlMnOpQrStUv/f/prokhorov-books-share.jpg";
+    const data = authorBooksFrom({ handle: "prokhorov", shareCard: "https://example.com/x-share.jpg", booksShareCard: card, books: [] })!;
+    expect(data.booksShareCard).toBe(card);
+    expect(data.shareCard).toBeNull();
+  });
+
   it("builds addresses", () => {
     expect(booksPath("prokhorov")).toBe("/@prokhorov/books");
     expect(bookPath("prokhorov", "veroslov")).toBe("/@prokhorov/books/veroslov");

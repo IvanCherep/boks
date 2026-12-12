@@ -5,6 +5,7 @@ import { authorShareTitle } from "@/lib/boks/share-link";
 import { authorSharePitch, loadAuthorForShare, loadMovedAuthorHandle } from "@/lib/boks/author-preview";
 import { OpeningAuthor } from "./opening-author";
 import { authorPortraitFor } from "@/components/boks/author-portraits";
+import { authorShareImage } from "@/lib/boks/author-share-image";
 import { OgVideo } from "@/components/boks/og-video";
 
 /**
@@ -39,23 +40,13 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
   }
   const title = authorShareTitle(author.name, author.handle);
   const description = authorSharePitch(author);
-  // An author with a portrait card previews as it (design v48); one who set a
-  // photo in the cabinet, as that photo; anyone else, as boks.
-  const portrait = authorPortraitFor(author.handle);
-  const photo = author.photoVersion ? `${boksOrigin}/a/${author.handle}/photo?v=${author.photoVersion}` : null;
-  // The page's own card (set in Studio, kept through a rename) before a card registered in code.
-  const card = author.shareCard ?? portrait?.share ?? null;
-  const image = card
-    ? { url: `${boksOrigin}${card}`, width: 1200, height: 630, alt: author.name, type: card.endsWith(".webp") ? "image/webp" : card.endsWith(".gif") ? "image/gif" : "image/jpeg" }
-    : photo
-      ? { url: photo, width: 640, height: 640, alt: author.name, type: "image/jpeg" }
-      : { url: `${boksOrigin}/og-default.jpg`, width: 1200, height: 630, alt: "boks" };
+  const { large, ...image } = authorShareImage(boksOrigin, { handle: author.handle, photoVersion: author.photoVersion ?? null, shareCard: author.shareCard ?? null });
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { type: "profile", siteName: "boks", url, title, description, images: [image] },
-    twitter: { card: photo && !card ? "summary" : "summary_large_image", title, description, images: [image.url] },
+    openGraph: { type: "profile", siteName: "boks", url, title, description, images: [{ ...image, alt: author.name }] },
+    twitter: { card: large ? "summary_large_image" : "summary", title, description, images: [image.url] },
   };
 }
 

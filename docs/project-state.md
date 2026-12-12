@@ -49,10 +49,17 @@ and `get_my_author_books`, `save_my_author_book`, `delete_my_author_book`,
 `save_my_author_books_order` (owner or editor), migration 20261212200000.
 Share on both pages opens a sheet with two links, for Russian networks
 (tryboks.com) and international ones (go.tryboks.com), as on the author
-page. Link previews are their own cards in the curtain style: the boks
-curtain and bar, the cover in a paper mount on the dark stage, title and
-author below (`/a/<handle>/books/<slug>/card.jpg`, `/a/<handle>/books/shelf.jpg`
-with up to three covers; `lib/boks/author-books/book-card.tsx`). The card
+page. A book previews with a card drawn from its cover (design
+2026-12-13, after the designer's cards for Прохоров;
+`/a/<handle>/books/<slug>/card.jpg`, `lib/boks/author-books/book-card.tsx`):
+a dark ground in one of seven tested tones picked from the cover's colour
+(`card-ground.ts`), fine wave lines with one bright fold (`card-waves.ts`,
+drawn once per process), the yellow boks pill, author and title with the
+red full stop, the book as a hardcover on the right. About 0.3 s of CPU per
+card, once per process and version, about 190 KB. The shelf has no drawn
+card: it previews with `author_spaces.books_share_card` (a picture made for
+it, link-only store, set by the team; migration 20261213120000) or the
+author page's own picture (`lib/boks/author-share-image.ts`). The card
 renderer reads JPEG only, so covers are saved as JPEG (a WebP cover gives a
 card without the picture). First filled for Алексей Прохоров (five books,
 Zebra E links, covers re-saved as JPEG 2026-12-13). Code in

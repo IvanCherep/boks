@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { boksOrigin } from "@/app/layout";
 import { loadAuthorBooks } from "@/lib/boks/author-books/load";
 import { booksPath } from "@/lib/boks/author-books/model";
-import { bookCardSize, shelfCardPath } from "@/lib/boks/author-books/book-card";
+import { authorShareImage, cardImage } from "@/lib/boks/author-share-image";
 import { uiLanguageFromRequest } from "@/lib/i18n/ui-language";
 import { authorNameIn } from "@/lib/i18n/latin-name";
 import { BooksGallery } from "@/components/boks/author-books/book-pages";
@@ -38,13 +38,14 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
   const name = data.name ? authorNameIn(language, data.name) : `@${data.handle}`;
   const title = `${w.books} · ${name} · boks`;
   const description = data.books.map((book) => `«${book.title}»`).join(", ");
-  const image = data.books.length ? `${boksOrigin}${shelfCardPath(data.handle, data.books, data.name)}` : null;
+  // A picture made for the shelf, else the author page's own (`author-share-image.ts`).
+  const { large, ...image } = data.booksShareCard ? cardImage(boksOrigin, data.booksShareCard) : authorShareImage(boksOrigin, data);
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { type: "website", siteName: "boks", url, title, description, ...(image ? { images: [{ url: image, ...bookCardSize, alt: title, type: "image/jpeg" }] } : {}) },
-    twitter: { card: image ? "summary_large_image" : "summary", title, description, ...(image ? { images: [image] } : {}) },
+    openGraph: { type: "website", siteName: "boks", url, title, description, images: [{ ...image, alt: title }] },
+    twitter: { card: large ? "summary_large_image" : "summary", title, description, images: [image.url] },
   };
 }
 
