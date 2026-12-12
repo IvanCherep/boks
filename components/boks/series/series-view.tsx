@@ -4,7 +4,7 @@ import { useAuthorName } from "@/components/boks/author-name";
 import { coverSrcSet } from "@/lib/boks/cover-variant";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type React from "react";
-import { Clock3, Languages, Loader2 } from "lucide-react";
+import { ArrowRight, Clock3, Languages, Loader2 } from "lucide-react";
 import { authorSearchMessages } from "@/components/boks/author-search/author-search-content";
 import { ReaderBookIcon as BookOpen, ReaderFilmIcon as Clapperboard, ReaderPlayIcon as Play, ReaderSearchIcon, ReaderUserIcon as UserRound } from "@/components/boks/reader/reader-icons";
 import { BoksLogo } from "@/components/boks/reader/boks-logo";
@@ -72,6 +72,7 @@ const collectionMessages = defineMessages({
   "malyo-subbotina": "Darya Malyo-Subbotina",
   classics: "Classics",
   classicsNote: "In the poets' own voices",
+  classicsMore: "The poets speak: about the recordings",
   position: "of",
   openAuthor: "open the author's page",
 }, { ru: {
@@ -81,6 +82,7 @@ const collectionMessages = defineMessages({
   "malyo-subbotina": "Дарья Мальо-Субботина",
   classics: "Классики",
   classicsNote: "Голоса самих поэтов",
+  classicsMore: "Говорят поэты: о записях",
   position: "из",
   openAuthor: "открыть страницу автора",
 } });
@@ -443,10 +445,19 @@ function SeriesGroupHeading({ group }: { group: { id: string; title?: string } }
   const authorName = useAuthorName();
   const title = authorName(collectionWords[group.id] ?? group.title ?? "");
   const note = collectionWords[`${group.id}Note`];
-  return (
-    <header className={`series-group series-group--${group.id}`}>
+  // Классики (2026-12-12): the heading opens the «Говорят поэты» landing (`app/classics`).
+  const landing = group.id === "classics" ? "/classics" : null;
+  const more = collectionWords[`${group.id}More`];
+  const inner = (
+    <>
       <h2 className="series-group__title">{title}</h2>
       {note && <p className="series-group__note">{note}</p>}
+      {landing && more && <span className="series-group__more">{more}<ArrowRight aria-hidden="true" /></span>}
+    </>
+  );
+  return (
+    <header className={`series-group series-group--${group.id}`}>
+      {landing ? <a className="series-group__link" href={landing}>{inner}</a> : inner}
     </header>
   );
 }

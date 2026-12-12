@@ -15,6 +15,14 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**«Говорят поэты» landing at `/classics` (2026-12-12).** The designers' page
+(archive `boks-poets-speak-v8-dev`, Sites version 8) about the seven archive
+recordings of six classics: Yesenin's 1922 excerpt in two synced versions
+(original and restored), the seven Series cards read live from the registry's
+`classics` section (release snapshot as fallback), partner Zebra E. Code in
+`app/classics/`, media in `public/classics/` (new versions get new file names).
+The «Классики» heading on the Series shelf opens it («Говорят поэты: о записях»).
+
 **Animated About collage (2026-12-10).** The Russian and English `/about`
 pages end with a silent 70-second collage of authors and works that moves
 from the lower left to the upper right. Phones render
