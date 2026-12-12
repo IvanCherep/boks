@@ -34,6 +34,7 @@ import { usePublishing, type PublishingView } from "./publishing";
 import { useProfileEditor, type ProfileView } from "./profile-editor";
 import { Icon, Sheet, SheetAction, Thumb, useLatest, useToast } from "./ui";
 import { MyPage, myPageViews, type MyPageView } from "./my-page";
+import { Books, BooksEntry, booksViews, type BooksView } from "./books";
 import { openInComposer } from "./composer";
 import { loadPublishing } from "./composer-data";
 import { InviteScreen, InviteSignIn } from "./invite";
@@ -51,7 +52,7 @@ import { signOutBoksUser } from "@/lib/boks/supabase-client";
  * library after a reload.
  */
 
-type View = "library" | `stats/${string}` | PublishingView | ProfileView | MyPageView | "invite" | "series";
+type View = "library" | `stats/${string}` | PublishingView | ProfileView | MyPageView | BooksView | "invite" | "series";
 
 const publishingViews = new Set<string>(["write", "preview", "review", "upload", "queue", "split", "sending", "result"]);
 const profileViews = new Set<string>(["profile-edit", "profile-photo", "profile-preview"]);
@@ -62,6 +63,7 @@ function viewFromHash(): View {
   if (publishingViews.has(hash) || profileViews.has(hash) || myPageViews.has(hash)) return hash as View;
   if (hash === "invite" || hash.startsWith("invite=")) return "invite";
   if (hash === "series") return "series";
+  if (booksViews.has(hash)) return hash as View;
   return "library";
 }
 
@@ -595,6 +597,8 @@ export function AuthorCabinet() {
   }
 
   const savedIdentity = profile.saved ? profile.identity(false) : null;
+  // Printed books: any author with a page or a published bok (`books.tsx`).
+  const booksOpen = Boolean(access.value && (access.value.published > 0 || access.value.hasPage)) || Boolean(myPage?.space);
   // A bok's cover as the page shows it: its own Series' first picture (a link-only
   // piece known from My page), else the catalogue's artwork (`getBokArtwork`).
   const pieces = new Map((myPage?.items ?? []).filter((item) => item.bokId && item.work?.seriesPiece).map((item) => [item.bokId!, item.work!.seriesPiece!]));
@@ -675,6 +679,8 @@ export function AuthorCabinet() {
         }}
       />
     );
+  } else if (booksViews.has(shown)) {
+    content = <Books view={shown as BooksView} go={(next) => go(next)} toast={toast.show} />;
   } else if (publishingViews.has(shown)) {
     content = publishing.render(shown as PublishingView);
   } else if (shown === "profile-edit" || shown === "profile-photo") {
@@ -721,7 +727,7 @@ export function AuthorCabinet() {
             go("profile-edit");
           }}
           coverOf={bokCover}
-          pageEntry={offers.length > 0 || seriesOpen || (myPage && (myPage.space || myPage.items.length > 1)) ? (
+          pageEntry={offers.length > 0 || seriesOpen || booksOpen || (myPage && (myPage.space || myPage.items.length > 1)) ? (
             <>
             {seriesOpen && series && <SeriesEntry access={series} onOpen={() => go("series")} />}
             {offers.map((item) => (
@@ -754,6 +760,7 @@ export function AuthorCabinet() {
               </span>
             </button>
             )}
+            {booksOpen && <BooksEntry onOpen={() => go("books")} />}
             </>
           ) : null}
           onOpen={openItem}

@@ -1,0 +1,189 @@
+/* An author's printed books, /@<handle>/books (handoff "boks · Книги автора",
+   2026-12-12). Everything is under .bk: nothing here reaches the reader. */
+html:has(.bk), html:has(.bk) body { background: #faf9f6; color-scheme: light }
+.bk {
+  --bk-paper: #faf9f6;
+  --bk-ink: #222621;
+  --bk-muted: #666860;
+  --bk-rule: #2f352823;
+  --bk-accent: #97452c;
+  --bk-red: #c44a32;
+  --bk-control: #30352940;
+  --bk-serif: "Source Serif 4 Variable", "Source Serif 4", "Boks Literary", Georgia, serif;
+  --bk-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Arial, sans-serif;
+  --gutter: clamp(22px, 4.15vw, 74px);
+  min-height: 100svh;
+  padding: max(clamp(16px, 3.7svh, 34px), env(safe-area-inset-top)) var(--gutter) max(48px, env(safe-area-inset-bottom));
+  background: var(--bk-paper);
+  color: var(--bk-ink);
+  font: 400 16px/1.5 var(--bk-sans);
+  font-optical-sizing: auto;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+}
+.bk *, .bk *::before, .bk *::after { box-sizing: border-box }
+.bk a { color: inherit; text-decoration: none }
+.bk button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer }
+.bk img { display: block; max-width: 100% }
+.bk h1, .bk h2 { font-family: var(--bk-serif); font-weight: 470; margin: 0 }
+.bk :is(a, button):focus-visible { outline: 2px solid #585b5c; outline-offset: 3px; border-radius: 4px }
+.bk a, .bk button { touch-action: manipulation; -webkit-tap-highlight-color: transparent }
+
+/* ------------------------------------------------------------ top bar */
+.bk-top { display: flex; align-items: center; gap: 14px; min-height: 58px; width: min(100%, 1260px); margin: 0 auto }
+.bk-icon {
+  display: inline-grid; place-items: center; flex: none;
+  width: 52px; height: 52px; border-radius: 50%;
+  border: 1px solid var(--bk-control) !important;
+  background: transparent; color: var(--bk-ink);
+  transition: background .18s;
+}
+.bk-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+.bk-brand { font: italic 450 44px/1 var(--bk-serif); letter-spacing: -.075em; padding: 0 4px 6px }
+.bk-tools { margin-left: auto; display: flex; align-items: center; gap: 12px }
+.bk-language { min-width: 44px; min-height: 44px; font: 650 13px/1 var(--bk-sans) !important; letter-spacing: .08em }
+@media (hover: hover) { .bk-icon:hover, .bk-language:hover { background: #ebe8e1 } .bk-language { border-radius: 8px } }
+
+.bk-dot { color: var(--bk-red) }
+.bk-empty { margin: 48px 0 0; font: 400 1.25rem/1.5 var(--bk-serif); color: var(--bk-muted) }
+.bk-empty a { color: var(--bk-accent); text-decoration: underline; text-underline-offset: .2em }
+
+/* ------------------------------------------------------------ gallery */
+.bk-library { width: min(100%, 1260px); margin: clamp(36px, 6.15svh, 84px) auto 0 }
+.bk-library__heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: clamp(31px, 4.7svh, 62px) }
+.bk-library__heading h1 { margin-left: -.045em; font-size: clamp(5.4rem, 7.55vw, 7.8rem); letter-spacing: -.052em; line-height: .96 }
+.bk-author { display: flex; gap: 13px; align-items: center; line-height: 1.22; font-size: 1rem; font-weight: 540; min-width: 0 }
+.bk-author > span:last-child { overflow-wrap: anywhere }
+.bk-author img, .bk-author__monogram { width: 46px; height: 46px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px var(--bk-rule); object-fit: cover; filter: grayscale(1) }
+.bk-author__monogram { display: grid; place-items: center; background: #ebe6da; font: italic 26px/1 var(--bk-serif) }
+
+.bk-shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(36px, 4.5vw, 64px) clamp(25px, 3.55vw, 60px); margin: 0; padding: 0; list-style: none }
+/* A cover and its title share two rows across the shelf: covers of a row end on one line, titles start on one. */
+.bk-shelf li { display: grid; grid-row: span 2; grid-template-rows: subgrid }
+.bk-edition { display: grid; grid-template-rows: subgrid; grid-row: span 2; gap: 23px; align-items: end }
+.bk-edition__name { align-self: start; font: 490 clamp(1.28rem, 1.72vw, 1.8rem)/1.15 var(--bk-serif); letter-spacing: -.023em; text-wrap: balance; overflow-wrap: anywhere }
+.bk-release { display: block; margin-top: .42rem; color: var(--bk-muted); font: italic 450 1rem/1.25 var(--bk-serif); letter-spacing: 0 }
+.bk-release--book { margin: 14px 0 0; font-size: 1.15rem }
+
+/* The binding: foil highlights, a recessed hinge and turned edges, scaled with the cover. */
+.bk-binding {
+  display: block; position: relative; isolation: isolate; width: 100%;
+  border-radius: 1.3% 1.05% 1.1% 1.4% / .88% .7% .7% .88%;
+  background: #f4f1e7;
+  box-shadow: 0 0 0 .6px #3925101c, 0 2px 3px #2a241423, 0 6px 13px -3px #2a241425, 0 18px 22px -13px #251a1040;
+  transition: transform 150ms ease-out;
+}
+.bk-binding img { width: 100%; height: auto; border-radius: inherit }
+.bk-binding::before, .bk-binding::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none }
+.bk-binding::before {
+  background:
+    linear-gradient(90deg, #0003 0%, #2119180f .45%, #fff6 1.12%, #fff1 1.7%, #120e0b1a 2.6%, #110e0b09 3.5%, #15120e35 4.55%, #07050229 4.9%, #fff5 5.85%, #fff1 6.3%, transparent 7.05%),
+    linear-gradient(to bottom, #fff3, #fff0 19%, #05010003 55%, #0d080010 98%, #1009001a);
+}
+.bk-binding::after {
+  background:
+    linear-gradient(0deg, #100a0530, transparent 1.1%, transparent 99%, #ffffff4d),
+    linear-gradient(90deg, #100a041a, transparent 1.4%, transparent 98.4%, #fff2 99.55%, #1c160a0f);
+  box-shadow: inset 0 1px 1px #fff6, inset 0 -1px 1px #0003, inset 0 0 0 .6px #120e0910;
+}
+.bk-binding__blank { display: grid; place-items: center; aspect-ratio: 13 / 20; padding: 12%; background: #e9e1cf; border-radius: inherit; text-align: center; font: 470 clamp(1.1rem, 2vw, 1.6rem)/1.1 var(--bk-serif); color: #4c3b2c }
+@media (hover: hover) { .bk-edition:hover .bk-binding { transform: translateY(-3px) } .bk-author:hover span:last-child { text-decoration: underline; text-underline-offset: .2em } }
+
+/* ------------------------------------------------------------ one book */
+.bk-book { width: min(100%, 1110px); margin: clamp(40px, 7.4svh, 100px) auto 40px }
+.bk-spread { display: grid; grid-template-columns: minmax(0, 40fr) minmax(0, 54fr); gap: clamp(44px, 7vw, 110px); align-items: start }
+.bk-artwork { position: sticky; top: 34px; display: grid; justify-items: center }
+.bk-enlarge { display: block; width: min(100%, max(290px, 44svh), 420px); cursor: zoom-in }
+.bk-artwork .bk-binding { box-shadow: 0 0 0 .65px #3925101c, 0 2px 4px #32261021, 1px 10px 20px -6px #32261030, 4px 30px 42px -22px #251a1045 }
+.bk-description { container-type: inline-size; min-width: 0; padding-top: 2px }
+.bk .bk-byline { color: var(--bk-accent); font: italic 450 clamp(1.4rem, 4.6cqw, 1.85rem)/1.25 var(--bk-serif); letter-spacing: -.018em }
+.bk-description h1 { font-size: clamp(2.45rem, 12.4cqw, 4.65rem); line-height: 1.025; letter-spacing: -.045em; text-wrap: balance; margin: .17em 0 0 -.04em; overflow-wrap: anywhere }
+.bk-purchase { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: clamp(22px, 5.3cqw, 32px) }
+.bk-buy, .bk-share {
+  display: inline-flex; justify-content: center; align-items: center; gap: 9px;
+  min-height: 50px; padding: 12px 17px; border-radius: 6px 18px 6px 6px;
+  font: 570 1rem/1.25 var(--bk-sans) !important; letter-spacing: -.012em; white-space: nowrap;
+}
+.bk-buy { background: var(--bk-red); color: #fff7e8 !important; box-shadow: inset 0 1px 0 #ffffff30, 0 2px 4px #75270d17 }
+.bk-share { border: 1px solid var(--bk-control) !important }
+.bk-buy svg, .bk-share svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+@media (hover: hover) { .bk-buy:hover { filter: brightness(.94) } .bk-share:hover { background: #ebe8e1 } }
+.bk-prose { margin: clamp(26px, 6.9cqw, 40px) 0 0 }
+.bk-prose p, .bk-prose blockquote { margin: 0; font: 405 clamp(1.15rem, 3.9cqw, 1.4rem)/1.46 var(--bk-serif); letter-spacing: -.007em; text-wrap: pretty; color: #33352f; overflow-wrap: break-word }
+.bk-prose p + p { margin-top: .85em }
+.bk-quote { margin: 1.3em 0 0; padding-left: 1.1em; border-left: 2px solid #97452c40 }
+.bk-quote blockquote { font-style: italic }
+.bk-quote figcaption { margin-top: 11px; font-size: .9rem; color: var(--bk-muted) }
+.bk-quote figcaption a { color: var(--bk-accent); text-decoration: underline; text-underline-offset: .23em; text-decoration-thickness: 1px; text-decoration-color: #97452c59 }
+
+.bk-contents { border-top: 1px solid var(--bk-rule); margin-top: clamp(45px, 5vw, 78px); padding-top: clamp(24px, 3vw, 42px) }
+.bk-contents h2 { font-size: clamp(1.8rem, 3.2vw, 2.75rem); letter-spacing: -.036em; line-height: 1.13; text-wrap: balance }
+.bk-contents ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(24px, 3.5vw, 54px); list-style: none; margin: 20px 0 0; padding: 0 }
+.bk-contents li { border-bottom: 1px solid var(--bk-rule) }
+.bk-work { display: grid; grid-template-columns: clamp(52px, 5vw, 70px) 1fr auto; gap: 15px; align-items: center; height: 100%; padding: 15px 0; font: 475 clamp(1.1rem, 1.6vw, 1.32rem)/1.1 var(--bk-serif); letter-spacing: -.019em; text-wrap: pretty }
+.bk-work img, .bk-work__letter { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 3px }
+.bk-work__letter { display: grid; place-items: center; background: #e9e1cf; font: italic 30px/1 var(--bk-serif); color: #4c3b2c }
+.bk-work svg { width: 31px; height: 31px; border-radius: 50%; padding: 7px; border: 1px solid var(--bk-control); fill: currentColor; stroke: none }
+@media (hover: hover) { .bk-work:hover .bk-work__title { text-decoration: underline; text-underline-offset: .2em } .bk-work:hover svg { background: #ebe8e1 } .bk-byline:hover { text-decoration: underline; text-underline-offset: .2em } }
+
+/* Cover, enlarged. */
+.bk-zoom { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; background: #efede8; color: var(--bk-ink); cursor: zoom-out }
+.bk-zoom[open] { display: grid; place-items: center }
+.bk-zoom::backdrop { background: #efede8 }
+.bk-zoom > img { max-width: 96%; max-height: 94dvh; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 8px 16px #2d231426) }
+.bk-zoom > button { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 16px; background: var(--bk-paper) }
+html:has(.bk-zoom[open]) { overflow: hidden }
+
+.bk-status { position: fixed; z-index: 5; left: 50%; bottom: max(28px, calc(env(safe-area-inset-bottom) + 16px)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 36px); pointer-events: none; text-align: center; font: 540 .94rem/1.35 var(--bk-sans) }
+.bk-status:not(:empty) { padding: 12px 20px; border-radius: 6px 16px 6px 6px; color: var(--bk-paper); background: var(--bk-ink); box-shadow: 0 5px 20px #38251530 }
+
+/* ------------------------------------------------------------ narrower */
+@container (max-width: 520px) { .bk-purchase--buy { display: grid; grid-template-columns: 1fr auto } }
+@container (max-width: 414px) {
+  .bk-buy, .bk-share { font-size: .92rem !important; padding-inline: 12px; gap: 7px; min-height: 47px }
+  .bk-buy svg, .bk-share svg { width: 18px; height: 18px }
+}
+@container (max-width: 345px) { .bk-buy svg, .bk-purchase--buy .bk-share svg { display: none } .bk-buy, .bk-share { padding-inline: 9px; font-size: .875rem !important } }
+@media (max-width: 920px) { .bk-contents ol { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 850px) {
+  .bk { --gutter: clamp(18px, 4.8vw, 38px) }
+  .bk-library { margin-top: 36px }
+  .bk-library__heading h1 { font-size: 4.9rem }
+  .bk-spread { gap: 34px }
+}
+@media (max-width: 700px) {
+  .bk-icon { width: 46px; height: 46px }
+  .bk-brand { font-size: 38px }
+  .bk-library { max-width: 510px; margin-top: clamp(24px, 3.9svh, 39px) }
+  .bk-library__heading { gap: 8px; margin-bottom: 27px }
+  .bk-library__heading h1 { font-size: clamp(3.15rem, 14.1vw, 4.75rem) }
+  .bk-author { gap: 9px; font-size: .89rem; letter-spacing: -.015em; max-width: 45% }
+  .bk-author img, .bk-author__monogram { width: 36px; height: 36px; font-size: 20px }
+  .bk-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px clamp(23px, 6.8vw, 38px) }
+  .bk-edition { row-gap: 14px }
+  .bk-edition__name { font-size: clamp(1.07rem, 4.7vw, 1.55rem) }
+  .bk-edition__name .bk-release { margin-top: 5px; font-size: .96rem }
+  .bk-book { margin-top: 28px; max-width: 480px }
+  .bk-spread { display: block }
+  .bk-artwork { position: static }
+  .bk-enlarge { width: min(67%, max(172px, 27svh), 298px) }
+  .bk-description { padding-top: 30px }
+  .bk-byline { font-size: 1.27rem }
+  .bk-description h1 { margin-top: 5px }
+  .bk-contents ol { grid-template-columns: 1fr; margin-top: 10px }
+  .bk-work { grid-template-columns: 56px 1fr auto; padding: 12px 0; font-size: 1.22rem }
+}
+@media (max-width: 365px) {
+  .bk-top { gap: 8px }
+  .bk-tools { gap: 4px }
+  .bk-author { font-size: .875rem; gap: 8px; max-width: 120px }
+  .bk-author img, .bk-author__monogram { width: 29px; height: 29px }
+  .bk-library__heading h1 { font-size: 2.85rem }
+}
+@media (max-height: 730px) and (max-width: 700px) {
+  .bk-book { margin-top: 18px }
+  .bk-enlarge { width: min(56%, 25svh) }
+  .bk-description { padding-top: 22px }
+  .bk-purchase { margin-top: 18px }
+}
+@media (prefers-reduced-motion: reduce) { .bk-binding { transition: none } .bk-edition:hover .bk-binding { transform: none } }

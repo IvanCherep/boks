@@ -69,14 +69,14 @@ export function authorPreviewDescription(author: SharedAuthor) {
   return `${author.boks} ${author.boks === 1 ? "bok" : "boks"} on boks${quoted ? `: ${quoted}${author.boks > author.titles.length ? " and more" : ""}` : ""}.`;
 }
 
-type RpcOptions = { url?: string; key?: string; timeoutMs?: number; fetchImpl?: typeof fetch };
+export type RpcOptions = { url?: string; key?: string; timeoutMs?: number; fetchImpl?: typeof fetch };
 
 /**
  * One anon RPC, bounded; null on any failure. Server side it goes over the
  * private network. A timeout or a server error is tried once more, so a
  * database blip does not leave a shared link with a bare preview.
  */
-async function publicRpc<T>(name: string, body: Record<string, unknown>, options: RpcOptions): Promise<T | null> {
+export async function publicRpc<T>(name: string, body: Record<string, unknown>, options: RpcOptions): Promise<T | null> {
   const url = options.url ?? (import.meta.env.VITE_SUPABASE_URL as string | undefined);
   const key = options.key ?? (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined);
   if (!url || !key) return null;

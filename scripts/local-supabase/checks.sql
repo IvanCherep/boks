@@ -7462,3 +7462,171 @@ begin
     'the letter''s line stays the server''s');
 end $$;
 rollback;
+
+-- An author's printed books (20261212200000_boks_author_books.sql): any author
+-- adds them in the cabinet, the page shows "Books" from one, readers read them
+-- through functions only, and nobody edits another page's books.
+begin;
+insert into auth.users (id, email, is_anonymous) values
+  ('0b00c000-0000-4000-8000-000000000001', 'books-author@boks.test', false),
+  ('0b00c000-0000-4000-8000-000000000002', 'books-rival@boks.test', false),
+  ('0b00c000-0000-4000-8000-000000000003', 'books-reader@boks.test', false);
+insert into public.user_profiles (user_id, handle, terms_accepted_at, terms_version) values
+  ('0b00c000-0000-4000-8000-000000000001', 'bk_author', now(), '2026-09-11'),
+  ('0b00c000-0000-4000-8000-000000000002', 'bk_rival', now(), '2026-09-11'),
+  ('0b00c000-0000-4000-8000-000000000003', 'bk_reader', now(), '2026-09-11')
+on conflict (user_id) do update set handle = excluded.handle;
+insert into public.reels (id, title, text, status, author_user_id, author_name) values
+  ('0b00b000-0000-4000-8000-000000000001', 'азбука', 'Текст', 'published', '0b00c000-0000-4000-8000-000000000001', 'Автор Книг'),
+  ('0b00b000-0000-4000-8000-000000000002', 'коса', 'Текст', 'published', '0b00c000-0000-4000-8000-000000000001', 'Автор Книг'),
+  ('0b00b000-0000-4000-8000-000000000003', 'черновик', 'Текст', 'draft', '0b00c000-0000-4000-8000-000000000001', 'Автор Книг'),
+  ('0b00b000-0000-4000-8000-000000000004', 'чужой', 'Текст', 'published', '0b00c000-0000-4000-8000-000000000002', 'Соперник');
+do $$
+declare
+  author constant uuid := '0b00c000-0000-4000-8000-000000000001';
+  rival constant uuid := '0b00c000-0000-4000-8000-000000000002';
+  reader constant uuid := '0b00c000-0000-4000-8000-000000000003';
+  v_cover jsonb := jsonb_build_object('image', encode(decode('52494646' || '00000000' || '57454250' || repeat('00', 1200), 'hex'), 'base64'), 'width', 440, 'height', 683);
+  v jsonb;
+  v_space uuid;
+  v_book uuid;
+  v_second uuid;
+  v_error text;
+begin
+  perform public.boks_test_login(author);
+  v := public.get_my_author_books(null);
+  perform public.boks_assert(v ->> 'spaceId' is null and (v ->> 'canAdd')::boolean and jsonb_array_length(v -> 'books') = 0
+      and jsonb_array_length(v -> 'boks') = 2 and jsonb_array_length(v -> 'sellers') >= 1,
+    'an author without a page sees no books, may add one, and picks from their published boks');
+
+  v_error := null;
+  begin
+    perform public.save_my_author_book(null, jsonb_build_object('title', 'Верослов'), null);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%cover%', 'a new book needs its cover');
+
+  v_error := null;
+  begin
+    perform public.save_my_author_book(null, jsonb_build_object('title', 'Верослов', 'offers', jsonb_build_array(jsonb_build_object('url', 'http://zebrae.net/product/689/'))), v_cover);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%https%', 'a shop link must be https');
+
+  v_error := null;
+  begin
+    perform public.save_my_author_book(null, jsonb_build_object('title', 'Верослов', 'works', jsonb_build_array('0b00b000-0000-4000-8000-000000000004')), v_cover);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%published on this page%', 'another author''s bok cannot be listed in a book');
+
+  v_error := null;
+  begin
+    perform public.save_my_author_book(null, jsonb_build_object('title', 'Верослов', 'works', jsonb_build_array('0b00b000-0000-4000-8000-000000000003')), v_cover);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%published on this page%', 'a draft cannot be listed in a book');
+
+  v := public.save_my_author_book(null, jsonb_build_object(
+    'title', 'Верослов', 'slug', 'veroslov', 'description', E'Первый абзац.\r\n\r\nВторой.',
+    'offers', jsonb_build_array(jsonb_build_object('url', 'https://www.zebrae.net/product/689/')),
+    'works', jsonb_build_array('0b00b000-0000-4000-8000-000000000002', '0b00b000-0000-4000-8000-000000000001')), v_cover);
+  v_space := (v ->> 'spaceId')::uuid;
+  v_book := (v -> 'book' ->> 'id')::uuid;
+  perform public.boks_assert(v_space is not null and (select status from public.author_spaces where id = v_space) = 'published',
+    'the first book gives an author without a page their public page');
+  perform public.boks_assert(v -> 'book' ->> 'slug' = 'veroslov' and v -> 'book' ->> 'description' = E'Первый абзац.\n\nВторой.'
+      and (v -> 'book' -> 'cover' ->> 'version')::int = 1 and (v -> 'book' -> 'cover' ->> 'width')::int = 440,
+    'the book keeps its address, its text with plain line ends and its cover');
+  perform public.boks_assert(v -> 'book' -> 'offers' -> 0 ->> 'sellerId' = 'zebrae' and v -> 'book' -> 'offers' -> 0 ->> 'buyRu' = 'Купить в «Зебре Е»',
+    'a link to zebrae.net is an offer from «Зебра Е», www or not');
+  perform public.boks_assert(v -> 'book' -> 'works' -> 0 ->> 'title' = 'коса' and v -> 'book' -> 'works' -> 1 ->> 'title' = 'азбука',
+    'the works keep the book''s order');
+
+  v_second := (public.save_my_author_book(v_space, jsonb_build_object('title', 'Верослов', 'slug', 'veroslov', 'availability', 'upcoming',
+    'offers', jsonb_build_array(jsonb_build_object('url', 'https://example.org/book'))), v_cover) -> 'book' ->> 'id')::uuid;
+  perform public.boks_assert((select slug from public.author_books where id = v_second) = 'veroslov-2'
+      and (select position from public.author_books where id = v_second) < (select position from public.author_books where id = v_book),
+    'a second book of the same name gets its own address and goes first');
+  perform public.boks_assert((select seller_id from public.author_book_offers where book_id = v_second) is null,
+    'a shop not in the list has no seller');
+
+  perform public.boks_test_logout();
+  set local role anon;
+  perform public.boks_assert((public.get_boks_author_page('bk_author') ->> 'books')::int = 2, 'the author page counts its books for the button');
+  v := public.get_boks_author_books('@BK_Author');
+  perform public.boks_assert(v ->> 'handle' = 'bk_author' and v ->> 'name' = 'Автор Книг' and jsonb_array_length(v -> 'books') = 2
+      and v -> 'books' -> 0 ->> 'slug' = 'veroslov-2' and v -> 'books' -> 0 ->> 'availability' = 'upcoming',
+    'a guest reads the gallery in the page''s order, under the author''s byline');
+  v := public.get_boks_author_book('bk_author', 'veroslov');
+  perform public.boks_assert(v -> 'book' ->> 'title' = 'Верослов' and jsonb_array_length(v -> 'book' -> 'works') = 2,
+    'a guest reads one book with its works');
+  perform public.boks_assert(public.get_boks_author_book('bk_author', 'nothing') is null and public.get_boks_author_books('bk_nobody') is null,
+    'an unknown book or page is simply absent');
+  perform public.boks_assert(public.get_boks_book_cover(v_book) ->> 'version' = '1', 'the cover is served by the book''s id');
+  reset role;
+
+  -- A piece taken down leaves every book that names it.
+  update public.reels set status = 'withdrawn' where id = '0b00b000-0000-4000-8000-000000000002';
+  perform public.boks_assert(jsonb_array_length(public.get_boks_author_book('bk_author', 'veroslov') -> 'book' -> 'works') = 1,
+    'a withdrawn bok is no longer listed in its book');
+
+  perform public.boks_test_login(rival);
+  v_error := null;
+  begin
+    perform public.save_my_author_book(v_space, jsonb_build_object('id', v_book, 'title', 'Чужое'), null);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%not available%', 'another author cannot edit the page''s books');
+  v_error := null;
+  begin
+    perform public.save_my_author_book(null, jsonb_build_object('id', v_book, 'title', 'Чужое'), v_cover);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%not on this page%', 'nor through their own page');
+  v_error := null;
+  begin
+    perform public.delete_my_author_book(v_book);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%not available%', 'nor delete them');
+
+  perform public.boks_test_login(reader);
+  v_error := null;
+  begin
+    perform public.save_my_author_book(null, jsonb_build_object('title', 'Моя книга'), v_cover);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%publish a bok first%', 'a reader with nothing published starts no page by adding a book');
+
+  perform public.boks_test_login(author);
+  perform public.boks_assert(public.save_my_author_books_order(v_space, array[v_book, v_second]) ->> 'spaceId' = v_space::text
+      and (public.get_my_author_books(null) -> 'books' -> 0 ->> 'id')::uuid = v_book, 'the author orders the gallery');
+  v_error := null;
+  begin
+    perform public.save_my_author_books_order(v_space, array[v_book]);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%another tab%', 'an order that misses a book is refused');
+  perform public.boks_assert((public.delete_my_author_book(v_book) ->> 'books')::int = 1, 'the author deletes a book');
+  perform public.boks_assert(not exists (select 1 from public.author_book_covers where book_id = v_book)
+      and not exists (select 1 from public.author_book_offers where book_id = v_book),
+    'deleting a book takes its cover, offers and works with it');
+  perform public.delete_my_author_book(v_second);
+  perform public.boks_test_logout();
+  perform public.boks_assert((public.get_boks_author_page('bk_author') ->> 'books')::int = 0, 'with no books left the button goes');
+
+  perform public.boks_assert(not has_table_privilege('anon', 'public.author_books', 'select')
+      and not has_table_privilege('authenticated', 'public.author_books', 'select')
+      and not has_table_privilege('authenticated', 'public.author_book_covers', 'select')
+      and not has_table_privilege('authenticated', 'public.author_book_offers', 'insert')
+      and not has_table_privilege('anon', 'public.book_sellers', 'select')
+      and has_function_privilege('anon', 'public.get_boks_author_books(text)', 'execute')
+      and has_function_privilege('anon', 'public.get_boks_book_cover(uuid)', 'execute')
+      and not has_function_privilege('anon', 'public.save_my_author_book(uuid, jsonb, jsonb)', 'execute')
+      and not has_function_privilege('anon', 'public.get_my_author_books(uuid)', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_books_space(uuid, boolean)', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_public_space_id(text)', 'execute'),
+    'books are reachable only through their functions');
+end $$;
+rollback;

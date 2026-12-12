@@ -403,6 +403,26 @@ const russianSentences: Record<string, string> = {
   "Could not create this account by email link. Try again in a minute.":
     "Не удалось создать аккаунт по ссылке из письма. Попробуйте через минуту.",
   "Could not send the boks email link.": "Не удалось отправить письмо от boks.",
+  // An author's printed books (`20261212200000_boks_author_books.sql`).
+  "Books are added to an author page: publish a bok first.": "Книги добавляются на страницу автора: сначала опубликуйте бок.",
+  "A book needs its title.": "Укажите название книги.",
+  "A book needs its cover.": "Добавьте обложку книги.",
+  "The title is longer than 160 characters.": "Название длиннее 160 символов.",
+  "The description is longer than 6000 characters.": "Описание длиннее 6000 символов.",
+  "The quotation is longer than 1000 characters.": "Цитата длиннее 1000 символов.",
+  "The quotation's link is not a web address.": "Ссылка на источник цитаты должна быть веб-адресом.",
+  "At most five shops for a book.": "Не больше пяти магазинов для одной книги.",
+  "At most 80 boks in a book.": "Не больше 80 боков в одной книге.",
+  "The cover could not be read.": "Не удалось прочитать обложку.",
+  "The cover must be between 1 KB and 1.5 MB.": "Обложка должна весить от 1 КБ до 1,5 МБ.",
+  "The cover's size is not that of a book.": "Размер обложки не похож на книжный.",
+  "This book is not on this page.": "Этой книги нет на вашей странице.",
+  "A page holds at most 60 books.": "На странице может быть не больше 60 книг.",
+  "A shop link must be a secure web address (https://).": "Ссылка на магазин должна начинаться с https://.",
+  "Only boks published on this page can be listed in its book.": "В книге можно отметить только боки, опубликованные на вашей странице.",
+  "Unknown book.": "Такой книги нет.",
+  "Unknown bok in the book.": "В книге отмечен неизвестный бок.",
+  "The list of books changed in another tab. Reload to see it.": "Список книг изменился в другой вкладке. Обновите страницу.",
 };
 
 const russianPatterns: [RegExp, (...groups: string[]) => string][] = [

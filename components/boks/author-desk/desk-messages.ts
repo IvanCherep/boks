@@ -76,6 +76,7 @@ export const deskWords = defineMessages(
 
     workshop: "Workshop",
     myPage: "My page",
+    books: "Books",
     writeEditors: "Write to the editors",
     close: "Close",
     noText: "No such text",
@@ -379,6 +380,7 @@ export const deskWords = defineMessages(
 
       workshop: "Мастерская",
       myPage: "Моя страница",
+      books: "Книги",
       writeEditors: "Написать редакции",
       close: "Закрыть",
       noText: "Такого текста нет",

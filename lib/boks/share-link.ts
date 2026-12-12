@@ -66,8 +66,9 @@ export function authorShareLabelPrefix(origin = typeof window === "undefined" ? 
 
 /** Where `/@handle` is served from: the author page, `/a/handle`. Null for any other path. */
 export function authorPathTarget(url: URL) {
-  const handle = /^\/@([A-Za-z0-9_.-]{1,40})\/?$/.exec(url.pathname)?.[1];
-  return handle ? new URL(`/a/${handle}${url.search}`, url) : null;
+  // Also the author's books: `/@prokhorov/books` and `/@prokhorov/books/veroslov`.
+  const match = /^\/@([A-Za-z0-9_.-]{1,40})(\/books(?:\/[a-z0-9][a-z0-9-]{0,59})?)?\/?$/.exec(url.pathname);
+  return match ? new URL(`/a/${match[1]}${match[2] ?? ""}${url.search}`, url) : null;
 }
 
 /**

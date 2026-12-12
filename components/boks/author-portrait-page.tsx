@@ -18,6 +18,8 @@ import { LinkOnlyPoem } from "@/components/boks/link-only/link-only-poem";
 import { linkOnlyCover } from "@/lib/boks/link-only";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { plural } from "@/lib/i18n/messages";
+import { booksPath } from "@/lib/boks/author-books/model";
+import { forgetStageOpen, rememberStageOpen, stageWasOpened } from "@/lib/boks/author-books/stage-return";
 
 /** A card on the page: two columns on a phone, three on a wide screen (app/author-v49.css). */
 const authorCardSizes = "(min-width: 1051px) 30vw, (min-width: 761px) and (orientation: landscape) 30vw, calc(50vw - 24px)";
@@ -60,6 +62,7 @@ export function AuthorPortraitPage({
   onOpenAccount,
   onClose,
   preview,
+  books = 0,
 }: {
   identity: AuthorPageIdentity;
   author: AuthorProfile | null;
@@ -82,10 +85,18 @@ export function AuthorPortraitPage({
    * inert, since there is nothing public to follow or share yet.
    */
   preview?: { label: string };
+  /**
+   * How many printed books the page has (`author_books`). With at least one,
+   * "Books" stands beside Follow and leads to `/@<handle>/books`.
+   */
+  books?: number;
 }) {
   const { t, preferences } = useReaderPreferences();
   const authorName = useAuthorName();
   const [sharing, setSharing] = useState(false);
+  // Back from this author's books: the curtain stays open (`stage-return.ts`).
+  const [startOpen] = useState(() => !preview && stageWasOpened(identity.handle));
+  useEffect(() => { if (startOpen) forgetStageOpen(); }, [startOpen]);
   /** A Series played here, from its link-only folder: not yet one the reader can open. */
   const [playing, setPlaying] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -158,6 +169,7 @@ export function AuthorPortraitPage({
     <div ref={page} className={`ap${preview ? " ap--preview" : ""}`} role="dialog" aria-modal="true" aria-label={shownName} tabIndex={-1}>
       {preview && <div className="ap-preview-flag" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>{preview.label}</div>}
       <AuthorStage
+        startOpen={startOpen}
         photo={identity.photo}
         focus={identity.focus}
         scrollRoot={page}
@@ -182,11 +194,24 @@ export function AuthorPortraitPage({
           ? <>{t("Published by", "Публикует")} <button type="button" className="ap-handle__link" onClick={onOpenAccount}>@{publishedBy}</button></>
           : `@${identity.handle}`}
         actions={
-          <button type="button" className={`ap-follow${following ? " is-following" : ""}`} aria-pressed={following}
-            onClick={preview ? undefined : onToggleFollow} disabled={busy || Boolean(preview) || !(author?.authorUserId || author?.pageId)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={following ? "m4 12 5 5L20 6" : "M12 4v16M4 12h16"} /></svg>
-            <span>{following ? t("Following", "Вы подписаны") : publishedBy ? t(`Follow @${publishedBy}`, `Подписаться на @${publishedBy}`) : t("Follow", "Подписаться")}</span>
-          </button>
+          <div className="ap-actions">
+            <button type="button" className={`ap-follow${following ? " is-following" : ""}`} aria-pressed={following}
+              onClick={preview ? undefined : onToggleFollow} disabled={busy || Boolean(preview) || !(author?.authorUserId || author?.pageId)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={following ? "m4 12 5 5L20 6" : "M12 4v16M4 12h16"} /></svg>
+              <span>{following ? t("Following", "Вы подписаны") : publishedBy ? t(`Follow @${publishedBy}`, `Подписаться на @${publishedBy}`) : t("Follow", "Подписаться")}</span>
+            </button>
+            {books > 0 && !publishedBy && (
+              // A plain link: the books are their own pages, and a new tab or a copied address works.
+              <a className="ap-books" href={booksPath(identity.handle)} aria-disabled={preview ? true : undefined}
+                onClick={(event) => {
+                  if (preview) { event.preventDefault(); return; }
+                  rememberStageOpen(identity.handle);
+                }}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C9.6 5 6.4 4.6 3.5 5.2v13.3c2.9-.6 6.1-.2 8.5 1.3 2.4-1.5 5.6-1.9 8.5-1.3V5.2c-2.9-.6-6.1-.2-8.5 1.3Zm0 0v13.3" /></svg>
+                <span>{t("Books", "Книги")}</span>
+              </a>
+            )}
+          </div>
         }
       />
 

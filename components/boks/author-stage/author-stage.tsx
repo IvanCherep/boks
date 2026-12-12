@@ -48,7 +48,10 @@ export function AuthorStage({
   ribbonHint,
   scrollRoot,
   libraryId,
+  startOpen = false,
 }: {
+  /** The curtain was opened already in this visit (back from the author's books): no intro. */
+  startOpen?: boolean;
   /** The author's photo; none keeps the curtain closed. */
   photo?: string | null;
   focus?: string;
@@ -77,9 +80,9 @@ export function AuthorStage({
     const width = node.clientWidth;
     const height = node.clientHeight;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const start = locked || (!reduced && (scrollRoot.current?.scrollTop ?? 0) < 40) ? 0 : 1;
+    const start = locked || (!reduced && !startOpen && (scrollRoot.current?.scrollTop ?? 0) < 40) ? 0 : 1;
     paint(node, start, width, height);
-  }, [locked, scrollRoot]);
+  }, [locked, scrollRoot, startOpen]);
 
   useEffect(() => {
     const node = stage.current;

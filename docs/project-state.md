@@ -15,6 +15,28 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**Author's printed books (2026-12-12).** Any author with a public page can
+list their published paper books in Cabinet → Книги (also linked from the
+Workshop header): cover (required), title, «В продаже» or «Скоро в продаже»,
+one shop link, description, the page's boks that are in the book, an optional
+quote. With at least one book a «Книги» button stands beside Follow on the
+author page; deleting the last book takes it away. Readers get
+`/@handle/books` (a shelf of covers) and `/@handle/books/<slug>` (cover with
+zoom, buy button labelled by the seller, description, quote, the book's boks);
+both are server-rendered with their own link previews, and going back to the
+author page does not replay the curtain. Shop links name their seller from
+`book_sellers` (Zebra E first; Ozon, Wildberries, Litres and others ready);
+`author_book_offers` is a list so a book can later carry several shops, boks's
+own sale or promo codes without a new shape. Tables `author_books`,
+`author_book_covers` (bytes in the database, served by `/books/<id>/cover?v=`),
+`author_book_offers`, `author_book_works`; reached only through
+`get_boks_author_books`, `get_boks_author_book`, `get_boks_book_cover` (public)
+and `get_my_author_books`, `save_my_author_book`, `delete_my_author_book`,
+`save_my_author_books_order` (owner or editor), migration 20261212200000.
+First filled for Алексей Прохоров (five books, Zebra E links). Code in
+`components/boks/author-books/`, `components/boks/author-cabinet/books.tsx`,
+`lib/boks/author-books/`.
+
 **«Говорят поэты» landing at `/classics` (2026-12-12).** The designers' page
 (archive `boks-poets-speak-v8-dev`, Sites version 8) about the seven archive
 recordings of six classics: Yesenin's 1922 excerpt in two synced versions

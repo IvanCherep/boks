@@ -26,6 +26,10 @@ _Avoid_: display name, profile name
 The stable identity of one author page, independent of an account: a living author's page prepared in Studio and handed over by an **invitation** (then owned by their account), or an **editorial page** the team runs for a classic (`/@pushkin`), with its own @handle and followers. Holds **prepared works**, each a new text or a text / Series version attached to an existing bok, with a revision that a publication confirms (`author_spaces`, 20261114100000). An account has at most one; it is the only place an author page's name and photo live (20261116100000).
 _Avoid_: draft profile, shadow account, pseudo-user
 
+**Printed book**:
+A paper book an author has published elsewhere, listed on their author page (`/@handle/books`) with a cover, a description, where to buy it (an **offer** naming its seller) and the page's boks it contains. Belongs to the **author space**, not to an account; the «Книги» button exists only while the page has at least one (`author_books`, 20261212200000).
+_Avoid_: bok (a bok is a single work read in boks), product, release
+
 **Editorial page**:
 An author space of kind `editorial`: a classic's page the team prepares and publishes from Studio, recording the basis of the rights and the source of the texts. Readers follow it as a page; nobody signs in as the classic.
 _Avoid_: classic account, publisher writer page

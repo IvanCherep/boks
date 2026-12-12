@@ -474,6 +474,8 @@ export type AuthorPageIdentity = {
    * the avatar (`author_spaces.stage_photo`, a link-only path). Absent: the photo.
    */
   stagePhoto?: string | null;
+  /** How many printed books the page has (`author_books`); "Books" shows from one. */
+  books?: number;
 };
 
 /** The author's own page as the cabinet edits it. */

@@ -144,3 +144,13 @@
 /* Before its geometry is painted the curtain is simply closed. */
 .pc:not([data-painted]) .as-fabric{clip-path:none;background-size:cover}
 .pc:not([data-painted]) .as-ribbon{visibility:hidden}
+/* Follow and, when the page has books, "Books" beside it (2026-12-12). */
+.ap-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
+.ap-books{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:14px 20px;border-radius:6px 18px 6px 6px;background:#f3eadb;color:#1f1d19;font-size:16px;font-weight:650;letter-spacing:-.015em;line-height:1.25;white-space:nowrap;text-decoration:none;box-shadow:inset 0 1px 0 #fff8,0 5px 18px -10px #0b1312;transition:background .2s,transform .2s}
+.ap-books svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+.ap-books:active{transform:scale(.97)}
+@media(hover:hover){.ap-books:hover{background:#fff6e6}}
+.ap-books:focus-visible{outline:2px solid #f3eadb;outline-offset:3px}
+.ap-books[aria-disabled=true]{opacity:.7;cursor:default}
+@media(max-width:700px) and (orientation:portrait){.as-bottom .ap-actions{justify-self:start}.ap-books{font-size:15px}}
+@media(max-width:359px){.ap-actions{gap:8px}.ap-actions .ap-follow,.ap-books{padding-left:15px;padding-right:15px}}
