@@ -127,7 +127,7 @@ export function ClassicsLanding({ recordings }: { recordings: ClassicRecording[]
           <p>{w.compare}</p>
         </div>
         <figure className="cl-comparison">
-          <img src="/classics/yesenin-overlay.png" alt={w.overlayAlt} width="2400" height="1060" />
+          <img src="/classics/yesenin-overlay.webp" alt={w.overlayAlt} width="1400" height="619" loading="lazy" decoding="async" />
           <figcaption>
             <span>{w.original}</span>
             <span>{w.restored}</span>
@@ -200,7 +200,7 @@ export function ClassicsLanding({ recordings }: { recordings: ClassicRecording[]
     <footer className="cl-footer" id="partner">
       <div className="cl-partner cl-width">
         <a className="cl-publisher" href="https://zebrae.ru/">
-          <img src="/classics/zebra-e.png" alt="" width="820" height="518" loading="lazy" />
+          <img src="/classics/zebra-e.webp" alt="" width="820" height="518" loading="lazy" decoding="async" />
           <h2><span>{w.partnerHeading}</span><strong lang="en">{w.partnerName}</strong></h2>
         </a>
         <div className="cl-partner-contact">

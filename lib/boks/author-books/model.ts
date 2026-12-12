@@ -172,10 +172,24 @@ export function bookPath(handle: string, slug: string) {
   return `/@${handle}/books/${slug}`;
 }
 
-/** A book's cover; the version in the address changes with every new cover. */
-export function bookCoverPath(book: Pick<BookCard, "id" | "cover">): string | null {
+/**
+ * A book's cover; the version in the address changes with every new cover.
+ * `size`: a copy 540 (`s`) or 840 (`m`) px wide (`cover-sizes.ts`); without it
+ * the stored original, for the enlarged cover and link cards.
+ */
+export function bookCoverPath(book: Pick<BookCard, "id" | "cover">, size?: "s" | "m"): string | null {
   if (!book.cover || !uuid.test(book.id)) return null;
-  return `/books/${book.id}/cover?v=${book.cover.version}`;
+  return `/books/${book.id}/cover?v=${book.cover.version}${size ? `&s=${size}` : ""}`;
+}
+
+/** `srcSet` for a cover: both copies, and the original where it is wider still. */
+export function bookCoverSrcSet(book: Pick<BookCard, "id" | "cover">): string | undefined {
+  if (!book.cover || !uuid.test(book.id)) return undefined;
+  const width = book.cover.width;
+  const entries = [`${bookCoverPath(book, "s")} ${Math.min(540, width)}w`];
+  if (width > 540) entries.push(`${bookCoverPath(book, "m")} ${Math.min(840, width)}w`);
+  if (width > 840) entries.push(`${bookCoverPath(book)} ${width}w`);
+  return entries.join(", ");
 }
 
 /** Where a work from the book opens: its short address when it has one. */

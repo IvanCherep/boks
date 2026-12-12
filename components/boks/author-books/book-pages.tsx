@@ -7,6 +7,7 @@ import { authorPhotoPath } from "@/lib/boks/author/photo-path";
 import { coverVariant } from "@/lib/boks/cover-variant";
 import {
   bookCoverPath,
+  bookCoverSrcSet,
   bookPath,
   booksPath,
   buyLabel,
@@ -122,7 +123,7 @@ function ShareSheet({ open, onClose, heading, title, url, book, w }: {
           <div className="bk-sheet__what">
             {book && bookCoverPath(book) && book.cover && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={bookCoverPath(book)!} alt="" width={book.cover.width} height={book.cover.height} />
+              <img src={bookCoverPath(book, "s")!} alt="" width={book.cover.width} height={book.cover.height} />
             )}
             <div>
               <strong>{title}</strong>
@@ -233,13 +234,20 @@ export function BooksGallery({ data, handle }: { data: AuthorBooks | null; handl
   );
 }
 
-function Cover({ book, title, w, eager = false, named = false }: { book: BookCard; title: string; w: BooksWords; eager?: boolean; named?: boolean }) {
-  const src = bookCoverPath(book);
+/** How wide a cover is shown: on the shelf (two columns on a phone, four on a computer) or on its own page. */
+const coverSizes = {
+  shelf: "(max-width: 700px) 46vw, (max-width: 1240px) 22vw, 270px",
+  book: "(max-width: 850px) min(72vw, 420px), 420px",
+};
+
+function Cover({ book, title, w, eager = false, named = false, shown = "shelf" }: { book: BookCard; title: string; w: BooksWords; eager?: boolean; named?: boolean; shown?: keyof typeof coverSizes }) {
+  // The smaller copies (`cover-sizes.ts`): the shelf of five books was 940 KB at full size.
+  const src = bookCoverPath(book, shown === "book" ? "m" : "s");
   return (
     <span className="bk-binding" style={named ? coverName(book.id) : undefined}>
       {src && book.cover ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={w.coverOf(title)} width={book.cover.width} height={book.cover.height}
+        <img src={src} srcSet={bookCoverSrcSet(book)} sizes={coverSizes[shown]} alt={w.coverOf(title)} width={book.cover.width} height={book.cover.height}
           loading={eager ? "eager" : "lazy"} decoding="async" />
       ) : (
         <span className="bk-binding__blank" role="img" aria-label={w.coverOf(title)}><span>{title}</span></span>
@@ -297,10 +305,10 @@ export function BookView({ data, handle, slug }: { data: AuthorBook | null; hand
           <div className="bk-artwork">
             {cover ? (
               <button ref={enlarge} type="button" className="bk-enlarge" aria-label={w.enlarge} onClick={() => setZoomed(true)}>
-                <Cover book={book} title={book.title} w={w} eager named />
+                <Cover book={book} title={book.title} w={w} eager named shown="book" />
               </button>
             ) : (
-              <span className="bk-enlarge"><Cover book={book} title={book.title} w={w} eager named /></span>
+              <span className="bk-enlarge"><Cover book={book} title={book.title} w={w} eager named shown="book" /></span>
             )}
           </div>
           <div className="bk-description">

@@ -293,7 +293,7 @@ export function Books({ view, go, toast }: { view: BooksView; go: (next: "librar
           {books.length === 0 ? <p className="bks-empty">{w.empty}</p> : (
             <ol className="bks-list">
               {books.map((book, index) => {
-                const cover = bookCoverPath(book);
+                const cover = bookCoverPath(book, "s");
                 const offer = book.offers[0];
                 return (
                   <li key={book.id} className="bks-row">
@@ -370,7 +370,7 @@ function BookEditor({ w, data, book, onDone, onBack }: { w: Words; data: MyBooks
   const shopUrl = draft.shopUrl?.trim() ? normalizeShopUrl(draft.shopUrl) : null;
   const shopInvalid = Boolean(draft.shopUrl?.trim()) && !shopUrl;
   const seller = shopUrl ? sellerForUrl(shopUrl, data.sellers) : null;
-  const coverSrc = cover?.preview ?? (book ? bookCoverPath(book) : null);
+  const coverSrc = cover?.preview ?? (book ? bookCoverPath(book, "s") : null);
   const ready = draft.title.trim() !== "" && Boolean(coverSrc) && !shopInvalid;
   const titles = new Map(data.boks.map((bok) => [bok.id, bok.title]));
   const chosen = draft.works.filter((id) => titles.has(id));

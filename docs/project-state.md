@@ -15,6 +15,20 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**Lighter media (2026-12-13).** A phone audit found `/series` at 10 MB, 9.3 MB
+of it images: the author rows added to the shelf after the 2026-12-03 image
+pass drew full 720 px covers, eagerly. They now take the 540 px `.s` copy and
+load lazily. Book covers are served in sizes (`&s=s` 540 px for the shelf,
+`&s=m` 840 px for a book page, resized and re-encoded in pure JS,
+`lib/boks/author-books/cover-sizes.ts`): the shelf of five went from 940 KB
+to about 400 KB. The `/classics` comparison picture and Zebra E logo are WebP
+(398 + 104 KB to 183 + 42 KB). Not done, for a decision: the author and book
+pages download the full Source Serif 4 set (`standard`, about 425 KB, opsz
+axis) on top of the light one; the light set draws large titles visibly
+wider, so dropping it changes the look. The `/about` collage strips and the
+`/author` landing pictures would be about 40% lighter re-encoded at q78
+(lossy over lossy).
+
 **Author's printed books (2026-12-12).** Any author with a public page can
 list their published paper books in Cabinet → Книги (also linked from the
 Workshop header): cover (required), title, «В продаже» or «Скоро в продаже»,

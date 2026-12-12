@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuthorName } from "@/components/boks/author-name";
-import { coverSrcSet } from "@/lib/boks/cover-variant";
+import { coverSrcSet, coverVariant } from "@/lib/boks/cover-variant";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type React from "react";
 import { ArrowRight, Clock3, Languages, Loader2 } from "lucide-react";
@@ -414,11 +414,13 @@ function SeriesCollectionRow({
                 disabled={Boolean(openingStoryId)}
                 aria-label={`${index + 1} ${collectionWords.position} ${pieces.length}. ${piece.title}, ${authorName(piece.author)}. ${words.duration}: ${seriesDurationLabel(piece.durationSeconds, preferences.locale)}. ${opening ? words.opening : words.start}`}
               >
+                {/* The 540 px copy: a card is at most 260 CSS px (2x), 215 on a phone (2.5x at 3x). Cards off screen load as they come near. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   className="series-collection__art"
-                  src={piece.cover}
+                  src={coverVariant(piece.cover, "s")}
                   alt=""
+                  loading="lazy"
                   decoding="async"
                   style={{ objectPosition: piece.coverFocus }}
                 />
