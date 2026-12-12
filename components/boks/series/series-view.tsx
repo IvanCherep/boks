@@ -72,7 +72,7 @@ const collectionMessages = defineMessages({
   "malyo-subbotina": "Darya Malyo-Subbotina",
   classics: "Classics",
   classicsNote: "In the poets' own voices",
-  classicsMore: "The poets speak: about the recordings",
+  classicsMore: "More",
   position: "of",
   openAuthor: "open the author's page",
 }, { ru: {
@@ -82,7 +82,7 @@ const collectionMessages = defineMessages({
   "malyo-subbotina": "Дарья Мальо-Субботина",
   classics: "Классики",
   classicsNote: "Голоса самих поэтов",
-  classicsMore: "Говорят поэты: о записях",
+  classicsMore: "Подробнее",
   position: "из",
   openAuthor: "открыть страницу автора",
 } });
@@ -445,14 +445,16 @@ function SeriesGroupHeading({ group }: { group: { id: string; title?: string } }
   const authorName = useAuthorName();
   const title = authorName(collectionWords[group.id] ?? group.title ?? "");
   const note = collectionWords[`${group.id}Note`];
-  // Классики (2026-12-12): the heading opens the «Говорят поэты» landing (`app/classics`).
+  // Классики (2026-12-12): the whole heading opens the «Говорят поэты» landing (`app/classics`); «Подробнее» to the right of the name says so.
   const landing = group.id === "classics" ? "/classics" : null;
   const more = collectionWords[`${group.id}More`];
   const inner = (
     <>
-      <h2 className="series-group__title">{title}</h2>
+      <div className="series-group__row">
+        <h2 className="series-group__title">{title}</h2>
+        {landing && more && <span className="series-group__more">{more}<ArrowRight aria-hidden="true" /></span>}
+      </div>
       {note && <p className="series-group__note">{note}</p>}
-      {landing && more && <span className="series-group__more">{more}<ArrowRight aria-hidden="true" /></span>}
     </>
   );
   return (
