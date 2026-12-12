@@ -101,8 +101,8 @@ export async function saveMyBooksOrder(spaceId: string, ids: string[]) {
 }
 
 /**
- * A picked picture as a cover: at most 1000 x 1600, WebP where the browser
- * writes it, JPEG otherwise; base64 for the RPC. Refuses what is not a
+ * A picked picture as a cover: at most 1000 x 1600, as JPEG (the link-card
+ * renderer reads JPEG, not WebP); base64 for the RPC. Refuses what is not a
  * picture or is too small to print.
  */
 export async function prepareCover(file: File): Promise<CoverUpload & { preview: string }> {
@@ -120,11 +120,13 @@ export async function prepareCover(file: File): Promise<CoverUpload & { preview:
   canvas.height = Math.round(height * scale);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("not-image");
+  // JPEG has no transparency: a transparent PNG goes on white, not black.
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close?.();
   const encode = (type: string, quality: number) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
-  let blob = await encode("image/webp", 0.86);
-  if (!blob || blob.type !== "image/webp") blob = await encode("image/jpeg", 0.88);
+  let blob = await encode("image/jpeg", 0.88);
   for (let quality = 0.8; blob && blob.size > 1_400_000 && quality > 0.4; quality -= 0.15) blob = await encode("image/jpeg", quality);
   if (!blob || blob.size > 1_400_000) throw new Error("too-large");
   const bytes = new Uint8Array(await blob.arrayBuffer());

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { boksOrigin } from "@/app/layout";
 import { loadAuthorBook } from "@/lib/boks/author-books/load";
-import { bookCoverPath, bookPath, paragraphsOf } from "@/lib/boks/author-books/model";
+import { bookPath, paragraphsOf } from "@/lib/boks/author-books/model";
+import { bookCardPath, bookCardSize } from "@/lib/boks/author-books/book-card";
 import { BookView } from "@/components/boks/author-books/book-pages";
 import "@/app/author-books.css";
 
@@ -32,16 +33,17 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
   const title = data.name ? `${book.title} · ${data.name}` : book.title;
   const first = paragraphsOf(book.description)[0] ?? book.quote ?? "";
   const description = first.length > 220 ? `${first.slice(0, 217).replace(/\s+\S*$/, "")}…` : first;
-  const image = book.cover ? `${boksOrigin}${bookCoverPath(book)}` : null;
+  // The link card: the cover mounted on the boks stage, with the curtain and the word boks (`book-card.tsx`).
+  const image = `${boksOrigin}${bookCardPath(data.handle, book, data.name)}`;
   return {
     title,
     description: description || undefined,
     alternates: { canonical: url },
     openGraph: {
       type: "book", siteName: "boks", url, title, description: description || undefined,
-      ...(image && book.cover ? { images: [{ url: image, width: book.cover.width, height: book.cover.height, alt: book.title }] } : {}),
+      images: [{ url: image, ...bookCardSize, alt: title, type: "image/jpeg" }],
     },
-    twitter: { card: image ? "summary_large_image" : "summary", title, description: description || undefined, ...(image ? { images: [image] } : {}) },
+    twitter: { card: "summary_large_image", title, description: description || undefined, images: [image] },
   };
 }
 

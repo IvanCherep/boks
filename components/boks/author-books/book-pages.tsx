@@ -20,6 +20,8 @@ import {
   type BookWork,
 } from "@/lib/boks/author-books/model";
 import { rememberStageOpen } from "@/lib/boks/author-books/stage-return";
+import { booksShareUrl, russianShareUrl } from "@/lib/boks/share-link";
+import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
 import { booksWords, type BooksWords } from "./words";
 
 /**
@@ -72,24 +74,66 @@ function ShareIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 19 8-19 8 4-8zm4 8h15" /></svg>;
 }
 
-/** Copies the page's own address in one press; the result is announced. */
-function useCopyLink(w: BooksWords) {
-  const [notice, setNotice] = useState("");
+/**
+ * Share, as on the author page and a bok: a sheet with two links, for social
+ * networks in Russia (tryboks.com) and international ones (go.tryboks.com,
+ * which Telegram can reach), each opening the phone's own share sheet where
+ * there is one and copying elsewhere (`ShareLinkPair`).
+ */
+/** The page's origin; the server renders the sheet closed, so its guess is never shown. */
+function pageOrigin() {
+  return typeof window === "undefined" ? "https://tryboks.com" : window.location.origin;
+}
+
+function useShareSheet() {
+  const [open, setOpen] = useState(false);
+  return { open, show: () => setOpen(true), hide: () => setOpen(false) };
+}
+
+function ShareSheet({ open, onClose, heading, title, url, book, w }: {
+  open: boolean;
+  onClose: () => void;
+  heading: string;
+  title: string;
+  url: string;
+  book?: BookCard;
+  w: BooksWords;
+}) {
+  const sheet = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 2600);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-  const copy = async () => {
-    const url = `${window.location.origin}${window.location.pathname}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      setNotice(w.copied);
-    } catch {
-      setNotice(w.copyFailed);
-    }
-  };
-  return { copy, status: <div className="bk-status" role="status" aria-live="polite">{notice}</div> };
+    const dialog = sheet.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+  const shown = russianShareUrl(url).replace(/^https?:\/\//, "").replace(/\?.*$/, "");
+  return (
+    <dialog ref={sheet} className="bk-sheet" aria-label={heading} onClose={onClose}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      {open && (
+        <div className="bk-sheet__body">
+          <span className="bk-sheet__handle" aria-hidden="true" />
+          <header className="bk-sheet__header">
+            <h2>{heading}</h2>
+            <button type="button" className="bk-icon" onClick={onClose} aria-label={w.close}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+            </button>
+          </header>
+          <div className="bk-sheet__what">
+            {book && bookCoverPath(book) && book.cover && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={bookCoverPath(book)!} alt="" width={book.cover.width} height={book.cover.height} />
+            )}
+            <div>
+              <strong>{title}</strong>
+              <span>{shown}</span>
+            </div>
+          </div>
+          <ShareLinkPair url={url} share={{ title, onShared: onClose }} className="bk-sheet__pair" />
+        </div>
+      )}
+    </dialog>
+  );
 }
 
 function LanguageSwitch({ w }: { w: BooksWords }) {
@@ -128,7 +172,7 @@ function shownName(language: "ru" | "en", name: string | null, handle: string) {
 export function BooksGallery({ data, handle }: { data: AuthorBooks | null; handle: string }) {
   const w = useMessages(booksWords);
   const language = useUiLanguage();
-  const { copy, status } = useCopyLink(w);
+  const sharing = useShareSheet();
   const authorHandle = data?.handle ?? handle;
   const authorHref = `/@${authorHandle}`;
   const name = shownName(language, data?.name ?? null, authorHandle);
@@ -146,7 +190,7 @@ export function BooksGallery({ data, handle }: { data: AuthorBooks | null; handl
 
   return (
     <Shell back={back} tools={data && data.books.length > 0 ? (
-      <button type="button" className="bk-icon" onClick={() => void copy()} aria-label={w.shareBooks} title={w.share}><ShareIcon /></button>
+      <button type="button" className="bk-icon" onClick={sharing.show} aria-label={w.shareBooks} title={w.share}><ShareIcon /></button>
     ) : null}>
       <main className="bk-library">
         <div className="bk-library__heading">
@@ -181,7 +225,10 @@ export function BooksGallery({ data, handle }: { data: AuthorBooks | null; handl
           </ul>
         )}
       </main>
-      {status}
+      {data && data.books.length > 0 && (
+        <ShareSheet open={sharing.open} onClose={sharing.hide} heading={w.shareBooks} w={w}
+          title={w.booksOf(name)} url={booksShareUrl(authorHandle, null, pageOrigin())} />
+      )}
     </Shell>
   );
 }
@@ -206,7 +253,7 @@ function Cover({ book, title, w, eager = false, named = false }: { book: BookCar
 export function BookView({ data, handle, slug }: { data: AuthorBook | null; handle: string; slug: string }) {
   const w = useMessages(booksWords);
   const language = useUiLanguage();
-  const { copy, status } = useCopyLink(w);
+  const sharing = useShareSheet();
   const [zoomed, setZoomed] = useState(false);
   const zoom = useRef<HTMLDialogElement>(null);
   const enlarge = useRef<HTMLButtonElement>(null);
@@ -267,7 +314,7 @@ export function BookView({ data, handle, slug }: { data: AuthorBook | null; hand
                   <span>{buyLabel(offer, language)}</span>
                 </a>
               )}
-              <button type="button" className="bk-share" onClick={() => void copy()} aria-label={w.shareBook}>
+              <button type="button" className="bk-share" onClick={sharing.show} aria-label={w.shareBook} title={w.share}>
                 <ShareIcon /><span>{w.share}</span>
               </button>
               {offer && <span id="bk-shop-note" hidden>{w.opensShop}</span>}
@@ -312,8 +359,9 @@ export function BookView({ data, handle, slug }: { data: AuthorBook | null; hand
             </button>
           </dialog>
         )}
+        <ShareSheet open={sharing.open} onClose={sharing.hide} heading={w.shareBook} w={w} book={book}
+          title={`${book.title} · ${name}`} url={booksShareUrl(authorHandle, book.slug, pageOrigin())} />
       </main>
-      {status}
     </Shell>
   );
 }

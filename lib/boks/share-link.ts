@@ -35,6 +35,12 @@ export function authorShareUrl(handle: string, origin: string, { referral = true
   return referral ? withReferral(url, rememberedReferralCode()) : url;
 }
 
+/** `go.tryboks.com/@prokhorov/books` and `/books/veroslov`: an author's printed books, or one of them; with the referral, as above. */
+export function booksShareUrl(handle: string, slug: string | null, origin: string) {
+  const path = `/@${encodeURIComponent(handle.replace(/^@+/, ""))}/books${slug ? `/${encodeURIComponent(slug)}` : ""}`;
+  return withReferral(new URL(path, shareOrigin(origin)).href, rememberedReferralCode());
+}
+
 /**
  * `go.tryboks.com/r/anna`: a reader's cabinet. An author's page is `/@anna`;
  * the same person's reader cabinet is `/r/anna` - two places, two addresses.

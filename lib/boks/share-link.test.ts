@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authorShareLabel, authorShareLabelPrefix, authorShareTitle, authorShareUrl, russianShareUrl } from "./share-link";
+import { authorShareLabel, authorShareLabelPrefix, authorShareTitle, authorShareUrl, booksShareUrl, russianShareUrl } from "./share-link";
 
 describe("an author's link as people see and send it", () => {
   it("is on go.tryboks.com on the site, so messengers abroad can preview it", () => {
@@ -33,5 +33,14 @@ describe("an author's preview title", () => {
     expect(authorShareTitle("Дмитрий Воденников", "vodennikov")).toBe("Дмитрий Воденников · boks");
     expect(authorShareTitle("@reader_x", "reader_x")).toBe("reader_x · boks");
     expect(authorShareTitle("  ", "@prokhorov")).toBe("prokhorov · boks");
+  });
+});
+
+describe("an author's books as people send them", () => {
+  it("are on go.tryboks.com, and on tryboks.com for Russian networks", () => {
+    expect(booksShareUrl("prokhorov", null, "https://tryboks.com")).toBe("https://go.tryboks.com/@prokhorov/books");
+    expect(booksShareUrl("@prokhorov", "veroslov", "https://tryboks.com")).toBe("https://go.tryboks.com/@prokhorov/books/veroslov");
+    expect(russianShareUrl(booksShareUrl("prokhorov", "veroslov", "https://tryboks.com"))).toBe("https://tryboks.com/@prokhorov/books/veroslov");
+    expect(booksShareUrl("prokhorov", "veroslov", "http://localhost:5173")).toBe("http://localhost:5173/@prokhorov/books/veroslov");
   });
 });

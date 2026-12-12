@@ -32,7 +32,7 @@ type Font = { name: string; data: ArrayBuffer; weight: 400; style: "normal" };
 let fonts: Promise<Font[]> | undefined;
 let overlay: Promise<string> | undefined;
 
-function loadFonts(request: Request) {
+export function loadFonts(request: Request) {
   fonts ??= Promise.all([
     asset(curtainFonts.title, request).then((data) => ({ name: "CurtainTitle", data, weight: 400 as const, style: "normal" as const })),
     asset(curtainFonts.byline, request).then((data) => ({ name: "CurtainSans", data, weight: 400 as const, style: "normal" as const })),
@@ -43,7 +43,7 @@ function loadFonts(request: Request) {
   return fonts;
 }
 
-function loadOverlay(request: Request) {
+export function loadOverlay(request: Request) {
   overlay ??= asset(curtainOverlay, request)
     .then((data) => `data:image/png;base64,${Buffer.from(data).toString("base64")}`)
     .catch((error) => {
@@ -102,7 +102,7 @@ function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
   return run;
 }
 
-async function remembered(
+export async function remembered(
   key: string,
   render: () => Promise<Uint8Array<ArrayBuffer>>,
   stored?: () => Promise<Uint8Array<ArrayBuffer> | null>

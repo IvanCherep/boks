@@ -33,7 +33,15 @@ own sale or promo codes without a new shape. Tables `author_books`,
 `get_boks_author_books`, `get_boks_author_book`, `get_boks_book_cover` (public)
 and `get_my_author_books`, `save_my_author_book`, `delete_my_author_book`,
 `save_my_author_books_order` (owner or editor), migration 20261212200000.
-First filled for Алексей Прохоров (five books, Zebra E links). Code in
+Share on both pages opens a sheet with two links, for Russian networks
+(tryboks.com) and international ones (go.tryboks.com), as on the author
+page. Link previews are their own cards in the curtain style: the boks
+curtain and bar, the cover in a paper mount on the dark stage, title and
+author below (`/a/<handle>/books/<slug>/card.jpg`, `/a/<handle>/books/shelf.jpg`
+with up to three covers; `lib/boks/author-books/book-card.tsx`). The card
+renderer reads JPEG only, so covers are saved as JPEG (a WebP cover gives a
+card without the picture). First filled for Алексей Прохоров (five books,
+Zebra E links, covers re-saved as JPEG 2026-12-13). Code in
 `components/boks/author-books/`, `components/boks/author-cabinet/books.tsx`,
 `lib/boks/author-books/`.
 
