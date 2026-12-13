@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groundFor, groundGradient, hslHex } from "./card-ground";
+import { groundFor, hslHex } from "./card-ground";
 
 /** A 128 x 192 cover: `inside` in the middle, `rim` around it (the outer 8 px). */
 function cover(inside: [number, number, number], rim: [number, number, number] = inside) {
@@ -32,8 +32,9 @@ describe("a book card's ground (the kit's rule)", () => {
     expect(ground.lift).toBe(31);
   });
 
-  it("writes the kit's gradient in colours the renderer reads", () => {
+  it("writes colours as the kit's hsl()", () => {
     expect(hslHex(0, 0, 50)).toBe("#808080");
-    expect(groundGradient({ tone: 210, saturation: 56, lift: 12 })).toMatch(/^radial-gradient\(ellipse 58\.5% 109\.2% at 80% 48%, #[0-9a-f]{6} 0%, #[0-9a-f]{6} 55\.4%, #[0-9a-f]{6} 100%\)$/);
+    expect(hslHex(210, 56, 12)).toBe("#0d1f30");
   });
+
 });

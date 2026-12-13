@@ -97,12 +97,3 @@ export function hslHex(hue: number, saturation: number, lightness: number) {
   };
   return `#${channel(0)}${channel(8)}${channel(4)}`;
 }
-
-/**
- * The kit's background, `radial-gradient(ellipse 45% 84% at 80% 48%, lift,
- * 12% at 72%, 9% at 130%)`, with the ellipse grown 1.3 times so that no stop
- * lies past 100 % (the renderer clamps there).
- */
-export function groundGradient({ tone, saturation, lift }: Ground) {
-  return `radial-gradient(ellipse 58.5% 109.2% at 80% 48%, ${hslHex(tone, saturation, lift)} 0%, ${hslHex(tone, saturation, 12)} 55.4%, ${hslHex(tone, saturation, 9)} 100%)`;
-}

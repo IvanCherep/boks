@@ -56,9 +56,10 @@ kit's browser: `/a/<handle>/books/<slug>/card.jpg`,
 rule (`card-ground.ts`), the words its layout (`card-type.ts`, computed from a
 table of the face's widths), the moire, ribbon and Source Serif 4 400 are
 prepared once from the kit (`scripts/images/book-card-assets.py`). Within
-about 4/255 of the kit's own pictures. Blurred shadows are replaced by unblurred
-layers and the card uses Next's @vercel/og 0.11 rather than vinext's 0.8 shim:
-about 0.25 s of CPU per card (was 1.5 s), once per process and version;
+about 4/255 of the kit's own pictures. The ground, moire, book and ribbon are
+painted straight into pixels (`card-raster.ts`, no blur anywhere); the image
+renderer draws only the words on a transparent layer. About 0.15-0.35 s per
+card on the production renderer (was 1.5 s), once per process and version;
 about 120 KB. The shelf has no drawn
 card: it previews with `author_spaces.books_share_card` (a picture made for
 it, link-only store, set by the team; migration 20261213120000) or the
