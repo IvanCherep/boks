@@ -22,8 +22,13 @@ import type { BookCard } from "./model";
  * in the stop. Any other book keeps the curtain loop (`book-curtain.ts`).
  */
 
-/** Bump to make every book's flight again (part of the key); also when `deploy/book-flight/motion/` changes. */
-export const bookFlightTemplate = "book-flight-1";
+/**
+ * Bump to make every book's flight again (part of the key); also when
+ * `deploy/book-flight/motion/` changes. 2: new loop addresses, since Telegram
+ * keeps a video by its address and had taken the first ones as plain files
+ * while the page's og:type was "book" (2026-12-14).
+ */
+export const bookFlightTemplate = "book-flight-2";
 
 export type FlightRow = { y: number; size: number; chars: Array<[number, number]> };
 export type FlightGeometry = {
