@@ -38,7 +38,11 @@ author page; deleting the last book takes it away. Readers get
 `/@handle/books` (a shelf of covers) and `/@handle/books/<slug>` (cover with
 zoom, buy button labelled by the seller, description, quote, the book's boks);
 both are server-rendered with their own link previews, and going back to the
-author page does not replay the curtain. Shop links name their seller from
+author page does not replay the curtain. Between the shelf and its books the
+reader stays in one document (`BooksBrowser`, `books-flight.ts`, the
+handoff's motion): the cover flies, the screens dissolve, data is read ahead
+on hover, touch or idle; Back and Forward replay it from memory. Its history
+entries bypass the site router (browser History, popstate taken first). Shop links name their seller from
 `book_sellers` (Zebra E first; Ozon, Wildberries, Litres and others ready);
 `author_book_offers` is a list so a book can later carry several shops, boks's
 own sale or promo codes without a new shape. Tables `author_books`,
