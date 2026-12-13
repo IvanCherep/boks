@@ -7564,6 +7564,9 @@ begin
   perform public.boks_assert(public.get_boks_author_book('bk_author', 'nothing') is null and public.get_boks_author_books('bk_nobody') is null,
     'an unknown book or page is simply absent');
   perform public.boks_assert(public.get_boks_book_cover(v_book) ->> 'version' = '1', 'the cover is served by the book''s id');
+  perform public.boks_assert((select count(*) from jsonb_array_elements(public.get_boks_preview_books()) e
+      where e ->> 'handle' = 'bk_author' and e ->> 'slug' in ('veroslov', 'veroslov-2')) = 2,
+    'the loop job lists every book on a public page by its address (20261213200000)');
   reset role;
 
   -- A piece taken down leaves every book that names it.
@@ -7623,6 +7626,7 @@ begin
       and not has_table_privilege('anon', 'public.book_sellers', 'select')
       and has_function_privilege('anon', 'public.get_boks_author_books(text)', 'execute')
       and has_function_privilege('anon', 'public.get_boks_book_cover(uuid)', 'execute')
+      and has_function_privilege('anon', 'public.get_boks_preview_books()', 'execute')
       and not has_function_privilege('anon', 'public.save_my_author_book(uuid, jsonb, jsonb)', 'execute')
       and not has_function_privilege('anon', 'public.get_my_author_books(uuid)', 'execute')
       and not has_function_privilege('authenticated', 'public.boks_books_space(uuid, boolean)', 'execute')

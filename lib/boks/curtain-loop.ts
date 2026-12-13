@@ -73,3 +73,34 @@ export async function curtainLoopSource(card: Stored, timeoutMs = 400) {
 export async function curtainLoopReady(card: Stored, timeoutMs = 400) {
   return (await curtainLoopSource(card, timeoutMs)) !== null;
 }
+
+/**
+ * A stored loop handed on to a messenger, with its range: the first of
+ * `sources` the store has. 404 when none is there yet (the page then offers
+ * its picture alone); 502 when the store does not answer.
+ */
+export async function streamStoredLoop(sources: readonly string[], request: Request) {
+  const range = request.headers.get("Range");
+  let upstream: Response | null = null;
+  for (const source of sources) {
+    try {
+      upstream = await fetch(source, { headers: range ? { Range: range } : undefined, signal: AbortSignal.timeout(10_000) });
+    } catch {
+      return new Response("Unavailable", { status: 502, headers: { "Cache-Control": "no-store" } });
+    }
+    if (upstream.status !== 404 && upstream.status !== 400) break;
+  }
+  if (!upstream || upstream.status === 404 || upstream.status === 400) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (!upstream.ok) return new Response("Unavailable", { status: 502, headers: { "Cache-Control": "no-store" } });
+  const headers = new Headers({
+    "Content-Type": "video/mp4",
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Accept-Ranges": "bytes",
+  });
+  for (const name of ["Content-Length", "Content-Range", "ETag", "Last-Modified"]) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  return new Response(upstream.body, { status: upstream.status, headers });
+}

@@ -5,8 +5,9 @@ import { publicRpc } from "@/lib/boks/author-preview";
 import { asset, remembered } from "@/app/b/[id]/curtain-render";
 import { CardWords, bookCardAssets, bookCardSize, bookCardVersion, wordsLayerWidth } from "./book-card";
 import { groundFor, plainGround, type Ground } from "./card-ground";
-import { bookBox, paintBook, paintGround, paintPicture } from "./card-raster";
+import { bookBox, cardHeight, cardWidth, paintBook, paintGround, paintPicture } from "./card-raster";
 import { resizePixels } from "./cover-sizes";
+import { bookCurtainKey, bookCurtainWordsDrop } from "./book-curtain";
 import type { BookCard } from "./model";
 
 /**
@@ -101,6 +102,73 @@ export async function bookCardImage(book: BookCard, name: string | null, request
     return jpegBytes;
   });
   return cardResponse(bytes);
+}
+
+/** The loop's size, as a bok's (`curtainLoopSize`): the card at four fifths. */
+const loop = { width: 960, height: 504 } as const;
+
+/** RGBA scaled to the loop's size, colour weighted by alpha so transparent edges stay clean. */
+function toLoopSize(rgba: Uint8Array, opaque: boolean) {
+  if (opaque) return resizePixels(rgba, cardWidth, cardHeight, loop.width, loop.height);
+  const premultiplied = new Uint8Array(rgba.length);
+  const alpha = new Uint8Array(rgba.length);
+  for (let at = 0; at < rgba.length; at += 4) {
+    const a = rgba[at + 3] / 255;
+    premultiplied[at] = Math.round(rgba[at] * a);
+    premultiplied[at + 1] = Math.round(rgba[at + 1] * a);
+    premultiplied[at + 2] = Math.round(rgba[at + 2] * a);
+    alpha[at] = rgba[at + 3];
+  }
+  const colour = resizePixels(premultiplied, cardWidth, cardHeight, loop.width, loop.height);
+  const cover = resizePixels(alpha, cardWidth, cardHeight, loop.width, loop.height);
+  const out = new Uint8Array(loop.width * loop.height * 4);
+  for (let at = 0; at < out.length; at += 4) {
+    const a = cover[at];
+    out[at + 3] = a;
+    if (a === 0) continue;
+    out[at] = Math.min(255, Math.round((colour[at] * 255) / a));
+    out[at + 1] = Math.min(255, Math.round((colour[at + 1] * 255) / a));
+    out[at + 2] = Math.min(255, Math.round((colour[at + 2] * 255) / a));
+  }
+  return out;
+}
+
+function pngOf(rgba: Uint8Array) {
+  const png = new PNG({ width: loop.width, height: loop.height });
+  png.data = Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength);
+  const bytes = PNG.sync.write(png);
+  return new Uint8Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+}
+
+/**
+ * A 960 x 504 PNG layer of a book's curtain loop (`book-curtain.ts`), for the
+ * server job: `art`, the card's ground, moire and bound cover; `text`, its
+ * words on transparency, moved down clear of the curtain's tieback. Drawn
+ * once per key and process, like the card.
+ */
+export function bookCurtainLayer(book: BookCard, name: string | null, layer: "art" | "text", request: Request) {
+  return remembered(`book-curtain:${layer}:${book.id}:${bookCurtainKey(book, name)}`, async () => {
+    if (layer === "art") {
+      const [fixed, loaded] = await Promise.all([loadAssets(request), coverOf(book)]);
+      const canvas = paintGround(loaded?.ground ?? plainGround, fixed.moire);
+      if (loaded) paintBook(canvas, loaded.pixels);
+      return pngOf(toLoopSize(canvas, true));
+    }
+    const fixed = await loadAssets(request);
+    const words = new ImageResponse(<CardWords title={book.title} byline={name} />, {
+      width: wordsLayerWidth,
+      height: bookCardSize.height,
+      fonts: [{ name: "BookSerif", data: fixed.serif, weight: 400, style: "normal" }],
+    });
+    const layerPng = PNG.sync.read(Buffer.from(await words.arrayBuffer()));
+    const canvas = new Uint8Array(cardWidth * cardHeight * 4);
+    for (let y = 0; y < layerPng.height; y += 1) {
+      const row = y + bookCurtainWordsDrop;
+      if (row >= cardHeight) break;
+      canvas.set(layerPng.data.subarray(y * layerPng.width * 4, (y + 1) * layerPng.width * 4), row * cardWidth * 4);
+    }
+    return pngOf(toLoopSize(canvas, false));
+  });
 }
 
 export function cardUnavailable(error: unknown) {

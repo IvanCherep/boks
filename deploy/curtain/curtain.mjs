@@ -23,6 +23,13 @@
 // id. Once the author publishes it with the same title, byline and cover, the
 // app serves those at once, and this job links them in as the bok's own
 // (`<id>-<key>.mp4`) instead of making them again.
+//
+// Printed books (2026-12-13): every book on a public author page
+// (`get_boks_preview_books`) gets the same curtain over its own link card,
+// from `/a/<handle>/books/<slug>/curtain/<layer>`, stored as
+// `books/<id>-<key>.mp4` and served at `/a/<handle>/books/<slug>/loop.mp4`.
+// No poster: the book's still card stays its picture. A book that leaves its
+// page loses its loop.
 
 import { spawn } from "node:child_process";
 import { copyFile, link, mkdir, mkdtemp, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -201,6 +208,7 @@ async function main() {
   const work = await mkdtemp(join(tmpdir(), "curtain-"));
   await writeFile(join(work, "phases.txt"), phaseList());
   let made = 0, current = 0, failed = 0, removed = 0, posters = 0, adopted = 0, ready = 0;
+  const books = { listed: 0, made: 0, current: 0 };
   const publishedPieces = new Set();
   await mkdir(prepared, { recursive: true });
   try {
@@ -248,6 +256,67 @@ async function main() {
       for (const file of files) {
         await rm(join(out, file), { force: true });
         removed += 1;
+      }
+    }
+
+    // Printed books: the curtain over the book's own card.
+    const shelf = join(out, "books");
+    await mkdir(shelf, { recursive: true });
+    let listedBooks = null; // null: the list could not be read, so nothing is judged
+    try {
+      const answer = await fetch(`${rest}/rpc/get_boks_preview_books`, { signal: AbortSignal.timeout(20_000) });
+      if (answer.ok) {
+        const rows = await answer.json();
+        listedBooks = (Array.isArray(rows) ? rows : []).filter(
+          (row) => uuid.test(row?.id ?? "") && /^[A-Za-z0-9_.-]{1,40}$/.test(row?.handle ?? "") && /^[a-z0-9][a-z0-9-]{0,59}$/.test(row?.slug ?? "")
+        );
+      } else console.error("books", `get_boks_preview_books: ${answer.status}`);
+    } catch (error) {
+      failed += 1;
+      console.error("books", error instanceof Error ? error.message : error);
+    }
+    if (listedBooks) {
+      books.listed = listedBooks.length;
+      const shelved = new Map(); // id -> file names
+      for (const name of await readdir(shelf)) {
+        const match = /^([0-9a-f-]{36})-([0-9a-f]{8})\.mp4$/.exec(name);
+        if (match) shelved.set(match[1], [...(shelved.get(match[1]) ?? []), name]);
+        else if (name.endsWith(".part")) await rm(join(shelf, name), { force: true });
+      }
+      for (const book of listedBooks) {
+        try {
+          const base = `/a/${encodeURIComponent(book.handle.toLowerCase())}/books/${book.slug}/curtain`;
+          const answer = await app(`${base}/key`);
+          if (!answer.ok) continue;
+          const key = (await answer.text()).trim();
+          if (!/^[0-9a-f]{8}$/.test(key)) continue;
+          const name = `${book.id}-${key}.mp4`;
+          const have = shelved.get(book.id) ?? [];
+          if (have.includes(name)) books.current += 1;
+          else {
+            if (made >= perRun || (made > 0 && (await busy(stopLoadPerCore)))) continue;
+            if (made > 0) await sleep(pauseMs);
+            if (!(await makeLoop(base, key, join(shelf, name), work))) continue;
+            made += 1;
+            books.made += 1;
+          }
+          // The loop for the book as it looks now is there: older ones go.
+          for (const file of have.filter((file) => file !== name)) {
+            await rm(join(shelf, file), { force: true });
+            removed += 1;
+          }
+        } catch (error) {
+          failed += 1;
+          console.error(book.id, error instanceof Error ? error.message : error);
+        }
+      }
+      const onPages = new Set(listedBooks.map((book) => book.id));
+      for (const [id, files] of shelved) {
+        if (onPages.has(id)) continue;
+        for (const file of files) {
+          await rm(join(shelf, file), { force: true });
+          removed += 1;
+        }
       }
     }
 
@@ -302,7 +371,7 @@ async function main() {
   } finally {
     await rm(work, { recursive: true, force: true });
   }
-  console.log(JSON.stringify({ job: "curtain", published: published.size, made, current, adopted, prepared: ready, posters, removed, failed, seconds: Math.round((Date.now() - started) / 1000) }));
+  console.log(JSON.stringify({ job: "curtain", published: published.size, made, current, adopted, prepared: ready, posters, books, removed, failed, seconds: Math.round((Date.now() - started) / 1000) }));
   if (failed > 0 && made === 0 && current === 0) process.exitCode = 1;
 }
 

@@ -15,6 +15,18 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**Book link previews move (2026-12-13).** A book's link preview plays the
+boks curtain, the same 85 phases and timing as a bok's, over the book's own
+card: ground, moire and bound cover behind, the author and title on top
+(moved down clear of the tieback; the card's own ribbon left out, the curtain
+brings one). The user chose it from seven prototypes (wave, ribbon flutter,
+ribbon and full stop, gleam, opening book, curtain, parallax). The curtain job
+makes it for every book on a public page (`get_boks_preview_books`) from two
+960x504 layers the app draws (`/a/<handle>/books/<slug>/curtain/art.png`,
+`text.png`), stores `link-only/curtain/books/<id>-<key>.mp4` and the page
+offers it as og:video once it is there (`lib/boks/author-books/book-curtain.ts`).
+The still card stays the link's picture. About 4 s of ffmpeg per book.
+
 **Lighter media (2026-12-13).** A phone audit found `/series` at 10 MB, 9.3 MB
 of it images: the author rows added to the shelf after the 2026-12-03 image
 pass drew full 720 px covers, eagerly. They now take the 540 px `.s` copy and
