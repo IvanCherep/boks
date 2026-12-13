@@ -20,10 +20,13 @@ The first run of a feed only sets its watermark, so nothing old is announced.
 The watermark keeps microseconds, like the sign-ups in alerts.sh: cut to whole
 seconds, the last row would stay later than it and be announced every minute.
 At most ten a feed a run; the rest come next minute, and a summary says so.
+A watermark moves only after its message reached the relay: when the relay is
+out of reach the run stops and every unsent event is tried again next minute.
 
 Locally: BOKS_INBOX_PSQL="psql -h 127.0.0.1 -p 54322 -U postgres" and
 BOKS_INBOX_NOTIFY=echo try it without the server or the bot.
 """
+import fcntl
 import html
 import json
 import os
@@ -282,8 +285,17 @@ def query(sql, since):
     return [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
 
 
+class RelayDown(Exception):
+    """The message did not reach the relay, so its event stays unannounced."""
+
+
 def notify(text):
-    subprocess.run([*NOTIFY, text], cwd=ROOT, timeout=60, check=False)
+    try:
+        done = subprocess.run([*NOTIFY, text], cwd=ROOT, timeout=60, capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        raise RelayDown("no answer from the relay in 60 s") from None
+    if done.returncode != 0:
+        raise RelayDown((done.stderr or done.stdout).strip()[:300] or f"notify exit {done.returncode}")
 
 
 def run(feed, sql):
@@ -293,6 +305,9 @@ def run(feed, sql):
         return
     rows = query(sql.format(limit=PER_RUN + 1), mark.read_text().strip())
     for row in rows[:PER_RUN]:
+        # The watermark moves only after the message is out: a failed send is
+        # tried again next minute instead of being lost (12-13: a publication
+        # went missing while Russia blocked *.workers.dev).
         notify(message(feed, row))
         mark.write_text(row["at"])
     if len(rows) > PER_RUN:
@@ -301,10 +316,20 @@ def run(feed, sql):
 
 def main():
     STATE.mkdir(parents=True, exist_ok=True)
+    # Cron starts alerts.sh every minute; a run waiting on a slow relay must not
+    # overlap the next one, or both would announce the same events.
+    lock = open(STATE / "inbox.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return 0
     failed = False
     for feed, sql in FEEDS.items():
         try:
             run(feed, sql)
+        except RelayDown as error:  # The rest would wait on the same relay: all of it comes next minute.
+            print(f"inbox {feed}: relay unreachable, kept for next minute: {error}", file=sys.stderr)
+            return 1
         except Exception as error:  # One feed failing does not hold up the others.
             print(f"inbox {feed}: {error}", file=sys.stderr)
             failed = True

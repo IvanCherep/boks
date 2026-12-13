@@ -1,9 +1,13 @@
-# Deploy from this folder: npx wrangler deploy
+# Deploy from this folder: npx wrangler deploy --config ./wrangler.toml --no-autoconfig
 # Secrets (once): TG_TOKEN, TG_CHAT, RELAY_KEY via `npx wrangler secret put <NAME>`.
+# The server (Russia) sends through tg.tryboks.com: Russia blocks *.workers.dev
+# by name (2026-12-13). Telegram's webhook stays on workers.dev, which it reaches.
+# The custom domain creates its own proxied DNS record; tryboks.com is untouched.
 name = "boks-telegram"
 main = "src/index.js"
 compatibility_date = "2026-05-15"
 workers_dev = true
+routes = [{ pattern = "tg.tryboks.com", custom_domain = true }]
 
 [vars]
 SITE_URL = "https://tryboks.com"
