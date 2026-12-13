@@ -3,7 +3,7 @@ import { boksOrigin } from "@/app/layout";
 import { loadAuthorBook } from "@/lib/boks/author-books/load";
 import { bookPath } from "@/lib/boks/author-books/model";
 import { bookCardPath, bookCardSize } from "@/lib/boks/author-books/book-card";
-import { BookView } from "@/components/boks/author-books/book-pages";
+import { BooksBrowser } from "@/components/boks/author-books/book-pages";
 import "@/app/author-books.css";
 
 /**
@@ -48,5 +48,7 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
 
 export default async function AuthorBookPage({ params }: { params: RouteParams | Promise<RouteParams> }) {
   const { handle, slug } = await read(params);
-  return <BookView data={await loadAuthorBook(handle, slug)} handle={handle} slug={slug} />;
+  const data = await loadAuthorBook(handle, slug);
+  const owner = data?.handle ?? handle;
+  return <BooksBrowser initial={{ kind: "book", path: bookPath(owner, slug), handle: owner, slug, data }} />;
 }

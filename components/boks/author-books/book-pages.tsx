@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
+import { flushSync } from "react-dom";
 import { setUiLanguagePreference, useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { authorNameIn } from "@/lib/i18n/latin-name";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
@@ -23,19 +24,22 @@ import {
 import { forgetStageOpen, rememberStageOpen } from "@/lib/boks/author-books/stage-return";
 import { booksShareUrl, russianShareUrl } from "@/lib/boks/share-link";
 import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
+import { loadAuthorBook, loadAuthorBooks } from "@/lib/boks/author-books/load";
+import { arrive, depart, settleFlight } from "./books-flight";
 import { booksWords, type BooksWords } from "./words";
 
 /**
  * An author's printed books (handoff "boks · Книги автора", 2026-12-12): the
  * gallery at `/@<handle>/books` and a page per book. Light paper apart from
- * the dark author page. Plain links throughout, so a new tab, a copied
- * address and Back all work.
+ * the dark author page. Every link is a real address, so a new tab, a
+ * copied link and a reload all work.
  *
- * No page-to-page view transition (the cover used to morph from the shelf
- * into its book): while it ran the page took no taps, a cover not yet
- * decoded morphed into an empty box, and a shelf restored by Back could keep
- * the cover hidden. A plain load is 0.35 s, and Back is the browser's own
- * cached page, at once.
+ * Between the shelf and its books the reader stays in one document
+ * (`BooksBrowser`): the cover flies to its place (`books-flight.ts`), the
+ * next screen's data is fetched ahead on hover, touch or idle and kept for
+ * the visit, and Back and Forward replay the move from memory. No
+ * cross-document view transition: it took no taps while it ran and could
+ * leave a cover hidden on a page restored by Back.
  */
 
 /** Back by the browser's own history when the reader came from there, so its scroll and state return. */
@@ -56,11 +60,6 @@ function isAuthorPage(referrer: URL, handle: string) {
   const bare = handle.toLowerCase();
   const path = referrer.pathname.toLowerCase().replace(/\/$/, "");
   return path === `/@${bare}` || path === `/a/${bare}` || ((path === "" || path === "/") && referrer.searchParams.get("author")?.toLowerCase() === bare);
-}
-
-function isGallery(referrer: URL, handle: string) {
-  const path = referrer.pathname.toLowerCase().replace(/\/$/, "");
-  return path === booksPath(handle.toLowerCase()) || path === `/a/${handle.toLowerCase()}/books`;
 }
 
 function Arrow() {
@@ -142,10 +141,11 @@ function LanguageSwitch({ w }: { w: BooksWords }) {
   );
 }
 
+/** The top bar and the screen; the page itself (`.bk`) belongs to `BooksBrowser`, which outlives screens. */
 function Shell({ back, tools, children }: { back: ReactNode; tools?: ReactNode; children: ReactNode }) {
   const w = useMessages(booksWords);
   return (
-    <div className="bk">
+    <>
       <header className="bk-top">
         {back}
         <a className="bk-brand" href="/" aria-label={w.home}>boks</a>
@@ -155,7 +155,7 @@ function Shell({ back, tools, children }: { back: ReactNode; tools?: ReactNode; 
         </span>
       </header>
       {children}
-    </div>
+    </>
   );
 }
 
@@ -165,8 +165,9 @@ function shownName(language: "ru" | "en", name: string | null, handle: string) {
 
 // ------------------------------------------------------------------ gallery
 
-export function BooksGallery({ data, handle }: { data: AuthorBooks | null; handle: string }) {
+function BooksGallery({ data, handle }: { data: AuthorBooks | null; handle: string }) {
   const w = useMessages(booksWords);
+  const { firstScreen } = useContext(BooksVisit);
   const language = useUiLanguage();
   const sharing = useShareSheet();
   const authorHandle = data?.handle ?? handle;
@@ -178,7 +179,8 @@ export function BooksGallery({ data, handle }: { data: AuthorBooks | null; handl
     <a className="bk-icon" href={authorHref} aria-label={w.backToAuthor}
       onClick={(event) => {
         rememberStageOpen(authorHandle);
-        backThroughHistory(event, (referrer) => isAuthorPage(referrer, authorHandle));
+        // The browser's Back only from the screen this visit began on: after a move it would land on a book.
+        if (firstScreen) backThroughHistory(event, (referrer) => isAuthorPage(referrer, authorHandle));
       }}>
       <Arrow />
     </a>
@@ -209,7 +211,7 @@ export function BooksGallery({ data, handle }: { data: AuthorBooks | null; handl
           <ul className="bk-shelf">
             {data.books.map((book, index) => (
               <li key={book.id}>
-                <a className="bk-edition" href={bookPath(authorHandle, book.slug)}>
+                <a className="bk-edition" href={bookPath(authorHandle, book.slug)} data-books-to={bookPath(authorHandle, book.slug)}>
                   <Cover book={book} title={book.title} w={w} eager={index < 4} />
                   <span className="bk-edition__name">
                     {book.title}
@@ -239,7 +241,7 @@ function Cover({ book, title, w, eager = false, shown = "shelf" }: { book: BookC
   // The smaller copies (`cover-sizes.ts`): the shelf of five books was 940 KB at full size.
   const src = bookCoverPath(book, shown === "book" ? "m" : "s");
   return (
-    <span className="bk-binding">
+    <span className="bk-binding" data-book={book.id}>
       {src && book.cover ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} srcSet={bookCoverSrcSet(book)} sizes={coverSizes[shown]} alt={w.coverOf(title)} width={book.cover.width} height={book.cover.height}
@@ -254,7 +256,7 @@ function Cover({ book, title, w, eager = false, shown = "shelf" }: { book: BookC
 
 // ------------------------------------------------------------------ one book
 
-export function BookView({ data, handle, slug }: { data: AuthorBook | null; handle: string; slug: string }) {
+function BookView({ data, handle, slug }: { data: AuthorBook | null; handle: string; slug: string }) {
   const w = useMessages(booksWords);
   const language = useUiLanguage();
   const sharing = useShareSheet();
@@ -272,8 +274,7 @@ export function BookView({ data, handle, slug }: { data: AuthorBook | null; hand
   }, [zoomed]);
 
   const back = (
-    <a className="bk-icon" href={galleryHref} aria-label={w.backToBooks}
-      onClick={(event) => backThroughHistory(event, (referrer) => isGallery(referrer, authorHandle))}>
+    <a className="bk-icon" href={galleryHref} aria-label={w.backToBooks} data-books-to={galleryHref} data-books-back="">
       <Arrow />
     </a>
   );
@@ -396,5 +397,214 @@ function WorkRow({ work, w }: { work: BookWork; w: BooksWords }) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11l9-5.5z" /></svg>
       </a>
     </li>
+  );
+}
+
+// ------------------------------------------------------------------ moving between screens
+
+export type BooksScreen =
+  | { kind: "shelf"; path: string; handle: string; data: AuthorBooks | null }
+  | { kind: "book"; path: string; handle: string; slug: string; data: AuthorBook | null };
+
+/** What a screen needs to know about the visit: whether the reader is still on the screen they arrived at. */
+const BooksVisit = createContext({ firstScreen: true });
+
+/** `/@h/books[/slug]` (or the served `/a/h/books[/slug]`) as a handle and a slug. */
+function placeOf(pathname: string): { handle: string; slug: string | null } | null {
+  const match = /^\/(?:@|a\/)([^/]+)\/books(?:\/([^/]+))?\/?$/i.exec(pathname);
+  if (!match) return null;
+  try {
+    return { handle: decodeURIComponent(match[1]).replace(/^@+/, "").toLowerCase(), slug: match[2] ? decodeURIComponent(match[2]).toLowerCase() : null };
+  } catch {
+    return null;
+  }
+}
+
+/** Screens read this visit, by address; a failed read is forgotten so the next attempt asks again. */
+const screens = new Map<string, Promise<BooksScreen | null>>();
+
+function screenFor(path: string): Promise<BooksScreen | null> {
+  const known = screens.get(path);
+  if (known) return known;
+  const place = placeOf(path);
+  if (!place) return Promise.resolve(null);
+  // The same public read as the server's, from the browser (people always browse tryboks.com: go. only redirects them).
+  const reading: Promise<BooksScreen | null> = place.slug
+    ? loadAuthorBook(place.handle, place.slug).then((data) => data && { kind: "book" as const, path, handle: place.handle, slug: place.slug!, data })
+    : loadAuthorBooks(place.handle).then((data) => data && { kind: "shelf" as const, path, handle: place.handle, data });
+  const settled = reading.catch(() => null).then((screen) => {
+    if (!screen) screens.delete(path);
+    return screen;
+  });
+  screens.set(path, settled);
+  return settled;
+}
+
+const warmed = new Set<string>();
+
+/** Fetches a cover ahead at the size its screen will ask for, so it is decoded before the move lands. */
+function warmCover(book: BookCard, shown: keyof typeof coverSizes) {
+  const src = bookCoverPath(book, shown === "book" ? "m" : "s");
+  if (!src || warmed.has(src + shown)) return;
+  warmed.add(src + shown);
+  const image = new Image();
+  image.decoding = "async";
+  image.sizes = coverSizes[shown];
+  const srcSet = bookCoverSrcSet(book);
+  if (srcSet) image.srcset = srcSet;
+  image.src = src;
+  image.decode().catch(() => undefined);
+}
+
+function saveData() {
+  return Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+}
+
+/** Reads a screen ahead: its data, and for a book its cover. */
+function warm(path: string) {
+  if (saveData()) return;
+  void screenFor(path).then((screen) => {
+    if (screen?.kind === "book" && screen.data) warmCover(screen.data.book, "book");
+  });
+}
+
+function titleOf(screen: BooksScreen, language: "ru" | "en") {
+  const w = booksWords[language];
+  if (screen.kind === "shelf") return screen.data ? `${shownName(language, screen.data.name, screen.data.handle)} · ${w.books}` : "boks";
+  if (!screen.data) return "boks";
+  return screen.data.name ? `${screen.data.name} · ${screen.data.book.title}` : screen.data.book.title;
+}
+
+const idle = (run: () => void) => {
+  const queue = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+  if (queue) queue(run, { timeout: 2500 });
+  else setTimeout(run, 1200);
+};
+
+/**
+ * The shelf and its books as one place: both routes render it with the
+ * screen they were asked for, and from there the reader moves between the
+ * shelf and its books without leaving the document. Addresses stay real
+ * (pushed to the history), Back and Forward of this visit replay the move,
+ * and anything that is not this author's shelf or book is an ordinary link.
+ * The router of the site never sees these entries: they are written with
+ * the browser's own History and their popstate is taken first.
+ */
+export function BooksBrowser({ initial }: { initial: BooksScreen }) {
+  const [screen, setScreen] = useState(initial);
+  const language = useUiLanguage();
+  const page = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
+  const shown = useRef(screen);
+  const serial = useRef(0);
+  const scrolls = useRef(new Map<string, number>());
+
+  useLayoutEffect(() => {
+    shown.current = screen;
+  }, [screen]);
+
+  const go = useCallback(async (path: string, traverse: boolean) => {
+    const ticket = ++serial.current;
+    const from = shown.current;
+    if (from.path === path) return;
+    const next = await screenFor(path);
+    if (ticket !== serial.current) return;
+    if (!next) {
+      if (traverse) window.location.reload();
+      else window.location.assign(path);
+      return;
+    }
+    const opening = next.kind === "book";
+    const book = opening ? (next.data as AuthorBook).book : from.kind === "book" ? from.data?.book : null;
+    const main = page.current?.querySelector<HTMLElement>("main") ?? null;
+    const source = book ? main?.querySelector<HTMLElement>(`[data-book="${book.id}"]`) ?? null : null;
+    scrolls.current.set(from.path, window.scrollY);
+    const departure = depart(main, source, opening ? next.path : from.path);
+
+    if (!traverse) {
+      History.prototype.pushState.call(window.history, { boksBooks: next.path, boksFrom: from.path }, "", next.path);
+    }
+    flushSync(() => setScreen(next));
+    shown.current = next;
+    window.scrollTo(0, opening ? 0 : (scrolls.current.get(next.path) ?? 0));
+
+    const incoming = page.current?.querySelector<HTMLElement>("main") ?? null;
+    const target = book ? incoming?.querySelector<HTMLElement>(`[data-book="${book.id}"]`) ?? null : null;
+    if (target && !opening) {
+      const { top, bottom } = target.getBoundingClientRect();
+      if (bottom <= 0 || top >= window.innerHeight) target.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+    if (departure) arrive(departure, target, incoming, layer.current, opening ? next.path : from.path, opening);
+  }, []);
+
+  useEffect(() => {
+    screens.set(initial.path, Promise.resolve(initial));
+    window.history.scrollRestoration = "manual";
+    // Back and Forward between this author's shelf and books: ours, before the site's router hears of it.
+    const onPop = (event: PopStateEvent) => {
+      const place = placeOf(window.location.pathname);
+      if (!place || place.handle !== shown.current.handle) return;
+      event.stopImmediatePropagation();
+      void go(place.slug ? bookPath(place.handle, place.slug) : booksPath(place.handle), true);
+    };
+    window.addEventListener("popstate", onPop, true);
+    return () => {
+      window.removeEventListener("popstate", onPop, true);
+      settleFlight();
+    };
+  }, [go, initial]);
+
+  useEffect(() => {
+    document.title = titleOf(screen, language);
+  }, [screen, language]);
+
+  // Read the likely next screens while the reader looks: the first books of a shelf, or the shelf behind a book.
+  useEffect(() => {
+    if (saveData()) return;
+    let cancelled = false;
+    idle(() => {
+      if (cancelled) return;
+      if (screen.kind === "shelf") {
+        for (const book of screen.data?.books.slice(0, 8) ?? []) void screenFor(bookPath(screen.handle, book.slug));
+      } else if (screen.data) {
+        void screenFor(booksPath(screen.handle));
+        warmCover(screen.data.book, "shelf");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [screen]);
+
+  const linkOf = (event: SyntheticEvent) => (event.target as Element).closest?.<HTMLAnchorElement>("a[data-books-to]") ?? null;
+
+  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = linkOf(event);
+    const to = link?.dataset.booksTo;
+    if (!link || !to) return;
+    event.preventDefault();
+    // Back to the screen this one was opened from: the browser's own Back, so history stays a line.
+    if (link.dataset.booksBack !== undefined && (window.history.state as { boksFrom?: string } | null)?.boksFrom === to) {
+      window.history.back();
+      return;
+    }
+    void go(to, false);
+  };
+
+  const onLook = (event: SyntheticEvent) => {
+    const to = linkOf(event)?.dataset.booksTo;
+    if (to) warm(to);
+  };
+
+  return (
+    <div className="bk" ref={page} onClick={onClick} onPointerOver={onLook} onFocus={onLook} onTouchStart={onLook}>
+      <BooksVisit.Provider value={{ firstScreen: screen.path === initial.path }}>
+        {screen.kind === "shelf"
+          ? <BooksGallery key={screen.path} data={screen.data} handle={screen.handle} />
+          : <BookView key={screen.path} data={screen.data} handle={screen.handle} slug={screen.slug} />}
+      </BooksVisit.Provider>
+      <div ref={layer} className="bk-flight" aria-hidden="true" />
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import { booksPath } from "@/lib/boks/author-books/model";
 import { authorShareImage, cardImage } from "@/lib/boks/author-share-image";
 import { uiLanguageFromRequest } from "@/lib/i18n/ui-language";
 import { authorNameIn } from "@/lib/i18n/latin-name";
-import { BooksGallery } from "@/components/boks/author-books/book-pages";
+import { BooksBrowser } from "@/components/boks/author-books/book-pages";
 import { booksWords } from "@/components/boks/author-books/words";
 import "@/app/author-books.css";
 
@@ -51,5 +51,7 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
 
 export default async function AuthorBooksPage({ params }: { params: RouteParams | Promise<RouteParams> }) {
   const handle = await handleFrom(params);
-  return <BooksGallery data={await loadAuthorBooks(handle)} handle={handle} />;
+  const data = await loadAuthorBooks(handle);
+  const owner = data?.handle ?? handle;
+  return <BooksBrowser initial={{ kind: "shelf", path: booksPath(owner), handle: owner, data }} />;
 }
