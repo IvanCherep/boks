@@ -36,16 +36,16 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
   const url = `${boksOrigin}${booksPath(data?.handle ?? handle)}`;
   if (!data) return { title: "boks", robots: { index: false, follow: true } };
   const name = data.name ? authorNameIn(language, data.name) : `@${data.handle}`;
-  const title = `${w.books} · ${name} · boks`;
-  const description = data.books.map((book) => `«${book.title}»`).join(", ");
+  // Only who and what (the user, 2026-12-13): the reader opens the shelf for the rest.
+  const title = `${name} · ${w.books}`;
   // A picture made for the shelf, else the author page's own (`author-share-image.ts`).
   const { large, ...image } = data.booksShareCard ? cardImage(boksOrigin, data.booksShareCard) : authorShareImage(boksOrigin, data);
   return {
     title,
-    description,
+    description: null,
     alternates: { canonical: url },
-    openGraph: { type: "website", siteName: "boks", url, title, description, images: [{ ...image, alt: title }] },
-    twitter: { card: large ? "summary_large_image" : "summary", title, description, images: [image.url] },
+    openGraph: { type: "website", siteName: "boks", url, title, images: [{ ...image, alt: title }] },
+    twitter: { card: large ? "summary_large_image" : "summary", title, images: [image.url] },
   };
 }
 
