@@ -5,8 +5,8 @@ import { publicRpc } from "@/lib/boks/author-preview";
 import { asset, remembered } from "@/app/b/[id]/curtain-render";
 import { CardWords, bookCardAssets, bookCardSize, bookCardVersion, wordsLayerWidth } from "./book-card";
 import { groundFor, plainGround, type Ground } from "./card-ground";
-import { paintBook, paintGround, paintPicture } from "./card-raster";
-import { sizedCover } from "./cover-sizes";
+import { bookBox, paintBook, paintGround, paintPicture } from "./card-raster";
+import { resizePixels } from "./cover-sizes";
 import type { BookCard } from "./model";
 
 /**
@@ -23,21 +23,27 @@ import type { BookCard } from "./model";
  */
 
 /** Bump with any change to how a card is drawn here (layers, quality); part of the key. */
-const renderTemplate = "render-4";
+const renderTemplate = "render-5";
 
 type Picture = { data: Uint8Array; width: number; height: number };
 type LoadedCover = { pixels: Picture; ground: Ground };
 
-/** The cover's 540 px copy (`cover-sizes.ts`), decoded, and the ground its colour gives; none for a cover that is not a JPEG. */
+/**
+ * The cover, decoded once and scaled straight to its size on the card, and
+ * the ground its colour gives; none for a cover that is not a JPEG. (No
+ * detour through a stored size: each encode and decode of a JPEG costs more
+ * here than the scaling.)
+ */
 async function coverOf(book: BookCard): Promise<LoadedCover | undefined> {
   if (!book.cover) return undefined;
-  const answer = await publicRpc<{ bytes?: string; version?: number } | null>("get_boks_book_cover", { p_book_id: book.id }, { timeoutMs: 4000 });
+  const answer = await publicRpc<{ bytes?: string } | null>("get_boks_book_cover", { p_book_id: book.id }, { timeoutMs: 4000 });
   if (!answer?.bytes) return undefined;
-  const stored = new Uint8Array(Buffer.from(answer.bytes, "base64"));
+  const stored = Buffer.from(answer.bytes, "base64");
   if (stored[0] !== 0xff || stored[1] !== 0xd8) return undefined;
-  const small = sizedCover(`${book.id}:${answer.version ?? book.cover.version}`, stored, "s");
-  const decoded = jpeg.decode(small, { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 256 });
-  return { pixels: decoded, ground: groundFor(decoded.data, decoded.width, decoded.height) };
+  const decoded = jpeg.decode(stored, { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 256 });
+  const box = bookBox(decoded);
+  const scaled = box.width < decoded.width ? { data: resizePixels(decoded.data, decoded.width, decoded.height, box.width, box.height), width: box.width, height: box.height } : decoded;
+  return { pixels: scaled, ground: groundFor(scaled.data, scaled.width, scaled.height) };
 }
 
 type Assets = { moire: Uint8Array; ribbon: Picture; serif: ArrayBuffer };

@@ -119,10 +119,10 @@ function cornerCoverage(x: number, y: number, width: number, height: number, r: 
   return Math.max(0, Math.min(1, r - distance + 0.5));
 }
 
-/** Binds the cover (RGBA, any size) onto the card as the gallery does. */
+/** Binds the cover (RGBA, any size; already at `bookBox` size is cheapest) onto the card as the gallery does. */
 export function paintBook(canvas: Canvas, cover: { data: Uint8Array; width: number; height: number }) {
   const { width, height, left, top } = bookBox(cover);
-  const pixels = resizePixels(cover.data, cover.width, cover.height, width, height);
+  const pixels = cover.width === width && cover.height === height ? cover.data : resizePixels(cover.data, cover.width, cover.height, width, height);
   const radius = Math.max(3, Math.round(width * 0.012));
   // A soft shadow at the foot, unblurred: a gradient band under the lower edge.
   for (let y = 0; y < 18; y += 1) {
