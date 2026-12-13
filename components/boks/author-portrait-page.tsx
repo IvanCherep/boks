@@ -192,7 +192,7 @@ export function AuthorPortraitPage({
         }
         handle={publishedBy && onOpenAccount
           ? <>{t("Published by", "Публикует")} <button type="button" className="ap-handle__link" onClick={onOpenAccount}>@{publishedBy}</button></>
-          : `@${identity.handle}`}
+          : null}
         actions={
           <div className="ap-actions">
             <button type="button" className={`ap-follow${following ? " is-following" : ""}`} aria-pressed={following}

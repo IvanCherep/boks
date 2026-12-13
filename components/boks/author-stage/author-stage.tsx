@@ -57,7 +57,8 @@ export function AuthorStage({
   focus?: string;
   header: ReactNode;
   title: ReactNode;
-  handle: ReactNode;
+  /** A line under the name; none for an author's own page (no @handle there). */
+  handle?: ReactNode;
   actions: ReactNode;
   toWorks: string;
   curtainLabel: string;
@@ -318,7 +319,7 @@ export function AuthorStage({
       )}
       <div className="as-identity">
         {title}
-        <p className="as-handle">{handle}</p>
+        {handle && <p className="as-handle">{handle}</p>}
       </div>
       <div className="as-bottom">
         {actions}
