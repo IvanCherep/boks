@@ -42,7 +42,9 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
     description: null,
     alternates: { canonical: url },
     openGraph: {
-      type: "book", siteName: "boks", url, title,
+      // "article", as a bok's: with og:type "book" Telegram showed the loop
+      // as an attached mp4 file instead of playing it as a silent loop (2026-12-14).
+      type: "article", siteName: "boks", url, title,
       images: [{ url: image, ...bookCardSize, alt: title, type: "image/jpeg" }],
     },
     twitter: { card: "summary_large_image", title, images: [image] },
