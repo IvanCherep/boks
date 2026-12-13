@@ -58,9 +58,9 @@ table of the face's widths), the moire, ribbon and Source Serif 4 400 are
 prepared once from the kit (`scripts/images/book-card-assets.py`). Within
 about 4/255 of the kit's own pictures. The ground, moire, book and ribbon are
 painted straight into pixels (`card-raster.ts`, no blur anywhere); the image
-renderer draws only the words on a transparent layer. About 0.15-0.35 s per
-card on the production renderer (was 1.5 s), once per process and version;
-about 120 KB. The shelf has no drawn
+renderer draws only the words on a transparent layer. On the server about
+0.3-0.7 s per card (was 2-3.5 s), once per process and version, each step
+logged as "Book card drawn"; about 120 KB. The shelf has no drawn
 card: it previews with `author_spaces.books_share_card` (a picture made for
 it, link-only store, set by the team; migration 20261213120000) or the
 author page's own picture (`lib/boks/author-share-image.ts`). The card
