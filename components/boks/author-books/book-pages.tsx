@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 import { flushSync } from "react-dom";
-import { setUiLanguagePreference, useMessages, useUiLanguage } from "@/components/boks/ui-language";
+import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { authorNameIn } from "@/lib/i18n/latin-name";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
 import { coverVariant } from "@/lib/boks/cover-variant";
@@ -132,15 +132,6 @@ function ShareSheet({ open, onClose, heading, title, url, book, w }: {
   );
 }
 
-function LanguageSwitch({ w }: { w: BooksWords }) {
-  const language = useUiLanguage();
-  return (
-    <button type="button" className="bk-language" aria-label={w.languageLabel} onClick={() => setUiLanguagePreference(language === "ru" ? "en" : "ru")}>
-      {w.language}
-    </button>
-  );
-}
-
 /** The top bar and the screen; the page itself (`.bk`) belongs to `BooksBrowser`, which outlives screens. */
 function Shell({ back, tools, children }: { back: ReactNode; tools?: ReactNode; children: ReactNode }) {
   const w = useMessages(booksWords);
@@ -149,10 +140,8 @@ function Shell({ back, tools, children }: { back: ReactNode; tools?: ReactNode; 
       <header className="bk-top">
         {back}
         <a className="bk-brand" href="/" aria-label={w.home}>boks</a>
-        <span className="bk-tools">
-          <LanguageSwitch w={w} />
-          {tools}
-        </span>
+        {/* No language switch: the pages speak the language the reader already chose in boks. */}
+        <span className="bk-tools">{tools}</span>
       </header>
       {children}
     </>

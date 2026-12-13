@@ -41,8 +41,7 @@ html:has(.bk), html:has(.bk) body { background: #faf9f6; color-scheme: light }
 .bk-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
 .bk-brand { font: italic 450 44px/1 var(--bk-serif); letter-spacing: -.075em; padding: 0 4px 6px }
 .bk-tools { margin-left: auto; display: flex; align-items: center; gap: 12px }
-.bk-language { min-width: 44px; min-height: 44px; font: 650 13px/1 var(--bk-sans) !important; letter-spacing: .08em }
-@media (hover: hover) { .bk-icon:hover, .bk-language:hover { background: #ebe8e1 } .bk-language { border-radius: 8px } }
+@media (hover: hover) { .bk-icon:hover { background: #ebe8e1 } }
 
 .bk-dot { color: var(--bk-red) }
 .bk-empty { margin: 48px 0 0; font: 400 1.25rem/1.5 var(--bk-serif); color: var(--bk-muted) }
