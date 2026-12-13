@@ -73,10 +73,13 @@ function cardResponse(bytes: Uint8Array<ArrayBuffer>) {
 
 export async function bookCardImage(book: BookCard, name: string | null, request: Request) {
   const bytes = await remembered(`book-card:${renderTemplate}:${bookCardVersion(book, name)}`, async () => {
+    const started = performance.now();
     const [fixed, loaded] = await Promise.all([loadAssets(request), coverOf(book)]);
+    const read = performance.now();
     const canvas = paintGround(loaded?.ground ?? plainGround, fixed.moire);
     if (loaded) paintBook(canvas, loaded.pixels);
     paintPicture(canvas, fixed.ribbon, 0, 67);
+    const painted = performance.now();
     const words = new ImageResponse(<CardWords title={book.title} byline={name} />, {
       width: wordsLayerWidth,
       height: bookCardSize.height,
@@ -84,7 +87,12 @@ export async function bookCardImage(book: BookCard, name: string | null, request
     });
     const layer = PNG.sync.read(Buffer.from(await words.arrayBuffer()));
     paintPicture(canvas, { data: layer.data, width: layer.width, height: layer.height }, 0, 0);
-    return new Uint8Array(jpeg.encode({ data: canvas, width: bookCardSize.width, height: bookCardSize.height }, 84).data);
+    const written = performance.now();
+    const jpegBytes = new Uint8Array(jpeg.encode({ data: canvas, width: bookCardSize.width, height: bookCardSize.height }, 84).data);
+    // Drawn once per book version and process: one line, to keep an eye on the cost.
+    const ms = (from: number, to: number) => Math.round(to - from);
+    console.info(`Book card drawn: ${book.slug} read ${ms(started, read)} paint ${ms(read, painted)} words ${ms(painted, written)} encode ${ms(written, performance.now())} ms`);
+    return jpegBytes;
   });
   return cardResponse(bytes);
 }
