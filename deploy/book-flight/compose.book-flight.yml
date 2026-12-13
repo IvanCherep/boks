@@ -1,0 +1,15 @@
+# The book flight job, added to the server's compose project by
+# deploy/ops/curtain.sh (`docker compose -f compose.yml -f book-flight/compose.book-flight.yml`),
+# so it travels with every release and needs no edit of compose.yml.
+# Paths are relative to /opt/boks, the project directory.
+services:
+  book-flight:
+    build: ./book-flight
+    image: boks-book-flight
+    profiles: ["jobs"]
+    volumes:
+      - ./book-flight:/app/job:ro
+      - ./link-only/flight:/out
+      - ./flags:/flags:ro
+    mem_limit: 1g
+    cpus: 1

@@ -171,6 +171,39 @@ export function bookCurtainLayer(book: BookCard, name: string | null, layer: "ar
   });
 }
 
+function fullPng(rgba: Uint8Array) {
+  const png = new PNG({ width: cardWidth, height: cardHeight });
+  png.data = Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength);
+  const bytes = PNG.sync.write(png);
+  return new Uint8Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+}
+
+/**
+ * A 1200 x 630 PNG layer of a book's flight loop (`book-flight.ts`), for the
+ * server job: `base`, the card's ground, moire and bound cover; `text`, its
+ * words without the red stop, on transparency. Drawn once per key and process.
+ */
+export function bookFlightLayer(book: BookCard, name: string | null, layer: "base" | "text", key: string, request: Request) {
+  return remembered(`book-flight:${layer}:${book.id}:${key}`, async () => {
+    const fixed = await loadAssets(request);
+    if (layer === "base") {
+      const loaded = await coverOf(book);
+      const canvas = paintGround(loaded?.ground ?? plainGround, fixed.moire);
+      if (loaded) paintBook(canvas, loaded.pixels);
+      return fullPng(canvas);
+    }
+    const words = new ImageResponse(<CardWords title={book.title} byline={name} withStop={false} />, {
+      width: wordsLayerWidth,
+      height: bookCardSize.height,
+      fonts: [{ name: "BookSerif", data: fixed.serif, weight: 400, style: "normal" }],
+    });
+    const layerPng = PNG.sync.read(Buffer.from(await words.arrayBuffer()));
+    const canvas = new Uint8Array(cardWidth * cardHeight * 4);
+    for (let y = 0; y < layerPng.height; y += 1) canvas.set(layerPng.data.subarray(y * layerPng.width * 4, (y + 1) * layerPng.width * 4), y * cardWidth * 4);
+    return fullPng(canvas);
+  });
+}
+
 export function cardUnavailable(error: unknown) {
   console.error("Book card rendering failed", error instanceof Error ? error.message : "Unknown render error");
   return new Response("Image unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } });

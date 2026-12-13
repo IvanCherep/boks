@@ -130,6 +130,9 @@ rsync -lpz --checksum --itemize-changes deploy/curtain/curtain.mjs "$HOST:$REMOT
 # The ribbon job (code, fonts, logo, its compose file); its container mounts it.
 rsync -rlpz --checksum --itemize-changes --exclude node_modules deploy/ribbon/ "$HOST:$REMOTE/ribbon/" -e "ssh -o LogLevel=ERROR" \
   | sed -n 's/^[<>]f[^ ]* /  updated ribbon\//p'
+# The book flight job (code, the designer's motion, its compose file); its container mounts it.
+rsync -rlpz --checksum --itemize-changes --exclude node_modules deploy/book-flight/ "$HOST:$REMOTE/book-flight/" -e "ssh -o LogLevel=ERROR" \
+  | sed -n 's/^[<>]f[^ ]* /  updated book-flight\//p'
 
 # The daily letters' sender, in the mailer's mounted folder (read on each run).
 rsync -lpz --checksum --itemize-changes dist/notifications/digest.mjs "$HOST:$REMOTE/mailer/digest.mjs" -e "ssh -o LogLevel=ERROR" \

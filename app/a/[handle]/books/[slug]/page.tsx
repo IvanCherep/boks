@@ -3,7 +3,7 @@ import { boksOrigin } from "@/app/layout";
 import { loadAuthorBook } from "@/lib/boks/author-books/load";
 import { bookPath } from "@/lib/boks/author-books/model";
 import { bookCardPath, bookCardSize } from "@/lib/boks/author-books/book-card";
-import { bookLoopPath, bookLoopReady } from "@/lib/boks/author-books/book-curtain";
+import { readyBookLoop } from "@/lib/boks/author-books/book-flight";
 import { curtainLoopSize } from "@/lib/boks/curtain";
 import { OgVideo } from "@/components/boks/og-video";
 import { BooksBrowser } from "@/components/boks/author-books/book-pages";
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
   const url = `${boksOrigin}${bookPath(data.handle, book.slug)}`;
   // Only the author and the title (the user, 2026-12-13): the description waits on the page.
   const title = data.name ? `${data.name} · ${book.title}` : book.title;
-  // The link card: the cover bound on a ground of its colour, with the boks ribbon (`book-card.tsx`); the curtain loop is og:video (below).
+  // The link card: the cover bound on a ground of its colour, with the boks ribbon (`book-card.tsx`); its loop is og:video (below).
   const image = `${boksOrigin}${bookCardPath(data.handle, book, data.name)}`;
   return {
     title,
@@ -53,9 +53,11 @@ export default async function AuthorBookPage({ params }: { params: RouteParams |
   const { handle, slug } = await read(params);
   const data = await loadAuthorBook(handle, slug);
   const owner = data?.handle ?? handle;
-  // The curtain loop beside the still card, once the server job has made it
-  // (`book-curtain.ts`); until then the card alone. Internal and quick.
-  const loop = data && (await bookLoopReady(data.book, data.name)) ? `${boksOrigin}${bookLoopPath(data.handle, data.book, data.name)}` : null;
+  // The loop beside the still card once a server job has made it: the flight
+  // (`book-flight.ts`), else the curtain (`book-curtain.ts`); until then the
+  // card alone. Internal and quick.
+  const ready = data ? await readyBookLoop(data.handle, data.book, data.name) : null;
+  const loop = ready ? `${boksOrigin}${ready}` : null;
   return (
     <>
       {loop && <OgVideo url={loop} width={curtainLoopSize.width} height={curtainLoopSize.height} />}

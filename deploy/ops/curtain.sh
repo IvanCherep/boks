@@ -42,3 +42,25 @@ if [ -f ribbon/compose.ribbon.yml ]; then
     ops/notify.sh "🔴 <b>Ленточные превью не собрались.</b> Лог: docker compose -f compose.yml -f ribbon/compose.ribbon.yml --profile jobs run --rm ribbon" || true
   fi
 fi
+
+# Then the books' flight loops (deploy/book-flight): the designer's ribbon
+# flight over a book's card, for every book whose card fits it; the others
+# keep the curtain made above. Built and run like the ribbon job.
+flight=(docker compose -f compose.yml -f book-flight/compose.book-flight.yml --profile jobs)
+fflag="$STATE/book-flight.alert"
+if [ -f book-flight/compose.book-flight.yml ]; then
+  mkdir -p link-only/flight
+  recipe=$(cat book-flight/Dockerfile book-flight/package-lock.json | sha256sum | cut -c1-16)
+  if [ "$(cat "$STATE/book-flight.image" 2>/dev/null)" != "$recipe" ]; then
+    "${flight[@]}" build -q book-flight >/dev/null && echo "$recipe" > "$STATE/book-flight.image"
+  fi
+  if flock -n "$STATE/book-flight.lock" "${flight[@]}" run --rm -T book-flight; then
+    if [ -f "$fflag" ]; then
+      rm -f "$fflag"
+      ops/notify.sh "✅ Полёт ленты для книг снова собирается" || true
+    fi
+  elif [ ! -f "$fflag" ]; then
+    date +%s > "$fflag"
+    ops/notify.sh "🔴 <b>Полёт ленты для книг не собрался.</b> Лог: docker compose -f compose.yml -f book-flight/compose.book-flight.yml --profile jobs run --rm book-flight" || true
+  fi
+fi

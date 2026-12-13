@@ -46,7 +46,7 @@ export function bookCardPath(handle: string, book: BookCard, name: string | null
 const serif = { fontFamily: "BookSerif", fontWeight: 400, color: "#fff" } as const;
 
 /** The author and the title, set in `card-type.ts`, at the bottom left. */
-function Words({ author, title }: { author: string; title: string }) {
+function Words({ author, title, withStop = true }: { author: string; title: string; withStop?: boolean }) {
   const type = cardType(author, title);
   const last = type.title.rows.length - 1;
   return (
@@ -60,7 +60,7 @@ function Words({ author, title }: { author: string; title: string }) {
         {type.title.rows.map((row, index) => (
           <div key={index} style={{ ...serif, display: "flex", fontSize: type.title.size, lineHeight: type.title.leading, whiteSpace: "pre" }}>
             <span>{row}</span>
-            {index === last && type.title.stop && (
+            {index === last && type.title.stop && withStop && (
               <div style={{ width: stop.size * type.title.size, height: stop.size * type.title.size, marginLeft: stop.gap * type.title.size, marginTop: stopTop(type.title.leading) * type.title.size, borderRadius: "50%", background: accent }} />
             )}
           </div>
@@ -73,11 +73,11 @@ function Words({ author, title }: { author: string; title: string }) {
 /** Width of the words' layer: the column and a margin; the pictures are painted in `card-raster.ts`. */
 export const wordsLayerWidth = 760;
 
-/** The words alone, on transparency, for the left of the card. */
-export function CardWords({ title, byline }: { title: string; byline: string | null }) {
+/** The words alone, on transparency, for the left of the card; without the red stop for the flight loop, which draws it itself. */
+export function CardWords({ title, byline, withStop = true }: { title: string; byline: string | null; withStop?: boolean }) {
   return (
     <div style={{ display: "flex", position: "relative", width: wordsLayerWidth, height: bookCardSize.height }}>
-      <Words author={byline ?? ""} title={title} />
+      <Words author={byline ?? ""} title={title} withStop={withStop} />
     </div>
   );
 }

@@ -27,6 +27,19 @@ makes it for every book on a public page (`get_boks_preview_books`) from two
 offers it as og:video once it is there (`lib/boks/author-books/book-curtain.ts`).
 The still card stays the link's picture. About 4 s of ffmpeg per book.
 
+**Book previews fly (2026-12-14).** The designer's loop generator
+(boks-book-loop-demo, "Представление · полёт") replaces the curtain where it
+fits: the red stop after the title becomes the head of the yellow ribbon,
+which flies behind the book and back while the title leaves into the stop.
+Tried first as it came (Playwright + Chromium: reproducible, about 7 s a
+book) and then with its motion modules unchanged on Skia, as the ribbon job
+draws: the same picture (1.6/255 from Chrome), twice as fast, no browser on
+the server. The app gives the job the plate, the words without the stop and
+the letters' boxes from the card's own layout (`book-flight.ts`); the
+`book-flight` job (`deploy/book-flight`) makes `link-only/flight/<id>-<key>.mp4`
+and the book's `loop.mp4` prefers it. Books the motion does not fit (title
+ending in ?, ! or …, three lines and more, a two-line author) keep the curtain.
+
 **Lighter media (2026-12-13).** A phone audit found `/series` at 10 MB, 9.3 MB
 of it images: the author rows added to the shelf after the 2026-12-03 image
 pass drew full 720 px covers, eagerly. They now take the 540 px `.s` copy and

@@ -3,6 +3,7 @@
 # dependencies
 /node_modules
 /deploy/ribbon/node_modules
+/deploy/book-flight/node_modules
 /.pnp
 .pnp.*
 .yarn/*

@@ -47,14 +47,3 @@ export function bookLoopUrl(book: BookCard, name: string | null) {
   if (!base || !/^[0-9a-f-]{36}$/.test(book.id)) return null;
   return `${base}/curtain/books/${book.id}-${bookCurtainKey(book, name)}.mp4`;
 }
-
-/** Whether the job has made the book's loop yet: a quick internal HEAD, never a reason to hold a page. */
-export async function bookLoopReady(book: BookCard, name: string | null, timeoutMs = 400) {
-  const url = bookLoopUrl(book, name);
-  if (!url) return false;
-  try {
-    return (await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(timeoutMs) })).ok;
-  } catch {
-    return false;
-  }
-}
