@@ -449,8 +449,9 @@ function BookEditor({ w, data, book, onDone, onBack }: { w: Words; data: MyBooks
       <div className="pe-editor-grid">
         <div className="bks-cover-column">
           <button type="button" className="bks-cover" onClick={() => file.current?.click()} disabled={coverBusy || saving} aria-label={coverSrc ? w.coverChange : w.coverPick}>
+            {/* Bound as on the books pages (book-binding.css): the author sees the cover as readers will. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {coverSrc ? <img src={coverSrc} alt="" /> : <span className="bks-cover__empty"><Icon name="upload" /><span>{w.coverPick}</span></span>}
+            {coverSrc ? <span className="bk-binding"><img src={coverSrc} alt="" /></span> : <span className="bks-cover__empty"><Icon name="upload" /><span>{w.coverPick}</span></span>}
           </button>
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => void pick(event.target.files?.[0])} />
           <div className="pe-photo-row">

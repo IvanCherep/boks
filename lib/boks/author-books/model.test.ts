@@ -101,6 +101,8 @@ describe("author books model", () => {
   it("makes an address from a title", () => {
     expect(slugFromTitle("Не одинокий рай")).toBe("ne-odinokiy-ray");
     expect(slugFromTitle("Монологи чувств и вещей")).toBe("monologi-chuvstv-i-veshchey");
+    expect(slugFromTitle("Дорога длиною в сто двадцать семь лет и ещё немного сверху")).toBe("doroga-dlinoyu-v-sto-dvadtsat-sem-let-i-eshche");
+    expect(slugFromTitle("а".repeat(80))).toBe("a".repeat(50));
     expect(slugFromTitle("Не/взрослые")).toBe("ne-vzroslye");
     expect(slugFromTitle("Ёлка, щука и Café")).toBe("elka-shchuka-i-cafe");
     expect(slugFromTitle("«»")).toBe("book");

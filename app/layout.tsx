@@ -15,6 +15,7 @@ import "./social-v44.css";
 import "./author-v49.css";
 import "./author-stage.css";
 import "./author-cabinet-v51.css";
+import "./book-binding.css";
 import "./admin-v44.css";
 import "./legal-v45.css";
 import "./author-search.css";

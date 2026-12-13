@@ -250,7 +250,11 @@ export function slugFromTitle(title: string) {
     .join("")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "");
-  const slug = latin.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50).replace(/-+$/, "");
+  const whole = latin.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  // A long title is cut between words, not inside one.
+  const space = whole.slice(0, 51).lastIndexOf("-");
+  const cut = whole.length <= 50 ? whole : space > 0 ? whole.slice(0, space) : whole.slice(0, 50);
+  const slug = cut.replace(/-+$/, "");
   return slug || "book";
 }
 
