@@ -20,7 +20,7 @@ import {
   type BookCard,
   type BookWork,
 } from "@/lib/boks/author-books/model";
-import { rememberStageOpen } from "@/lib/boks/author-books/stage-return";
+import { forgetStageOpen, rememberStageOpen } from "@/lib/boks/author-books/stage-return";
 import { booksShareUrl, russianShareUrl } from "@/lib/boks/share-link";
 import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
 import { booksWords, type BooksWords } from "./words";
@@ -197,7 +197,7 @@ export function BooksGallery({ data, handle }: { data: AuthorBooks | null; handl
         <div className="bk-library__heading">
           <h1>{w.books}<span className="bk-dot">.</span></h1>
           {data && (
-            <a className="bk-author" href={authorHref} onClick={() => rememberStageOpen(authorHandle)}>
+            <a className="bk-author" href={authorHref} onClick={() => forgetStageOpen()}>
               {photo
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={photo} alt="" width={64} height={64} />
@@ -312,7 +312,7 @@ export function BookView({ data, handle, slug }: { data: AuthorBook | null; hand
             )}
           </div>
           <div className="bk-description">
-            <a className="bk-byline" href={`/@${authorHandle}`} onClick={() => rememberStageOpen(authorHandle)}>{name}</a>
+            <a className="bk-byline" href={`/@${authorHandle}`} onClick={() => forgetStageOpen()}>{name}</a>
             <h1>{book.title}<span className="bk-dot">.</span></h1>
             {book.availability === "upcoming" && <p className="bk-release bk-release--book">{w.upcoming}</p>}
             <div className={`bk-purchase${offer ? " bk-purchase--buy" : ""}`}>

@@ -1,8 +1,10 @@
 /**
- * Coming back from an author's books to their page should not raise the
- * curtain again: it was opened already. The page notes the author when the
- * reader leaves for the books; the next open of that page, within half an
- * hour in this tab, starts with the curtain open. Only a handle and a time.
+ * Coming back from an author's books to their page (the back arrow) should
+ * not raise the curtain again: it was opened already. The page notes the
+ * author when the reader leaves for the books; the next open of that page,
+ * within half an hour in this tab, starts with the curtain open. The author's
+ * name on the shelf or a book is a way in, not back: it drops the note, and
+ * the curtain opens as from the feed. Only a handle and a time.
  */
 const key = "boks-stage-open";
 const lifetimeMs = 30 * 60 * 1000;
