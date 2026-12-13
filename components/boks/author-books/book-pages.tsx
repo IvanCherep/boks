@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { setUiLanguagePreference, useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { authorNameIn } from "@/lib/i18n/latin-name";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
@@ -28,19 +28,15 @@ import { booksWords, type BooksWords } from "./words";
 /**
  * An author's printed books (handoff "boks · Книги автора", 2026-12-12): the
  * gallery at `/@<handle>/books` and a page per book. Light paper apart from
- * the dark author page; a cover moves from the gallery into its book with a
- * cross-document view transition where the browser has one, and simply
- * appears everywhere else and with reduced motion. Plain links throughout,
- * so a new tab, a copied address and Back all work.
+ * the dark author page. Plain links throughout, so a new tab, a copied
+ * address and Back all work.
+ *
+ * No page-to-page view transition (the cover used to morph from the shelf
+ * into its book): while it ran the page took no taps, a cover not yet
+ * decoded morphed into an empty box, and a shelf restored by Back could keep
+ * the cover hidden. A plain load is 0.35 s, and Back is the browser's own
+ * cached page, at once.
  */
-
-/** Both pages opt in to the browser's own page-to-page transition; the matched cover morphs. */
-const transitionStyle = `@view-transition{navigation:auto}
-::view-transition-group(*){animation-duration:.36s;animation-timing-function:cubic-bezier(.25,.28,.21,1)}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
-@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}`;
-
-const coverName = (id: string) => ({ viewTransitionName: `bk-${id}` }) as CSSProperties;
 
 /** Back by the browser's own history when the reader came from there, so its scroll and state return. */
 function backThroughHistory(event: MouseEvent<HTMLAnchorElement>, cameFrom: (referrer: URL) => boolean) {
@@ -150,7 +146,6 @@ function Shell({ back, tools, children }: { back: ReactNode; tools?: ReactNode; 
   const w = useMessages(booksWords);
   return (
     <div className="bk">
-      <style>{transitionStyle}</style>
       <header className="bk-top">
         {back}
         <a className="bk-brand" href="/" aria-label={w.home}>boks</a>
@@ -215,7 +210,7 @@ export function BooksGallery({ data, handle }: { data: AuthorBooks | null; handl
             {data.books.map((book, index) => (
               <li key={book.id}>
                 <a className="bk-edition" href={bookPath(authorHandle, book.slug)}>
-                  <Cover book={book} title={book.title} w={w} eager={index < 4} named />
+                  <Cover book={book} title={book.title} w={w} eager={index < 4} />
                   <span className="bk-edition__name">
                     {book.title}
                     {book.availability === "upcoming" && <em className="bk-release">{w.upcoming}</em>}
@@ -240,15 +235,16 @@ const coverSizes = {
   book: "(max-width: 850px) min(72vw, 420px), 420px",
 };
 
-function Cover({ book, title, w, eager = false, named = false, shown = "shelf" }: { book: BookCard; title: string; w: BooksWords; eager?: boolean; named?: boolean; shown?: keyof typeof coverSizes }) {
+function Cover({ book, title, w, eager = false, shown = "shelf" }: { book: BookCard; title: string; w: BooksWords; eager?: boolean; shown?: keyof typeof coverSizes }) {
   // The smaller copies (`cover-sizes.ts`): the shelf of five books was 940 KB at full size.
   const src = bookCoverPath(book, shown === "book" ? "m" : "s");
   return (
-    <span className="bk-binding" style={named ? coverName(book.id) : undefined}>
+    <span className="bk-binding">
       {src && book.cover ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} srcSet={bookCoverSrcSet(book)} sizes={coverSizes[shown]} alt={w.coverOf(title)} width={book.cover.width} height={book.cover.height}
-          loading={eager ? "eager" : "lazy"} decoding="async" />
+          // The book's own cover is the page: fetched first and painted with it, not after.
+          loading={eager ? "eager" : "lazy"} decoding={shown === "book" ? "auto" : "async"} fetchPriority={shown === "book" ? "high" : undefined} />
       ) : (
         <span className="bk-binding__blank" role="img" aria-label={w.coverOf(title)}><span>{title}</span></span>
       )}
@@ -305,10 +301,10 @@ export function BookView({ data, handle, slug }: { data: AuthorBook | null; hand
           <div className="bk-artwork">
             {cover ? (
               <button ref={enlarge} type="button" className="bk-enlarge" aria-label={w.enlarge} onClick={() => setZoomed(true)}>
-                <Cover book={book} title={book.title} w={w} eager named shown="book" />
+                <Cover book={book} title={book.title} w={w} eager shown="book" />
               </button>
             ) : (
-              <span className="bk-enlarge"><Cover book={book} title={book.title} w={w} eager named shown="book" /></span>
+              <span className="bk-enlarge"><Cover book={book} title={book.title} w={w} eager shown="book" /></span>
             )}
           </div>
           <div className="bk-description">
