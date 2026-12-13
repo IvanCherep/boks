@@ -35,6 +35,13 @@ export function resizeCover(original: Uint8Array, size: CoverSize): Uint8Array {
   }
   const outWidth = target;
   const outHeight = Math.max(1, Math.round((height * target) / width));
+  const out = resizePixels(data, width, height, outWidth, outHeight);
+  const encoded = jpeg.encode({ data: out, width: outWidth, height: outHeight }, quality);
+  return new Uint8Array(encoded.data);
+}
+
+/** RGBA pixels scaled down to `outWidth` x `outHeight` by area averaging (rows first, then columns). */
+export function resizePixels(data: Uint8Array, width: number, height: number, outWidth: number, outHeight: number) {
   const columns = weights(width, outWidth);
   const rows = weights(height, outHeight);
 
@@ -75,8 +82,7 @@ export function resizeCover(original: Uint8Array, size: CoverSize): Uint8Array {
       out[to + 3] = 255;
     }
   }
-  const encoded = jpeg.encode({ data: out, width: outWidth, height: outHeight }, quality);
-  return new Uint8Array(encoded.data);
+  return out;
 }
 
 function clamp(value: number) {

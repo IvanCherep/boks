@@ -29,3 +29,16 @@ These static fonts avoid WOFF2 and variable-font decoding in the image renderer.
 They are assets, not part of the reader's font downloads. The PNG is generated
 on demand and cached for five minutes; publication is checked before the
 Worker's image cache is read.
+
+## Book link cards
+
+`fonts/source-serif-4-400.ttf` is Source Serif 4 upright at weight 400, the
+face of the designer's book preview kit (boks-book-preview-kit v1.1,
+2026-12-13): its Latin and Cyrillic `wght` WOFF2 subsets (the same files as
+`@fontsource-variable/source-serif-4`) instanced and merged with FontTools.
+`books/moire-1200x630.png` is the kit's moire as white on transparency, cropped
+as the kit shows it, its fade baked in; `books/ribbon-213x60.png` is the right
+end of the kit's boks ribbon. All three are made by
+`scripts/images/book-card-assets.py <kit folder>`, which also writes the
+face's widths to `lib/boks/author-books/card-type-metrics.ts`. Licence:
+`/licenses/source-serif-4-OFL.txt`.

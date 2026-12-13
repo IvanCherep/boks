@@ -1,94 +1,89 @@
 /**
- * The ground of a book's link card (2026-12-13): a dark tone chosen from the
- * cover's own colour. Pure arithmetic on a handful of sampled pixels, no
- * drawing here: `card-waves.ts` makes the line texture, `book-card.tsx` lays
- * the card out.
+ * The ground of a book's link card: the designer's rule from the preview kit
+ * (boks-book-preview-kit v1.1 `palette.mjs`, 2026-12-13), unchanged, on the
+ * same 64 x 64 sample of the cover. Arithmetic only, on pixels the server
+ * has decoded anyway.
  *
- * The rule, from the designer's five cards for Прохоров:
- * - a cool cover (blue, violet) gets a deep shade of its own colour;
- * - a light cover with a lot of red gets deep crimson;
- * - a dark, warm, colourful cover gets the contrast: deep teal;
- * - a cover with almost no colour (or a warm accent on black and white)
- *   gets warm brown, like paper in shadow.
- * Every answer is one of a few tested tones, so no cover can land on a muddy
- * olive or a loud purple.
+ * - The hue is the strongest of 24 bins, weighted by how coloured a pixel is.
+ * - A cover with under 5 % coloured pixels gets warm bronze.
+ * - A dark cover (the median brightness of its rim under 95) gets a hue
+ *   140 degrees away, so its outline stays clear in a small chat preview.
+ * - Violet moves 20 degrees on; red becomes crimson.
+ * - The glow behind the book is lighter the darker the cover's rim.
  */
 
-export type CoverTone = {
-  /** The cover's main hue, 0..360, weighted to its most colourful pixels; null for a black-and-white cover. */
-  hue: number | null;
-  /** Share of the cover that is clearly coloured (chroma above 0.3). */
-  colourful: number;
-  /** Mean lightness, 0..1. */
-  light: number;
-};
+export type Ground = { tone: number; saturation: number; lift: number };
 
-/** A ground: tested hue and saturation; lightness is the card's. */
-export type Ground = { name: GroundName; hue: number; saturation: number };
+const side = 64;
 
-export type GroundName = "crimson" | "brown" | "forest" | "teal" | "navy" | "indigo" | "plum";
-
-export const grounds: Record<GroundName, Ground> = {
-  crimson: { name: "crimson", hue: 347, saturation: 56 },
-  brown: { name: "brown", hue: 30, saturation: 38 },
-  forest: { name: "forest", hue: 150, saturation: 42 },
-  teal: { name: "teal", hue: 170, saturation: 58 },
-  navy: { name: "navy", hue: 209, saturation: 58 },
-  indigo: { name: "indigo", hue: 260, saturation: 36 },
-  plum: { name: "plum", hue: 305, saturation: 30 },
-};
-
-/**
- * Reads the cover from its RGBA pixels, every `step`-th pixel (a 540 px
- * cover has 460 000; a few thousand say as much about its colour).
- */
-export function coverTone(rgba: Uint8Array, step = 23): CoverTone {
-  let count = 0;
-  let lightSum = 0;
-  let vivid = 0;
-  let x = 0;
-  let y = 0;
-  let weight = 0;
-  for (let index = 0; index + 2 < rgba.length; index += 4 * step) {
-    const r = rgba[index] / 255;
-    const g = rgba[index + 1] / 255;
-    const b = rgba[index + 2] / 255;
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const chroma = max - min;
-    count += 1;
-    lightSum += (max + min) / 2;
-    if (chroma < 0.12) continue;
-    if (chroma > 0.3) vivid += 1;
-    const sector = max === r ? ((g - b) / chroma + 6) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
-    const angle = (sector * Math.PI) / 3;
-    const w = chroma * chroma;
-    x += Math.cos(angle) * w;
-    y += Math.sin(angle) * w;
-    weight += w;
+/** The cover scaled to 64 x 64 by averaging, as a canvas would draw it. */
+function sample(rgba: Uint8Array, width: number, height: number) {
+  const out = new Float32Array(side * side * 3);
+  for (let y = 0; y < side; y += 1) {
+    const top = Math.floor((y * height) / side);
+    const bottom = Math.max(top + 1, Math.floor(((y + 1) * height) / side));
+    for (let x = 0; x < side; x += 1) {
+      const left = Math.floor((x * width) / side);
+      const right = Math.max(left + 1, Math.floor(((x + 1) * width) / side));
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let count = 0;
+      // Every other row and column of the block is enough for an average.
+      for (let v = top; v < bottom; v += 2) {
+        for (let u = left; u < right; u += 2) {
+          const index = (v * width + u) * 4;
+          r += rgba[index];
+          g += rgba[index + 1];
+          b += rgba[index + 2];
+          count += 1;
+        }
+      }
+      const at = (y * side + x) * 3;
+      out[at] = r / count;
+      out[at + 1] = g / count;
+      out[at + 2] = b / count;
+    }
   }
-  if (!count) return { hue: null, colourful: 0, light: 0.5 };
-  const hue = weight < count * 0.0005 ? null : Math.round(((Math.atan2(y, x) * 180) / Math.PI + 360) % 360);
-  return { hue, colourful: vivid / count, light: lightSum / count };
+  return out;
 }
 
-const warm = (hue: number) => hue < 75 || hue >= 330;
-
-/** The ground for a cover (the rule above). */
-export function groundFor(tone: CoverTone): Ground {
-  const { hue, colourful, light } = tone;
-  if (hue === null) return grounds.brown;
-  if (warm(hue)) {
-    if (colourful < 0.04) return grounds.brown;
-    if (light < 0.5) return grounds.teal;
-    return hue < 25 || hue >= 330 ? grounds.crimson : grounds.navy;
+/** The ground for a cover given as RGBA pixels. */
+export function groundFor(rgba: Uint8Array, width: number, height: number): Ground {
+  const pixels = sample(rgba, width, height);
+  const hues = new Array<number>(24).fill(0);
+  const edges: number[] = [];
+  let chromatic = 0;
+  for (let i = 0; i < side * side; i += 1) {
+    const x = i % side;
+    const y = Math.floor(i / side);
+    const r = pixels[3 * i];
+    const g = pixels[3 * i + 1];
+    const b = pixels[3 * i + 2];
+    if (Math.min(x, y, side - 1 - x, side - 1 - y) < 4) edges.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
+    const high = Math.max(r, g, b);
+    const spread = high - Math.min(r, g, b);
+    if (spread < 23 || high < 45) continue;
+    const sector = high === r ? (g - b) / spread : high === g ? 2 + (b - r) / spread : 4 + (r - g) / spread;
+    hues[Math.round((sector + 6) * 4) % 24] += spread;
+    chromatic += 1;
   }
-  if (hue < 165) return grounds.forest;
-  if (hue < 190) return grounds.teal;
-  if (hue < 230) return grounds.navy;
-  if (hue < 285) return grounds.indigo;
-  return grounds.plum;
+  edges.sort((a, b) => a - b);
+  const edge = edges[Math.floor(edges.length / 2)] ?? 128;
+  const hue = 15 * hues.indexOf(Math.max(...hues));
+  const neutral = chromatic < side * side * 0.05;
+  let tone = hue;
+  if (neutral) tone = 29;
+  else if (edge < 95) tone = (hue + 140) % 360;
+  else if (hue >= 240 && hue <= 285) tone += 20;
+  else if (hue <= 15 || hue >= 345) tone = 346;
+  const saturation = neutral ? 38 : tone >= 235 && tone <= 305 ? 35 : 56;
+  const lift = 12 + Math.round(19 * Math.min(1, Math.max(0, (140 - edge) / 105)));
+  return { tone, saturation, lift };
 }
+
+/** The ground of a card without a cover: the bronze of a black-and-white one. */
+export const plainGround: Ground = { tone: 29, saturation: 38, lift: 12 };
 
 /** `#rrggbb` for a hue, saturation and lightness in percent. */
 export function hslHex(hue: number, saturation: number, lightness: number) {
@@ -103,12 +98,11 @@ export function hslHex(hue: number, saturation: number, lightness: number) {
   return `#${channel(0)}${channel(8)}${channel(4)}`;
 }
 
-/** The colours a card draws with on this ground: darkest at the words, a little lighter behind the book. */
-export function groundColours(ground: Ground) {
-  const { hue, saturation } = ground;
-  return {
-    deep: hslHex(hue, saturation, 8),
-    base: hslHex(hue, saturation, 10.5),
-    lift: hslHex(hue, saturation * 0.92, 14),
-  };
+/**
+ * The kit's background, `radial-gradient(ellipse 45% 84% at 80% 48%, lift,
+ * 12% at 72%, 9% at 130%)`, with the ellipse grown 1.3 times so that no stop
+ * lies past 100 % (the renderer clamps there).
+ */
+export function groundGradient({ tone, saturation, lift }: Ground) {
+  return `radial-gradient(ellipse 58.5% 109.2% at 80% 48%, ${hslHex(tone, saturation, lift)} 0%, ${hslHex(tone, saturation, 12)} 55.4%, ${hslHex(tone, saturation, 9)} 100%)`;
 }

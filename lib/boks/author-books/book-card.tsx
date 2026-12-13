@@ -1,27 +1,28 @@
 /**
- * A printed book's link card (design 2026-12-13, after the designer's cards
- * for Прохоров): a dark ground in a tone taken from the cover
- * (`card-ground.ts`), fine wave lines over it (`card-waves.ts`), the yellow
- * boks pill at the top left, the author and the title at the bottom left with
- * the red full stop, and the book itself on the right, standing as a
- * hardcover: rounded fore-edge, a hinge line by the spine, a soft shadow.
+ * A printed book's link card, as the designer's preview kit draws it
+ * (boks-book-preview-kit v1.1, 2026-12-13), without a browser: a dark ground
+ * in a tone taken from the cover (`card-ground.ts`), the kit's moire faded
+ * downwards, the boks ribbon, the author and the title in Source Serif 4
+ * with the red full stop (`card-type.ts`), and the cover bound as in the
+ * gallery. The moire, ribbon and face are prepared once from the kit
+ * (`scripts/images/book-card-assets.py`).
  *
  * An author's shelf of books has no drawn card: it previews with a picture
  * made for it (`books_share_card`) or the author page's own.
  */
 
-import type { Ground } from "./card-ground";
-import { groundColours } from "./card-ground";
+import { groundGradient, type Ground } from "./card-ground";
+import { cardType, column, stop, stopTop } from "./card-type";
 import { bookPath, type BookCard } from "./model";
 
 /** Bump to redraw every book card (it is part of the key). */
-export const bookCardTemplate = "book-card-2";
+export const bookCardTemplate = "book-card-3";
 export const bookCardSize = { width: 1200, height: 630 } as const;
 
-const ink = "#f7f6ef";
-const pillYellow = "#fee43b";
-const pillInk = "#1d1c15";
-const accent = "#e3462f";
+/** The fixed pictures, served from the release (`public/share/books/`). */
+export const bookCardAssets = { moire: "/share/books/moire-1200x630.png", ribbon: "/share/books/ribbon-213x60.png", serif: "/share/fonts/source-serif-4-400.ttf" } as const;
+
+const accent = "#ee4b32";
 
 /** Changes whenever anything a card draws changes; part of the card's address. */
 function keyOf(parts: unknown[]) {
@@ -44,122 +45,83 @@ export function bookCardPath(handle: string, book: BookCard, name: string | null
 
 export type CardCover = { url: string; width: number; height: number };
 
-/** Width of a text in em for the preview serif (as `curtain.tsx` measures it). */
-function textEm(text: string) {
-  let em = 0;
-  for (const char of text) {
-    if (char === " ") em += 0.24;
-    else if (/[а-яё]/.test(char)) em += 0.56;
-    else if (/[a-z]/.test(char)) em += 0.52;
-    else if (/[А-ЯЁA-Z]/.test(char)) em += 0.7;
-    else em += 0.5;
-  }
-  return em;
-}
+/** Layers over the cover, from the gallery's binding (`binding.css`), back to front. */
+const bindingLayers = [
+  // The hinge: shadow, foil highlight, recess, highlight, along the spine.
+  "linear-gradient(90deg, rgba(0,0,0,.2) 0%, rgba(33,25,24,.06) .45%, rgba(255,255,255,.4) 1.12%, rgba(255,255,255,.07) 1.7%, rgba(18,14,11,.1) 2.6%, rgba(17,14,11,.035) 3.5%, rgba(21,18,14,.21) 4.55%, rgba(7,5,2,.16) 4.9%, rgba(255,255,255,.33) 5.85%, rgba(255,255,255,.07) 6.3%, rgba(255,255,255,0) 7.05%)",
+  // Light from above, a little shade at the foot.
+  "linear-gradient(180deg, rgba(255,255,255,.2) 0%, rgba(255,255,255,0) 19%, rgba(5,1,0,.012) 55%, rgba(13,8,0,.063) 98%, rgba(16,9,0,.1) 100%)",
+  // The turned edges: head light, foot shade, spine and fore-edge.
+  "linear-gradient(0deg, rgba(16,10,5,.19) 0%, rgba(16,10,5,0) 1.1%, rgba(255,255,255,0) 99%, rgba(255,255,255,.3) 100%)",
+  "linear-gradient(90deg, rgba(16,10,4,.1) 0%, rgba(16,10,4,0) 1.4%, rgba(255,255,255,0) 98.4%, rgba(255,255,255,.13) 99.55%, rgba(28,22,10,.06) 100%)",
+];
 
-/** The red full stop is a ball, 0.19 em, standing on the baseline 0.32 em after the last letter (measured in em like a narrow space and a stop). */
-const thin = String.fromCharCode(0x202f);
-/** Height of the baseline above the bottom of a title line (line height 1.08), in em of the preview serif. */
-const dotLift = 0.16;
-
-/** `text` broken at spaces into lines at most `room` em wide, the full stop counted on each (a longer word keeps a line of its own). */
-function wrapped(text: string, room: number) {
-  const rows: string[] = [];
-  for (const word of text.split(" ").filter(Boolean)) {
-    const last = rows.at(-1);
-    if (last !== undefined && textEm(`${last} ${word}${thin}.`) <= room) rows[rows.length - 1] = `${last} ${word}`;
-    else rows.push(word);
-  }
-  return rows;
-}
-
-const widest = (rows: string[]) => Math.max(0, ...rows.map((row) => textEm(`${row}${thin}.`)));
-
-/**
- * The title's size and lines for a column `room` px wide: one line from 88
- * down to 70; else two lines from 84 down to 56; else two lines at 56, the
- * second cut after a whole word with an ellipsis (`cut`: then no full stop).
- * Lines are broken here, not by the renderer, so that the red full stop can
- * follow the last word.
- */
-export function bookTitleLayout(title: string, room: number) {
-  const clean = title.replace(/\s+/g, " ").trim();
-  for (let size = 88; size >= 70; size -= 2) if (widest([clean]) * size <= room) return { size, rows: [clean], cut: false };
-  for (let size = 84; size >= 56; size -= 2) {
-    const rows = wrapped(clean, room / size);
-    if (rows.length <= 2 && widest(rows) * size <= room) return { size, rows, cut: false };
-  }
-  const size = 56;
-  const [first = "", ...rest] = wrapped(clean, room / size);
-  const words = rest.join(" ").split(" ");
-  const fits = (text: string) => textEm(`${text}…`) * size <= room;
-  while (words.length > 1 && !fits(words.join(" "))) words.pop();
-  let second = words.join(" ");
-  while (second && !fits(second)) second = second.slice(0, -1);
-  return { size, rows: [first, `${second.replace(/[\s,.;:/—–-]+$/u, "")}…`], cut: true };
-}
-
-/** The boks pill, as on the designer's cards: from the left edge, the word in italic and the red ball. */
-function Pill() {
+/** The cover bound as a hardcover (the gallery's `binding.css`): 360 px wide at most, 496 high at most, centred 247 px from the right. */
+function Book({ cover }: { cover: CardCover }) {
+  const ratio = cover.width / cover.height;
+  const width = Math.round(Math.min(360, 496 * ratio));
+  const height = Math.round(width / ratio);
+  const left = Math.round(1200 - 247 - width / 2);
+  const top = Math.round((630 - height) / 2);
+  const radius = Math.max(3, Math.round(width * 0.012));
+  // The gallery's shadows and edge lights are blurred; blur is what costs the renderer most (0.7 s of 1.4 s on
+  // the server's renderer), and on a dark ground they barely show. The same light without blur: a hairline
+  // ring, a soft foot shadow as a gradient, one-pixel lights at the head and foot.
   return (
-    <div style={{ position: "absolute", left: 0, top: 68, width: 212, height: 58, display: "flex", background: pillYellow, borderRadius: "0 29px 29px 0" }}>
-      <div style={{ position: "absolute", left: 61, top: 2, display: "flex", fontFamily: "CardItalic", fontSize: 45, lineHeight: 1, letterSpacing: -0.5, color: pillInk }}>boks</div>
-      <div style={{ position: "absolute", left: 159, top: 6, width: 46, height: 46, borderRadius: 23, background: accent, border: "1.5px solid #c23a26" }} />
-    </div>
+    <>
+      <div style={{ position: "absolute", left: left + 2, top: top + height - 4, width: width - 4, height: 18, backgroundImage: "linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,0))", borderRadius: radius }} />
+      <div style={{ position: "absolute", left, top, width, height, display: "flex", borderRadius: radius, background: "#f4f1e7" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- Satori draws this into the image. */}
+        <img src={cover.url} alt="" width={width} height={height} style={{ position: "absolute", left: 0, top: 0, width, height, borderRadius: radius }} />
+        {bindingLayers.map((layer, index) => (
+          <div key={index} style={{ position: "absolute", left: 0, top: 0, width, height, borderRadius: radius, backgroundImage: layer }} />
+        ))}
+        <div style={{ position: "absolute", left: radius, top: 0, width: width - 2 * radius, height: 2, backgroundImage: "linear-gradient(180deg, rgba(255,255,255,.4), rgba(255,255,255,0))" }} />
+        <div style={{ position: "absolute", left: radius, top: height - 2, width: width - 2 * radius, height: 2, backgroundImage: "linear-gradient(0deg, rgba(0,0,0,.2), rgba(0,0,0,0))" }} />
+        <div style={{ position: "absolute", left: 0, top: 0, width, height, borderRadius: radius, border: "0.6px solid rgba(57,37,16,.11)" }} />
+      </div>
+    </>
   );
 }
 
-/** The cover as a hardcover: rounded fore-edge, a hinge line near the spine, light from the left, a shadow. */
-function Book({ cover, left, top, width, height }: { cover: CardCover; left: number; top: number; width: number; height: number }) {
-  const hinge = Math.max(10, Math.round(width * 0.046));
-  return (
-    <div style={{ position: "absolute", left, top, width, height, display: "flex", borderRadius: "3px 7px 7px 3px", overflow: "hidden", boxShadow: "0 3px 6px rgba(0,0,0,.35), 0 22px 44px rgba(0,0,0,.5)" }}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- Satori draws this into the image. */}
-      <img src={cover.url} alt="" width={width} height={height} style={{ position: "absolute", left: 0, top: 0, width, height, objectFit: "cover" }} />
-      {/* The spine's edge and the hinge: a shadow, a bright crease, a shadow. */}
-      <div style={{ position: "absolute", left: 0, top: 0, width: 5, height, backgroundImage: "linear-gradient(90deg, rgba(0,0,0,.32), rgba(0,0,0,0))" }} />
-      <div style={{ position: "absolute", left: hinge - 3, top: 0, width: 9, height, backgroundImage: "linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(255,255,255,.5) 40%, rgba(0,0,0,.22) 70%, rgba(0,0,0,0) 100%)" }} />
-      {/* Light from the upper left, the fore-edge a shade darker. */}
-      <div style={{ position: "absolute", left: 0, top: 0, width, height, backgroundImage: "linear-gradient(105deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 35%, rgba(0,0,0,0) 85%, rgba(0,0,0,.14) 100%)" }} />
-    </div>
-  );
-}
+const serif = { fontFamily: "BookSerif", fontWeight: 400, color: "#fff" } as const;
 
-/** One book: the ground, the waves, the pill, the words, the book. */
-export function BookCardScene({ title, byline, cover, ground, waves }: { title: string; byline: string | null; cover?: CardCover; ground: Ground; waves?: string }) {
-  const { width, height } = bookCardSize;
-  const colours = groundColours(ground);
-  const tall = 494;
-  const bookWidth = cover ? Math.min(Math.round((tall * cover.width) / cover.height), 390) : 0;
-  const bookHeight = cover ? Math.min(tall, Math.round((bookWidth * cover.height) / cover.width)) : 0;
-  const bookLeft = 1128 - bookWidth;
-  const left = 62;
-  const room = (cover ? bookLeft - 48 : 1128) - left;
-  const layout = bookTitleLayout(title, room);
-  const dot = Math.round(layout.size * 0.19);
+/** The author and the title, set in `card-type.ts`, at the bottom left. */
+function Words({ author, title }: { author: string; title: string }) {
+  const type = cardType(author, title);
+  const last = type.title.rows.length - 1;
   return (
-    <div style={{ display: "flex", position: "relative", width, height, overflow: "hidden", background: colours.base, backgroundImage: `radial-gradient(ellipse 70% 90% at 78% 45%, ${colours.lift} 0%, ${colours.base} 55%, ${colours.deep} 100%)` }}>
-      {waves && (
-        // eslint-disable-next-line @next/next/no-img-element -- the same wave lines on every card.
-        <img src={waves} alt="" width={width} height={height} style={{ position: "absolute", left: 0, top: 0, width, height }} />
-      )}
-      <Pill />
-      <div style={{ position: "absolute", left, bottom: layout.rows.length === 1 ? 108 : 96, width: room, display: "flex", flexDirection: "column", color: ink }}>
-        {byline && (
-          <div style={{ display: "flex", fontFamily: "CurtainTitle", fontSize: 42, lineHeight: 1.1, letterSpacing: -0.6, marginBottom: layout.rows.length === 1 ? 26 : 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {byline}
-          </div>
-        )}
-        {layout.rows.map((row, index) => (
-          <div key={index} style={{ display: "flex", fontFamily: "CurtainTitle", fontSize: layout.size, lineHeight: 1.08, letterSpacing: -0.012 * layout.size, whiteSpace: "nowrap" }}>
+    <div style={{ position: "absolute", left: column.left, bottom: column.bottom, width: column.width, display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", flexDirection: "column", marginLeft: -0.015 * type.author.size, marginBottom: type.author.gap }}>
+        {type.author.rows.map((row, index) => (
+          <div key={index} style={{ ...serif, display: "flex", fontSize: type.author.size, lineHeight: 1.06, whiteSpace: "pre" }}>{row}</div>
+        ))}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginLeft: -0.037 * type.title.size, marginBottom: type.title.after * type.title.size }}>
+        {type.title.rows.map((row, index) => (
+          <div key={index} style={{ ...serif, display: "flex", fontSize: type.title.size, lineHeight: type.title.leading, whiteSpace: "pre" }}>
             <span>{row}</span>
-            {index === layout.rows.length - 1 && !layout.cut && (
-              <div style={{ width: dot, height: dot, borderRadius: dot / 2, background: accent, marginLeft: Math.round(layout.size * 0.12), alignSelf: "flex-end", marginBottom: Math.round(layout.size * dotLift) }} />
+            {index === last && type.title.stop && (
+              <div style={{ width: stop.size * type.title.size, height: stop.size * type.title.size, marginLeft: stop.gap * type.title.size, marginTop: stopTop(type.title.leading) * type.title.size, borderRadius: "50%", background: accent }} />
             )}
           </div>
         ))}
       </div>
-      {cover && <Book cover={cover} left={bookLeft} top={Math.round((height - bookHeight) / 2)} width={bookWidth} height={bookHeight} />}
+    </div>
+  );
+}
+
+/** One book: ground, moire, book, ribbon, words. `assets` are data addresses of `bookCardAssets`' pictures. */
+export function BookCardScene({ title, byline, cover, ground, assets }: { title: string; byline: string | null; cover?: CardCover; ground: Ground; assets: { moire: string; ribbon: string } }) {
+  const { width, height } = bookCardSize;
+  return (
+    <div style={{ display: "flex", position: "relative", width, height, overflow: "hidden", background: "#111", backgroundImage: groundGradient(ground) }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- the kit's moire, white on transparency: its screen blend. */}
+      <img src={assets.moire} alt="" width={width} height={height} style={{ position: "absolute", left: 0, top: 0, width, height }} />
+      {cover && <Book cover={cover} />}
+      {/* eslint-disable-next-line @next/next/no-img-element -- the right end of the boks ribbon. */}
+      <img src={assets.ribbon} alt="boks" width={213} height={60} style={{ position: "absolute", left: 0, top: 67, width: 213, height: 60 }} />
+      <Words author={byline ?? ""} title={title} />
     </div>
   );
 }

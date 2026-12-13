@@ -1,11 +1,12 @@
-import { ImageResponse } from "next/og";
+// Next's own copy of the renderer (@vercel/og 0.11): `next/og` here is vinext's shim over @vercel/og 0.8,
+// which draws this card in 1.4 s against 0.12 s. Only the book cards use it; the curtain keeps the shim.
+import { ImageResponse } from "next/dist/compiled/@vercel/og/index.node.js";
 import jpeg from "jpeg-js";
 import { publicRpc } from "@/lib/boks/author-preview";
 import { posterPngToJpeg } from "@/lib/boks/poster-jpeg";
-import { asset, loadFonts, remembered } from "@/app/b/[id]/curtain-render";
-import { BookCardScene, bookCardSize, bookCardVersion, type CardCover } from "./book-card";
-import { coverTone, groundFor, grounds, type Ground } from "./card-ground";
-import { waveLayer } from "./card-waves";
+import { asset, remembered } from "@/app/b/[id]/curtain-render";
+import { BookCardScene, bookCardAssets, bookCardSize, bookCardVersion, type CardCover } from "./book-card";
+import { groundFor, plainGround, type Ground } from "./card-ground";
 import { sizedCover } from "./cover-sizes";
 import type { BookCard } from "./model";
 
@@ -15,14 +16,15 @@ import type { BookCard } from "./model";
  * kept in memory under a key that changes with anything drawn. The cover
  * comes from the database, never from the request.
  *
- * The cost, measured on a laptop: about 0.1 s for the cover (its 540 px copy,
- * which the shelf has usually made already, read for its colour), 0.15 s to
- * draw, 0.05 s to encode; the wave lines are drawn once per process. A card
- * weighs about 180 KB.
+ * No browser: the kit's layout is computed from a table of widths
+ * (`card-type.ts`), the moire, ribbon and face are files prepared once, read
+ * once per process. The cover is its 540 px copy (`cover-sizes.ts`), which
+ * the shelf has usually made already. Measured on a local production build:
+ * 0.04-0.14 s for the cover, 0.12 s to draw, 0.05 s to encode; about 120 KB.
  */
 
 /** Bump with any change to how a card is drawn here (fonts, quality); part of the key. */
-const renderTemplate = "render-2";
+const renderTemplate = "render-3";
 
 type LoadedCover = { cover: CardCover; ground: Ground };
 
@@ -30,7 +32,7 @@ type LoadedCover = { cover: CardCover; ground: Ground };
  * The cover's 540 px copy (`cover-sizes.ts`), as the renderer reads it: a
  * plain baseline JPEG (it cannot read WebP and trips on some JPEG headers),
  * and the ground its colour gives. A cover that is not a JPEG is left out:
- * the card then shows the title alone, on brown.
+ * the card then shows the words alone, on bronze.
  */
 async function coverOf(book: BookCard): Promise<LoadedCover | undefined> {
   if (!book.cover) return undefined;
@@ -44,18 +46,23 @@ async function coverOf(book: BookCard): Promise<LoadedCover | undefined> {
   const plain = small === stored ? jpeg.encode({ data: decoded.data, width: decoded.width, height: decoded.height }, 90).data : small;
   return {
     cover: { url: `data:image/jpeg;base64,${Buffer.from(plain).toString("base64")}`, width: decoded.width, height: decoded.height },
-    ground: groundFor(coverTone(decoded.data)),
+    ground: groundFor(decoded.data, decoded.width, decoded.height),
   };
 }
 
-/** Source Serif 4 Italic, for the word in the boks pill. */
-let italic: Promise<ArrayBuffer> | undefined;
-function loadItalic(request: Request) {
-  italic ??= asset("/share/fonts/source-serif-4-italic.ttf", request).catch((error) => {
-    italic = undefined;
-    throw error;
-  });
-  return italic;
+type Assets = { moire: string; ribbon: string; serif: ArrayBuffer };
+let assets: Promise<Assets> | undefined;
+
+/** The card's fixed pictures (as data addresses) and face, read once per process. */
+function loadAssets(request: Request) {
+  const png = (path: string) => asset(path, request).then((data) => `data:image/png;base64,${Buffer.from(data).toString("base64")}`);
+  assets ??= Promise.all([png(bookCardAssets.moire), png(bookCardAssets.ribbon), asset(bookCardAssets.serif, request)])
+    .then(([moire, ribbon, serif]) => ({ moire, ribbon, serif }))
+    .catch((error) => {
+      assets = undefined;
+      throw error;
+    });
+  return assets;
 }
 
 function cardResponse(bytes: Uint8Array<ArrayBuffer>) {
@@ -72,9 +79,9 @@ function cardResponse(bytes: Uint8Array<ArrayBuffer>) {
 
 export async function bookCardImage(book: BookCard, name: string | null, request: Request) {
   const bytes = await remembered(`book-card:${renderTemplate}:${bookCardVersion(book, name)}`, async () => {
-    const [fonts, italicFont, loaded] = await Promise.all([loadFonts(request), loadItalic(request), coverOf(book)]);
-    const scene = <BookCardScene title={book.title} byline={name} cover={loaded?.cover} ground={loaded?.ground ?? grounds.brown} waves={waveLayer()} />;
-    const rendered = new ImageResponse(scene, { ...bookCardSize, fonts: [...fonts, { name: "CardItalic", data: italicFont, weight: 400, style: "normal" }] });
+    const [fixed, loaded] = await Promise.all([loadAssets(request), coverOf(book)]);
+    const scene = <BookCardScene title={book.title} byline={name} cover={loaded?.cover} ground={loaded?.ground ?? plainGround} assets={fixed} />;
+    const rendered = new ImageResponse(scene, { ...bookCardSize, fonts: [{ name: "BookSerif", data: fixed.serif, weight: 400, style: "normal" }] });
     return posterPngToJpeg(await rendered.arrayBuffer(), 84);
   });
   return cardResponse(bytes);

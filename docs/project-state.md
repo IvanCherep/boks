@@ -49,14 +49,17 @@ and `get_my_author_books`, `save_my_author_book`, `delete_my_author_book`,
 `save_my_author_books_order` (owner or editor), migration 20261212200000.
 Share on both pages opens a sheet with two links, for Russian networks
 (tryboks.com) and international ones (go.tryboks.com), as on the author
-page. A book previews with a card drawn from its cover (design
-2026-12-13, after the designer's cards for Прохоров;
-`/a/<handle>/books/<slug>/card.jpg`, `lib/boks/author-books/book-card.tsx`):
-a dark ground in one of seven tested tones picked from the cover's colour
-(`card-ground.ts`), fine wave lines with one bright fold (`card-waves.ts`,
-drawn once per process), the yellow boks pill, author and title with the
-red full stop, the book as a hardcover on the right. About 0.3 s of CPU per
-card, once per process and version, about 190 KB. The shelf has no drawn
+page. A book previews with a card drawn from its cover as the designer's
+preview kit draws it (boks-book-preview-kit v1.1, 2026-12-13), without the
+kit's browser: `/a/<handle>/books/<slug>/card.jpg`,
+`lib/boks/author-books/book-card.tsx`. The ground follows the kit's colour
+rule (`card-ground.ts`), the words its layout (`card-type.ts`, computed from a
+table of the face's widths), the moire, ribbon and Source Serif 4 400 are
+prepared once from the kit (`scripts/images/book-card-assets.py`). Within
+about 4/255 of the kit's own pictures. Blurred shadows are replaced by unblurred
+layers and the card uses Next's @vercel/og 0.11 rather than vinext's 0.8 shim:
+about 0.25 s of CPU per card (was 1.5 s), once per process and version;
+about 120 KB. The shelf has no drawn
 card: it previews with `author_spaces.books_share_card` (a picture made for
 it, link-only store, set by the team; migration 20261213120000) or the
 author page's own picture (`lib/boks/author-share-image.ts`). The card
