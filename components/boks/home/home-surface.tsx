@@ -60,6 +60,13 @@ export function HomeSurfaceView(props: HomeSurfaceProps) {
   const shelf = useSeriesShelf({ heard, focusCollection, onPiecesChanged });
   const [choice, setChoice] = useState<{ piece: SeriesPiece; sequence: SeriesPiece[]; trigger: HTMLElement | null } | null>(null);
   const [languagesOpen, setLanguagesOpen] = useState(false);
+  // A sheet belongs to the page it was opened on: Back, Forward or a section closes it.
+  const [sheetsOn, setSheetsOn] = useState(surface);
+  if (sheetsOn !== surface) {
+    setSheetsOn(surface);
+    setChoice(null);
+    setLanguagesOpen(false);
+  }
   const scroller = useRef<HTMLDivElement>(null);
   const sections = useMemo(() => splitHomeSections(shelf.arranged.collections as DrawnSection[]), [shelf.arranged.collections]);
   const classicIds = useMemo(() => new Set((sections.groups.get(classicsGroup) ?? []).flatMap((section) => section.pieces.map((piece) => piece.storyId))), [sections]);
