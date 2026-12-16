@@ -1,7 +1,7 @@
 # Where boks Stands
 
 The standing summary: what is live, what is not, and what is known to be open,
-newest first. A new session reads this after `CONTEXT.md`. Updated 2026-12-16.
+newest first. A new session reads this after `CONTEXT.md`. Updated 2026-12-17.
 
 > **⚠️ Since 2026-11-07 production is our own server, not Cloudflare/Supabase Cloud.** Release only with
 > `npm run deploy` (no downtime), migrations with `bash deploy/migrate.sh`, rollback with
@@ -14,6 +14,19 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 ---
 
 ## Live, every study switched off
+
+**Визитка, the author's business card (2026-12-17, release
+20261216-235826-22d46bb).** `/@handle/card`: the printed card on a dark stage,
+the author's links, up to three chosen materials, «Все материалы автора»
+(`/@handle/card/materials`, search, kind and year filters), «Читать на boks»
+and «Скопировать ссылку». A link to the card previews as the card
+(`/a/<handle>/card/card.jpg`, og:type profile). Authors edit it in the cabinet,
+«Моя визитка» (`/author#card`, Workshop top link «Визитка», a strip in the
+cabinet library): links, materials with covers, the star, order, «Вставить
+список», delete with «Вернуть». Migration 20261217100000; `docs/author-card.md`.
+Алексей Прохоров's card was filled the same night (5 links, 63 materials, 2 on
+the card); every other author can fill their own. Next in the cabinet redesign:
+photo through the editors, the rest of the cabinet.
 
 **Reader redesign, phase 1: a home page (2026-12-16).** The designer's reader
 v130 (Boks-Reader-Design-v130): `/` is now Главная, a page of shelves (the
