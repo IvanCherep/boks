@@ -80,3 +80,11 @@ reported `skipped`), pipe them into `send-news.mjs <letter>` inside the mailer
 container (`scripts/notifications/send-news.mts`, bundled, `docker compose cp`
 in), then record the results in `notification_sends` (kind `platform_news`).
 First run 2026-12-03: `reader-cabinet-2026-12`, 97 of 97 sent.
+
+Pictures inside, not linked: Gmail and Apple Mail fetch linked pictures
+through their own proxies abroad, which reach the server in Russia only now
+and then (2026-12-16: two of eleven never loaded in Gmail). A letter can carry
+them as inline attachments (`inline` in `resend.ts`, `<img src="cid:...">`);
+`zebrae-promo-2026-12` does, reading the /m/ files from `LETTER_PICTURES`
+(copy them into the mailer container). Sent 2026-12-16: 109 of 113 (4 with
+an English interface skipped, the letter is Russian only).
