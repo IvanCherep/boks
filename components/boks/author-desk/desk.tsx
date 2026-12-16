@@ -211,6 +211,7 @@ export function AuthorDesk() {
         </a>
         <nav className="desk-top-links">
           <a href="/author#my-page">{t.myPage}</a>
+          <a href="/author#card">{t.card}</a>
           <a href="/author#books">{t.books}</a>
           <button type="button" onClick={() => setSupport(true)}>
             {t.writeEditors}{unread ? <b className="desk-badge">{unread}</b> : null}

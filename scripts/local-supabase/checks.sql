@@ -7669,3 +7669,186 @@ begin
     'books are reachable only through their functions');
 end $$;
 rollback;
+
+-- An author's визитка (20261217100000_boks_author_cards.sql): the author keeps
+-- channels and materials on it, at most three materials show on the card,
+-- a removal can be undone, two tabs do not overwrite each other, readers
+-- read it through functions only, and nobody edits another page's card.
+begin;
+insert into auth.users (id, email, is_anonymous) values
+  ('0c00c000-0000-4000-8000-000000000001', 'card-author@boks.test', false),
+  ('0c00c000-0000-4000-8000-000000000002', 'card-rival@boks.test', false),
+  ('0c00c000-0000-4000-8000-000000000003', 'card-reader@boks.test', false);
+insert into public.user_profiles (user_id, handle, terms_accepted_at, terms_version) values
+  ('0c00c000-0000-4000-8000-000000000001', 'cd_author', now(), '2026-09-11'),
+  ('0c00c000-0000-4000-8000-000000000002', 'cd_rival', now(), '2026-09-11'),
+  ('0c00c000-0000-4000-8000-000000000003', 'cd_reader', now(), '2026-09-11')
+on conflict (user_id) do update set handle = excluded.handle;
+insert into public.reels (id, title, text, status, author_user_id, author_name) values
+  ('0c00b000-0000-4000-8000-000000000001', 'визитка', 'Текст', 'published', '0c00c000-0000-4000-8000-000000000001', 'Автор Визитки'),
+  ('0c00b000-0000-4000-8000-000000000002', 'соперник', 'Текст', 'published', '0c00c000-0000-4000-8000-000000000002', 'Соперник');
+do $$
+declare
+  author constant uuid := '0c00c000-0000-4000-8000-000000000001';
+  rival constant uuid := '0c00c000-0000-4000-8000-000000000002';
+  reader constant uuid := '0c00c000-0000-4000-8000-000000000003';
+  v_cover jsonb := jsonb_build_object('image', encode(decode('52494646' || '00000000' || '57454250' || repeat('00', 600), 'hex'), 'base64'));
+  v jsonb;
+  v_space uuid;
+  v_channel uuid;
+  v_first uuid;
+  v_second uuid;
+  v_third uuid;
+  v_error text;
+begin
+  perform public.boks_test_login(author);
+  v := public.get_my_author_card(null);
+  perform public.boks_assert(v ->> 'spaceId' is null and (v ->> 'canEdit')::boolean
+      and jsonb_array_length(v -> 'channels') = 0 and jsonb_array_length(v -> 'materials') = 0,
+    'an author without a page has an empty card they may fill');
+
+  v := public.save_my_author_card_channel(null, jsonb_build_object('network', 'telegram', 'url', 'https://t.me/CardAuthor'));
+  v_space := (v ->> 'spaceId')::uuid;
+  v_channel := (v -> 'channel' ->> 'id')::uuid;
+  perform public.boks_assert(v_space is not null and (select status from public.author_spaces where id = v_space) = 'published',
+    'the first link gives an author without a page their public page, as a first book does');
+
+  foreach v_error in array array['javascript:alert(1)', 'https://user:secret@evil.example/', 'ftp://example.org/', 'https://exa mple.org/'] loop
+    begin
+      perform public.save_my_author_card_channel(v_space, jsonb_build_object('network', 'web', 'url', v_error));
+      raise exception 'accepted %', v_error;
+    exception when others then
+      perform public.boks_assert(sqlerrm like '%not a web address%', 'a card link is a plain web address: ' || v_error);
+    end;
+  end loop;
+
+  v_error := null;
+  begin
+    perform public.save_my_author_card_channel(v_space, jsonb_build_object('network', 'telegram', 'url', 'https://www.t.me/cardauthor/?utm_source=x'));
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%already on the card%', 'the same link twice is refused, whatever its case or tracking tail');
+
+  v_first := (public.save_my_author_card_material(v_space, jsonb_build_object('title', 'Интервью', 'url', 'https://example.org/interview',
+    'label', 'Интервью', 'date', '2026-11-23', 'description', E'Строка.\r\nЕщё.', 'onCard', true,
+    'links', jsonb_build_array(jsonb_build_object('url', 'https://example.org/interview/', 'label', 'Сам'),
+      jsonb_build_object('url', 'https://lgz.example/a', 'label', 'Литературная газета'),
+      jsonb_build_object('url', 'https://www.lgz.example/a/', 'label', 'Снова'),
+      jsonb_build_object('url', 'https://vk.com/wall-1_2'))), v_cover) -> 'material' ->> 'id')::uuid;
+  perform public.boks_assert((select jsonb_array_length(links) from public.author_card_materials where id = v_first) = 2
+      and (select links -> 0 ->> 'label' from public.author_card_materials where id = v_first) = 'Литературная газета',
+    'a material keeps its other links, without its own address or repeats');
+  v_error := null;
+  begin
+    perform public.save_my_author_card_material(v_space, jsonb_build_object('title', 'Ссылки', 'url', 'https://example.org/links',
+      'links', jsonb_build_array(jsonb_build_object('url', 'javascript:alert(1)'))), null);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%not a web address%', 'another link is a plain web address too');
+  v := public.add_my_author_card_links(v_space,
+    jsonb_build_array(jsonb_build_object('network', 'vk', 'url', 'https://vk.com/cardauthor'), jsonb_build_object('network', 'telegram', 'url', 'https://t.me/CardAuthor')),
+    jsonb_build_array(jsonb_build_object('title', 'Рецензия', 'url', 'https://example.org/review'),
+      jsonb_build_object('title', 'Премия', 'url', 'https://example.org/prize', 'onCard', true),
+      jsonb_build_object('title', 'Снова', 'url', 'https://example.org/interview/')));
+  perform public.boks_assert((v ->> 'added')::int = 3 and (v ->> 'skipped')::int = 2
+      and v -> 'materials' -> 0 ->> 'title' = 'Рецензия' and v -> 'materials' -> 1 ->> 'title' = 'Премия'
+      and v -> 'materials' -> 2 ->> 'title' = 'Интервью' and not (v -> 'materials' -> 1 ->> 'onCard')::boolean,
+    'a pasted list goes on top in its own order, skips what is there, and puts nothing on the card');
+  v_second := (v -> 'materials' -> 0 ->> 'id')::uuid;
+  v_third := (v -> 'materials' -> 1 ->> 'id')::uuid;
+  perform public.boks_assert((select description from public.author_card_materials where id = v_first) = E'Строка.\nЕщё.'
+      and (select cover_version from public.author_card_materials where id = v_first) = 1,
+    'a material keeps its text with plain line ends and its cover');
+
+  perform public.set_my_author_card_pick(v_second, true);
+  perform public.set_my_author_card_pick(v_third, true);
+  v_error := null;
+  begin
+    perform public.save_my_author_card_material(v_space, jsonb_build_object('title', 'Четвёртый', 'url', 'https://example.org/4', 'onCard', true), null);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%three%', 'at most three materials show on the card');
+
+  v_error := null;
+  begin
+    perform public.save_my_author_card_material(v_space, jsonb_build_object('id', v_second, 'version', 1, 'title', 'Старое', 'url', 'https://example.org/review'), null);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%another tab%', 'a change made from an older copy is refused');
+
+  perform public.remove_my_author_card_item('material', v_third);
+  perform public.boks_assert(jsonb_array_length(public.get_my_author_card(null) -> 'materials') = 2, 'a removed material leaves the list');
+  perform public.boks_assert(not (public.restore_my_author_card_item('material', v_third) -> 'material' ->> 'onCard')::boolean
+      and jsonb_array_length(public.get_my_author_card(null) -> 'materials') = 3,
+    'and comes back with Undo, off the card');
+  perform public.save_my_author_card_order(v_space, 'material', array[v_first, v_third, v_second]);
+  perform public.boks_assert((public.get_my_author_card(null) -> 'materials' -> 0 ->> 'id')::uuid = v_first, 'the author orders the materials');
+  v_error := null;
+  begin
+    perform public.save_my_author_card_order(v_space, 'material', array[v_first, v_second]);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%another tab%', 'an order that misses a material is refused');
+
+  perform public.boks_test_logout();
+  set local role anon;
+  v := public.get_boks_author_card('@CD_Author');
+  perform public.boks_assert(v ->> 'handle' = 'cd_author' and v ->> 'name' = 'Автор Визитки'
+      and jsonb_array_length(v -> 'channels') = 2 and v -> 'channels' -> 0 ->> 'network' = 'telegram'
+      and jsonb_array_length(v -> 'picks') = 2 and (v ->> 'materials')::int = 3 and not (v -> 'picks' -> 0 ? 'version'),
+    'a guest reads the card: links, the chosen materials and the count');
+  perform public.boks_assert(jsonb_array_length(public.get_boks_author_card_materials('cd_author') -> 'materials') = 3,
+    'a guest reads every material');
+  perform public.boks_assert(public.get_boks_card_cover(v_first) ->> 'version' = '1', 'a cover is served by its material''s id');
+  perform public.boks_assert(public.get_boks_author_card('cd_nobody') is null, 'an unknown page has no card');
+  reset role;
+
+  perform public.boks_test_login(rival);
+  v_error := null;
+  begin
+    perform public.save_my_author_card_material(v_space, jsonb_build_object('id', v_first, 'title', 'Чужое', 'url', 'https://example.org/x'), null);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%not available%', 'another author cannot edit the card');
+  v_error := null;
+  begin
+    perform public.save_my_author_card_material(null, jsonb_build_object('id', v_first, 'title', 'Чужое', 'url', 'https://example.org/x'), null);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%removed in another tab%', 'nor through their own page');
+  foreach v_error in array array['remove', 'pick'] loop
+    begin
+      if v_error = 'remove' then
+        perform public.remove_my_author_card_item('channel', v_channel);
+      else
+        perform public.set_my_author_card_pick(v_first, false);
+      end if;
+      raise exception 'allowed %', v_error;
+    exception when others then
+      perform public.boks_assert(sqlerrm like '%not available%', 'nor ' || v_error || ' its entries');
+    end;
+  end loop;
+
+  perform public.boks_test_login(reader);
+  v_error := null;
+  begin
+    perform public.save_my_author_card_channel(null, jsonb_build_object('network', 'web', 'url', 'https://example.org'));
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%publish a bok first%', 'a reader with nothing published starts no page by adding a link');
+  perform public.boks_test_logout();
+
+  perform public.boks_assert(not has_table_privilege('anon', 'public.author_card_materials', 'select')
+      and not has_table_privilege('authenticated', 'public.author_card_channels', 'select')
+      and not has_table_privilege('authenticated', 'public.author_card_covers', 'select')
+      and not has_table_privilege('authenticated', 'public.author_card_materials', 'update')
+      and has_function_privilege('anon', 'public.get_boks_author_card(text)', 'execute')
+      and has_function_privilege('anon', 'public.get_boks_author_card_materials(text)', 'execute')
+      and has_function_privilege('anon', 'public.get_boks_card_cover(uuid)', 'execute')
+      and not has_function_privilege('anon', 'public.get_my_author_card(uuid)', 'execute')
+      and not has_function_privilege('anon', 'public.save_my_author_card_material(uuid, jsonb, jsonb)', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_card_put_material(public.author_spaces, jsonb, jsonb)', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_card_url_key(text)', 'execute'),
+    'the card is reachable only through its functions');
+end $$;
+rollback;

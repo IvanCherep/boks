@@ -1,0 +1,76 @@
+import { defineMessages, plural } from "@/lib/i18n/messages";
+import type { UiLanguage } from "@/lib/i18n/ui-language";
+
+/** The визитка's public pages, both languages (`card-page.tsx`, `materials-page.tsx`, the page titles). */
+export const cardWords = defineMessages(
+  {
+    card: "Author card",
+    role: "Boks author",
+    back: "Back",
+    home: "boks home page",
+    collection: "All materials",
+    read: "Read on boks",
+    copy: "Copy link",
+    copied: "Link copied",
+    copyManual: "Copy the card's address",
+    social: "Where to find the author",
+    picks: "Chosen materials",
+    moreChannels: (n: number) => `${n} more`,
+    close: "Close",
+    open: "Open",
+    site: "Website",
+    notFound: "There is no such author card.",
+    notFoundLink: "To boks",
+    // The materials page
+    materials: "Materials",
+    toCard: "Author card",
+    search: "Find material",
+    clear: "Clear search",
+    allLabels: "All labels",
+    allYears: "All years",
+    labelField: "Label",
+    yearField: "Year",
+    count: (language: UiLanguage, n: number) => `${n} ${plural(language, n, { one: "material", other: "materials" })}`,
+    reset: "Clear filters",
+    noResults: "Nothing matches.",
+    empty: "The author has not added any materials yet.",
+    more: "Show more",
+  },
+  {
+    ru: {
+      card: "Визитка",
+      role: "Автор boks",
+      back: "Назад",
+      home: "Главная boks",
+      collection: "Все материалы автора",
+      read: "Читать на boks",
+      copy: "Скопировать ссылку",
+      copied: "Ссылка скопирована",
+      copyManual: "Скопируйте адрес визитки",
+      social: "Где найти автора",
+      picks: "Избранные материалы",
+      moreChannels: (n: number) => `Ещё ${n}`,
+      close: "Закрыть",
+      open: "Открыть",
+      site: "Сайт",
+      notFound: "Такой визитки нет.",
+      notFoundLink: "На boks",
+      materials: "Материалы",
+      toCard: "К визитке",
+      search: "Найти материал",
+      clear: "Очистить поиск",
+      allLabels: "Все метки",
+      allYears: "Все годы",
+      labelField: "Метка",
+      yearField: "Год",
+      count: (language: UiLanguage, n: number) =>
+        `${n} ${plural(language, n, { one: "материал", few: "материала", many: "материалов", other: "материала" })}`,
+      reset: "Сбросить фильтры",
+      noResults: "Ничего не нашлось.",
+      empty: "Автор пока не добавил материалы.",
+      more: "Показать ещё",
+    },
+  }
+);
+
+export type CardWords = (typeof cardWords)["en"];

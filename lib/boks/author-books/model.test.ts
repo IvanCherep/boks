@@ -131,6 +131,13 @@ describe("author book addresses", () => {
     expect(target("/@prokhorov/books/veroslov/extra")).toBeNull();
     expect(target("/@prokhorov/other")).toBeNull();
   });
+  it("serves the визитка under the author's address", () => {
+    expect(target("/@prokhorov/card")).toBe("/a/prokhorov/card");
+    expect(target("/@prokhorov/card/")).toBe("/a/prokhorov/card");
+    expect(target("/@prokhorov/card/materials")).toBe("/a/prokhorov/card/materials");
+    expect(target("/@prokhorov/card/card.jpg")).toBeNull();
+    expect(target("/@prokhorov/cards")).toBeNull();
+  });
 });
 
 describe("back to the author page", () => {

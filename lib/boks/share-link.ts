@@ -35,6 +35,12 @@ export function authorShareUrl(handle: string, origin: string, { referral = true
   return referral ? withReferral(url, rememberedReferralCode()) : url;
 }
 
+/** `go.tryboks.com/@prokhorov/card`: an author's визитка; with the sharer's referral, as above. */
+export function cardShareUrl(handle: string, origin: string) {
+  const url = new URL(`/@${encodeURIComponent(handle.replace(/^@+/, ""))}/card`, shareOrigin(origin)).href;
+  return withReferral(url, rememberedReferralCode());
+}
+
 /** `go.tryboks.com/@prokhorov/books` and `/books/veroslov`: an author's printed books, or one of them; with the referral, as above. */
 export function booksShareUrl(handle: string, slug: string | null, origin: string) {
   const path = `/@${encodeURIComponent(handle.replace(/^@+/, ""))}/books${slug ? `/${encodeURIComponent(slug)}` : ""}`;
@@ -72,8 +78,9 @@ export function authorShareLabelPrefix(origin = typeof window === "undefined" ? 
 
 /** Where `/@handle` is served from: the author page, `/a/handle`. Null for any other path. */
 export function authorPathTarget(url: URL) {
-  // Also the author's books: `/@prokhorov/books` and `/@prokhorov/books/veroslov`.
-  const match = /^\/@([A-Za-z0-9_.-]{1,40})(\/books(?:\/[a-z0-9][a-z0-9-]{0,59})?)?\/?$/.exec(url.pathname);
+  // Also the author's books, `/@prokhorov/books` and `/@prokhorov/books/veroslov`,
+  // and the визитка, `/@prokhorov/card` and `/@prokhorov/card/materials`.
+  const match = /^\/@([A-Za-z0-9_.-]{1,40})(\/books(?:\/[a-z0-9][a-z0-9-]{0,59})?|\/card(?:\/materials)?)?\/?$/.exec(url.pathname);
   return match ? new URL(`/a/${match[1]}${match[2] ?? ""}${url.search}`, url) : null;
 }
 

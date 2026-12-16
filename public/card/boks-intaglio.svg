@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 224 224" width="224" height="224">
+  <title>Монограмма Boks</title>
+  <defs>
+    <path id="monogram" transform="translate(0 224) scale(.1 -.1)" d="M895 1769 c-156 -52 -168 -59 -180 -96 -6 -21 -3 -23 28 -23 56 0 96 -19 104 -48 6 -25 -23 -131 -182 -667 -64 -216 -71 -284 -36 -353 28 -55 70 -82 145 -95 146 -25 327 46 465 181 95 94 142 162 182 267 36 92 48 205 30 273 -16 59 -72 119 -124 133 -99 26 -229 -28 -358 -149 -47 -44 -79 -68 -76 -57 3 11 36 119 73 240 36 121 79 264 96 318 23 77 27 101 17 113 -6 8 -17 14 -23 14 -6 0 -78 -23 -161 -51z m324 -563 c76 -40 68 -195 -20 -374 -98 -200 -283 -316 -378 -236 -29 24 -31 30 -31 93 0 63 9 110 47 241 13 47 28 68 108 147 125 126 206 164 274 129z M1509 695 c-28 -15 -59 -70 -59 -105 0 -33 26 -75 55 -88 63 -29 128 -4 161 60 34 66 -17 148 -90 148 -23 -1 -53 -7 -67 -15z"/>
+    <!-- Each bevel is clipped to the stamped mark. Light arrives from upper left. -->
+    <mask id="near-wall" maskUnits="userSpaceOnUse" x="0" y="0" width="224" height="224">
+      <use xlink:href="#monogram" fill="white"/>
+      <use xlink:href="#monogram" transform="translate(2 3)" fill="black"/>
+    </mask>
+    <mask id="far-wall" maskUnits="userSpaceOnUse" x="0" y="0" width="224" height="224">
+      <use xlink:href="#monogram" fill="white"/>
+      <use xlink:href="#monogram" transform="translate(-2 -3)" fill="black"/>
+    </mask>
+  </defs>
+  <circle cx="112" cy="112" r="111" fill="#e34727"/>
+  <use xlink:href="#monogram" fill="#fae125"/>
+  <rect width="224" height="224" fill="#a35a17" opacity=".65" mask="url(#near-wall)"/>
+  <rect width="224" height="224" fill="#fff4a7" opacity=".9" mask="url(#far-wall)"/>
+</svg>

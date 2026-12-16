@@ -42,3 +42,16 @@ end of the kit's boks ribbon. All three are made by
 `scripts/images/book-card-assets.py <kit folder>`, which also writes the
 face's widths to `lib/boks/author-books/card-type-metrics.ts`. Licence:
 `/licenses/source-serif-4-OFL.txt`.
+
+`fonts/source-serif-4-display-700.ttf` is Source Serif 4 Display Bold (the
+визитка's name face, from the designer's kit Boks-Author-Desk-2026-12-16),
+WOFF2 to TrueType with FontTools, subset to Latin, Latin-1, Cyrillic and
+general punctuation (`pyftsubset --layout-features=kern,liga,calt`). Same
+licence as above.
+
+`card/card-ground-1200x630.jpg` is the fixed part of a визитка's link picture
+(`app/a/[handle]/card/card.jpg`): the dark stage and the blank card, paper,
+sheen, shadow and boks disc, drawn by Chromium from `app/author-card.css` at
+1200x630 with the stage's drift stopped, JPEG quality 92. The server writes the
+name, role and address on it (`lib/boks/author-card/card-image.tsx`); redraw it
+when the card's look changes, and bump `cardImageTemplate` there.
