@@ -21,3 +21,9 @@ export const ReaderTypeIcon = glyph(<path d="M3 7V4h16v3M11 4v16M7 20h8M17 12h6m
 export const ReaderSettingsIcon = glyph(<path d="M3 7h8m4 0h6M3 17h3m4 0h11M11 4v6M6 14v6" />);
 export const ReaderMoreIcon = glyph(<><circle cx="5" cy="12" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="19" cy="12" r="1" fill="currentColor" /></>);
 export const ReaderSearchIcon = glyph(<><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></>);
+export const ReaderHomeIcon = glyph(<path d="M3 10a2 2 0 0 1 .7-1.5l7-5.6a2 2 0 0 1 2.6 0l7 5.6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2h-5v-7h-4v7H5a2 2 0 0 1-2-2z" />);
+export const ReaderSidebarIcon = glyph(<><rect x="2.5" y="3.5" width="19" height="17" rx="3" /><path d="M9 4v16" /><path d="m14 9 3 3-3 3" /></>);
+export const ReaderCloseIcon = glyph(<path d="m6 6 12 12M18 6 6 18" />);
+export const ReaderChevronIcon = glyph(<path d="m10 6 6 6-6 6" />);
+export const ReaderChevronLeftIcon = glyph(<path d="m14 6-6 6 6 6" />);
+export const ReaderCopyIcon = glyph(<><rect x="8" y="8" width="13" height="13" rx="3" /><path d="M4 16a2 2 0 0 1-2-2V5a3 3 0 0 1 3-3h9a2 2 0 0 1 2 2" /></>);

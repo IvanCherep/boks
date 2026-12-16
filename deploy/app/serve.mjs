@@ -82,7 +82,7 @@ async function warmUp() {
   const server = await firstServer;
   const address = server.address();
   const base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : process.env.PORT || 3000}`;
-  const paths = ["/", "/series", "/api/geo"];
+  const paths = ["/", "/feed", "/series", "/api/geo"];
   const rest = process.env.BOKS_INTERNAL_REST_URL;
   if (rest) {
     try {

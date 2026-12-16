@@ -286,8 +286,12 @@ _Avoid_: catalogue (for this), series list in code
 A series piece's sealed files: one `manifest.json` with its `formatVersion` and its media, read by the one shared player, with no code of its own.
 _Avoid_: production, project folder
 
+**Home page**:
+The front page (`/`) since 2026-12-16: latest premieres, the promo of the moment, the classics, the authors' sections of Series. With `/search`, `/premieres`, `/authors` and `/authors/classics` it is the only shelf in the product; the feed moved to `/feed` (ADR 0019).
+_Avoid_: main page, landing (that word is the analytics field)
+
 **Series shelf**:
-The `/series` tab listing series pieces - the only shelf in the product.
+The Series as the home page arranges them (`useSeriesShelf`); `/series` now opens the home page.
 _Avoid_: library, series page
 
 ## Legacy names in code

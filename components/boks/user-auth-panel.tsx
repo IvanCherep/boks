@@ -59,7 +59,7 @@ import {
 import { atHandle } from "@/components/boks/reader/handles";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { bokArtworkFocus, getBokArtwork } from "@/components/boks/reader/bok-artwork";
-import { ReaderTabs } from "@/components/boks/series/series-view";
+import { ReaderNav } from "@/components/boks/home/reader-nav";
 import { YouSettings, type DailyLinks, type YouSection } from "@/components/boks/you-settings";
 import { loadFollowedPages, setAuthorPageFollow } from "@/components/boks/author-spaces/data";
 import { bokCoverPalette } from "@/components/boks/reader/bok-cover-palette";
@@ -179,7 +179,8 @@ type UserAuthPanelProps = {
   /** So the Follow control in the reader stays in step with this list. */
   onFollowsChanged?: (authorUserIds: string[]) => void;
   onOpenFeed?: () => void;
-  onOpenSeries?: () => void;
+  onOpenSearch?: () => void;
+  onOpenHome?: () => void;
   /** Settings → "Знакомство с boks": the reader introduction again (docs/onboarding.md). */
   onOpenIntroduction?: () => void;
   initialSection?: YouSection;
@@ -205,7 +206,8 @@ export function UserAuthPanel({
   onReadingLanguagesChanged,
   onFollowsChanged,
   onOpenFeed,
-  onOpenSeries,
+  onOpenSearch,
+  onOpenHome,
   onOpenIntroduction,
   initialSection,
   daily,
@@ -756,7 +758,7 @@ export function UserAuthPanel({
       onTouchStart={(event) => event.stopPropagation()} onTouchEnd={(event) => event.stopPropagation()}>
       <section className={`auth-panel social-page you-page${!showingAccount && authVisible ? " auth-v44-page" : ""}${gate ? " auth-v44-gate" : ""}`} ref={panelRef}>
         {settingsVisible ? <>
-          <YouSettings key={settingsSection ?? "home"} initialSection={settingsSection ?? initialSection} user={accountUser} busy={busy} handle={handle} setHandle={value => setHandle(normalizeHandleInput(value))} languages={readingLanguages} saveLanguages={saveLanguages} saveHandle={saveSettings} follows={follows} unfollowing={unfollowing} unfollow={unfollowAuthor} deleteConfirmation={deleteConfirmation} setDeleteConfirmation={setDeleteConfirmation} deleteError={deleteError} deleteAccount={deleteAccount} signOut={signOut} onSignIn={() => setShowAuth(true)} below={showingAccount ? (accountUser?.bannedAt ? <div className="you-activity-section">{bannedBlock}</div> : activityBlock(true)) : undefined} onClose={onClose} onFeed={surface === "reader" ? onOpenFeed : undefined} onSeries={surface === "reader" ? onOpenSeries : undefined} onIntroduction={surface === "reader" ? onOpenIntroduction : undefined} daily={daily && { ...daily, onStatus: setStatus }} onOpenProfile={onOpenProfile} onReaderProfileSaved={(profile) => {
+          <YouSettings key={settingsSection ?? "home"} initialSection={settingsSection ?? initialSection} user={accountUser} busy={busy} handle={handle} setHandle={value => setHandle(normalizeHandleInput(value))} languages={readingLanguages} saveLanguages={saveLanguages} saveHandle={saveSettings} follows={follows} unfollowing={unfollowing} unfollow={unfollowAuthor} deleteConfirmation={deleteConfirmation} setDeleteConfirmation={setDeleteConfirmation} deleteError={deleteError} deleteAccount={deleteAccount} signOut={signOut} onSignIn={() => setShowAuth(true)} below={showingAccount ? (accountUser?.bannedAt ? <div className="you-activity-section">{bannedBlock}</div> : activityBlock(true)) : undefined} onClose={onClose} onFeed={surface === "reader" ? onOpenFeed : undefined} onSearch={surface === "reader" ? onOpenSearch : undefined} onHome={surface === "reader" ? onOpenHome : undefined} onIntroduction={surface === "reader" ? onOpenIntroduction : undefined} daily={daily && { ...daily, onStatus: setStatus }} onOpenProfile={onOpenProfile} onReaderProfileSaved={(profile) => {
             const next = user ? { ...user, readerProfile: profile } : user;
             setUser(next);
             if (onReaderProfileSaved) onReaderProfileSaved(profile);
@@ -799,7 +801,7 @@ export function UserAuthPanel({
           </>}
           {!showingAccount && <>{!required && <button className="auth-back" type="button" onClick={onClose}>{t("Back to reading", "Вернуться к чтению")}</button>}<p className="social-note auth-support"><a href={supportMailto}>{t("Contact support", "Связаться с поддержкой")}</a> · {supportEmail}</p></>}
           {status && !authRequestFailed && <p className="social-status" role="status" aria-live="polite">{status}</p>}
-          {surface === "reader" && showingAccount && !accountUser?.bannedAt && onOpenFeed && onOpenSeries && <ReaderTabs className="reader-tabs--pinned you-tabs" active="you" seriesIsNew={false} onFeed={onOpenFeed} onSeries={onOpenSeries} onYou={() => { setLibraryQuery(""); setShowSettings(true); }} />}
+          {surface === "reader" && showingAccount && !accountUser?.bannedAt && onOpenFeed && onOpenSearch && onOpenHome && <ReaderNav variant="bar" className="you-tabs" active="you" onFeed={onOpenFeed} onSearch={onOpenSearch} onHome={onOpenHome} onYou={() => { setLibraryQuery(""); setShowSettings(true); }} />}
         </>}
       </section>
     </div>

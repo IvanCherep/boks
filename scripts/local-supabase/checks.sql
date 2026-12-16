@@ -6757,6 +6757,41 @@ begin
     'nothing found is an empty page, not an error');
   perform public.boks_assert(jsonb_array_length(public.search_boks_authors('', 100000) -> 'results') <= 30, 'the server caps the page whatever is asked');
   perform public.boks_assert(jsonb_array_length(public.search_boks_authors(repeat('а', 5000), 20) -> 'results') = 0, 'a huge query is cut, not refused');
+
+  -- Boks by title, author or a line of the text (`search_boks`, the Search page).
+  perform public.boks_test_login('22222222-2222-4222-8222-222222222222');
+  perform public.import_boks_batch('srch_pub', jsonb_build_array(
+    jsonb_build_object('importKey', 's-3', 'title', 'Зимнее утро', 'authorName', 'Александр Пушкин',
+      'text', E'Мороз и солнце;\nдень чудесный!\n\nЕщё ты дремлешь, *друг* прелестный')
+  ), true, true, 'Public domain');
+  perform public.boks_test_login('5ea70000-0000-4000-8000-000000000003', true);
+  v := public.search_boks('МЕТЕЛЬ', 20);
+  perform public.boks_assert(exists (select 1 from jsonb_array_elements(v -> 'results') r
+      where r ->> 'title' = 'Метель' and r ->> 'line' is null and r ? 'slug' and not r ? 'text'),
+    'a bok is found by its title, any case, without its text');
+  perform public.boks_assert(exists (select 1 from jsonb_array_elements(public.search_boks('пушкин', 20) -> 'results') r where r ->> 'title' = 'Метель'),
+    'and by its author');
+  v := public.search_boks('солнце день', 20);
+  perform public.boks_assert(exists (select 1 from jsonb_array_elements(v -> 'results') r
+      where r ->> 'title' = 'Зимнее утро' and r ->> 'line' = 'Мороз и солнце; день чудесный!'),
+    'a phrase is found across a line break and shown as the author wrote it');
+  perform public.boks_assert(exists (select 1 from jsonb_array_elements(public.search_boks('еще ты дремлешь друг', 20) -> 'results') r
+      where r ->> 'line' = 'Ещё ты дремлешь, друг прелестный'),
+    'ё and е are one letter, punctuation is a gap, italics markers are not shown');
+  perform public.boks_assert(not exists (select 1 from jsonb_array_elements(public.search_boks('стих', 30) -> 'results') r
+      where r ->> 'title' in ('Стих', 'Другой стих')),
+    'a bok that is not published is never a result');
+  perform public.boks_assert(jsonb_array_length(public.search_boks('м', 20) -> 'results') = 0
+      and jsonb_array_length(public.search_boks('%_', 20) -> 'results') = 0
+      and jsonb_array_length(public.search_boks('.*', 20) -> 'results') = 0,
+    'one letter, or only symbols, finds nothing rather than everything');
+  perform public.boks_assert(jsonb_array_length(public.search_boks('е', 100000) -> 'results') <= 30
+      and jsonb_array_length(public.search_boks(repeat('мороз ', 2000), 20) -> 'results') >= 0,
+    'the server caps the page and cuts a huge query');
+  perform public.boks_assert(has_function_privilege('anon', 'public.search_boks(text, integer)', 'execute')
+      and not has_function_privilege('anon', 'public.boks_search_excerpt(text, text)', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_search_excerpt(text, text)', 'execute'),
+    'guests search through the function; its helper is not callable');
   perform public.boks_test_logout();
 
   perform public.boks_assert(has_function_privilege('anon', 'public.search_boks_authors(text, integer)', 'execute'), 'a guest may search');

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
 } from "lucide-react";
-import { ReaderHeartIcon, ReaderCommentsIcon, ReaderShareIcon, ReaderMoreIcon, ReaderDownIcon, ReaderBackIcon, ReaderPlayIcon, ReaderTypeIcon, ReaderSearchIcon } from "@/components/boks/reader/reader-icons";
+import { ReaderHeartIcon, ReaderCommentsIcon, ReaderShareIcon, ReaderMoreIcon, ReaderDownIcon, ReaderBackIcon, ReaderPlayIcon, ReaderTypeIcon } from "@/components/boks/reader/reader-icons";
 import { AuthorSearchContent, authorSearchMessages } from "@/components/boks/author-search/author-search-content";
 import type { AuthorSearchResult } from "@/components/boks/author-search/author-search-controller";
 import { Button } from "@/components/ui/button";
@@ -73,18 +73,16 @@ import type { PoemManifest } from "@/lib/boks/poetry/manifest";
 import { isBoksSeriesPiece } from "@/components/boks/cinema/series";
 import { loadLiveSeries, useLiveSeries } from "@/components/boks/series/live-series";
 import { InviteNudge } from "@/components/boks/author-spaces/invite-nudge";
-import { ReaderTabs, SeriesView } from "@/components/boks/series/series-view";
+import { HomeSurfaceView, type OpenMode } from "@/components/boks/home/home-surface";
+import { ReaderNav } from "@/components/boks/home/reader-nav";
 import {
-  isSeriesPath,
   seriesPieceFor,
   seriesPieces,
   type SeriesCollection,
   type SeriesPiece,
 } from "@/components/boks/series/series-catalogue";
 import {
-  hasUnseenSeries,
   readHeardSeries,
-  readSeenSeries,
   rememberHeardSeries,
   rememberSeenSeries,
 } from "@/components/boks/series/series-progress";
@@ -147,7 +145,7 @@ import { useReadingRequest } from "@/components/boks/what-to-read/use-reading-re
 import { cancelIntentMotion, captureIntentCover, playIntentMotion, ribbonDuration } from "@/components/boks/what-to-read/intent-motion";
 import { isEmptyReadingRequest, normalizeReadingRequest, strictFacets, type ReadingRequest } from "@/lib/boks/facets/request";
 import { bokShareUrl } from "@/lib/boks/share-link";
-import { authorFromPath, authorPath, bokPath, isBokPath } from "@/lib/boks/reader-address";
+import { authorFromPath, authorPath, bokPath, feedPath, homeSurfaceFromPath, homeSurfacePath, isBokPath, type HomeSurface } from "@/lib/boks/reader-address";
 import { emptyReaderSignals, type ReaderSignals } from "@/lib/boks/recommendations";
 import { completePendingBoksMagicLinkProfile, consumeBoksMagicLinkRedirectNotice, getCurrentSupabaseUser, supabase } from "@/lib/boks/supabase-client";
 import { currentBoksTermsVersion, UserAuthPanel } from "@/components/boks/user-auth-panel";
@@ -302,6 +300,25 @@ const messages = defineMessages(
   }
 );
 
+/** The wordmark over a cover is the way home. */
+const coverMessages = defineMessages({ home: "boks, home page" }, { ru: { home: "boks, главная" } });
+
+/** The finale's way back to the page a Series piece was opened from. */
+const backMessages = defineMessages(
+  { home: "Back to home", search: "Back to search", premieres: "Back to premieres", authors: "Back to authors", classics: "Back to the classics" },
+  { ru: { home: "На главную", search: "Вернуться к поиску", premieres: "Вернуться к премьерам", authors: "Вернуться к авторам", classics: "Вернуться к классикам" } }
+);
+
+/** The tab's title on each of the reader's pages: it follows the page without a reload. */
+const surfaceTitles = defineMessages(
+  { home: "boks", search: "Search · boks", premieres: "Premieres · boks", authors: "Authors · boks", classics: "Classics · boks" },
+  { ru: { home: "boks", search: "Поиск · boks", premieres: "Премьеры · boks", authors: "Авторы · boks", classics: "Классики · boks" } }
+);
+
+function backToSurfaceLabel(surface: HomeSurface) {
+  return backMessages[currentUiLanguage()][surface];
+}
+
 /** The words for a callback or a helper, read in the language of the moment it runs. */
 function wordsNow() {
   return messages[currentUiLanguage()];
@@ -310,7 +327,7 @@ function wordsNow() {
 type AuthIntent = "general" | "like" | "comment" | "follow" | "cabinet";
 
 /** How a reader reached a boks no ranker chose for them. See `entryRef`. */
-type ReaderEntry = "series" | "share" | "library" | "author" | "letter" | "game";
+type ReaderEntry = "series" | "share" | "library" | "author" | "letter" | "game" | "search";
 
 /**
  * `exit` is the one that was missing. Until now an outcome was only recorded
@@ -367,7 +384,8 @@ type GestureStart = {
   msSinceScroll: number;
 };
 
-export type ReaderView = "feed" | "series";
+/** Where the reader opens: the feed, or one of the pages over it ("series" is the old name of the home page). */
+export type ReaderView = "feed" | "series" | HomeSurface;
 
 /** The Series on the shelf now (the registry), for the "new on the shelf" mark. */
 const seriesStoryIds = () => seriesPieces().map((piece) => piece.storyId);
@@ -620,6 +638,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   // The profile form or its invitation is up (`ReaderProfilePrompt`).
   const [profilePromptOpen, setProfilePromptOpen] = useState(false);
   const searchWords = useMessages(authorSearchMessages);
+  const coverWords = useMessages(coverMessages);
   // The address bar follows the view (`lib/boks/reader-address.ts`): whether an
   // author page is open, and which bok has its own address right now.
   const authorOpenRef = useRef(false);
@@ -692,13 +711,23 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
    * into the feed exactly as a boks from the library is - so its like, share and
    * aftertaste are the ordinary ones.
    */
-  const [seriesOpen, setSeriesOpen] = useState(initialView === "series");
+  const [seriesOpen, setSeriesOpen] = useState(initialView !== "feed");
+  /** Which page is over the feed while `seriesOpen`: home, search, premieres or authors (redesign v130). */
+  const [homeSurface, setHomeSurface] = useState<HomeSurface>(initialView === "feed" || initialView === "series" ? "home" : initialView);
+  const surfaceTitleWords = useMessages(surfaceTitles);
+  // A page shown over the feed names the tab; the feed gives it back to
+  // "boks" once a page has named it (a bok opened from a link keeps its own).
+  const titledBySurface = useRef(false);
+  useEffect(() => {
+    if (seriesOpen) titledBySurface.current = true;
+    else if (!titledBySurface.current) return;
+    document.title = seriesOpen ? surfaceTitleWords[homeSurface] : surfaceTitleWords.home;
+  }, [seriesOpen, homeSurface, surfaceTitleWords]);
   /** The reader's languages, read on the client only. */
   const [seriesContext, setSeriesContext] = useState<{
     readerLanguages: readonly string[];
   } | null>(null);
   const [seriesHeard, setSeriesHeard] = useState<ReadonlySet<string>>(() => new Set());
-  const [seriesIsNew, setSeriesIsNew] = useState(false);
   /** The piece being loaded from the shelf; its card shows a spinner. */
   const [seriesOpening, setSeriesOpening] = useState<string | null>(null);
   const seriesScrollOnOpen = useRef(0);
@@ -711,6 +740,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
    */
   const seriesAsText = useRef(false);
   /** Waiting for the feed to land on this boks before opening its format. */
+  /** A Series piece chosen to be read from a home page: its text opens once the bok is on screen. */
+  const pendingTextOpen = useRef<string | null>(null);
   const pendingSeriesFormat = useRef<string | null>(null);
   /**
    * A boks the reader reached by their own choice - the shelf, a shared link,
@@ -990,7 +1021,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     if (referralToken) incomingReferral.current = { token: referralToken, bokId: shared };
     // A tracked link on its own (`/?link=…`, `/series?link=…`) is cleaned too:
     // a refresh is a new page load, and it should not arrive through the link twice.
-    if (shared || sharedAuthor || sharedReader || referralToken || settingsSection || ownCabinet || params.has("link")) window.history.replaceState(null, "", window.location.pathname);
+    // A shared bok opens in the feed, so the address it leaves is the feed's.
+    if (shared || sharedAuthor || sharedReader || referralToken || settingsSection || ownCabinet || params.has("link")) window.history.replaceState(null, "", shared && homeSurfaceFromPath(window.location.pathname) === "home" ? feedPath : window.location.pathname);
 
     // The filter has to be in place before the first feed request, or the
     // reader's first page is unfiltered and then changes under them.
@@ -998,8 +1030,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     const seriesTimer = window.setTimeout(() => {
       setSeriesHeard(readHeardSeries());
       refreshSeriesContext();
-      if (initialView === "series") rememberSeenSeries(seriesStoryIds());
-      else setSeriesIsNew(hasUnseenSeries(seriesStoryIds(), readSeenSeries()));
+      if (initialView !== "feed") rememberSeenSeries(seriesStoryIds());
     }, 0);
 
     loadFeed()
@@ -1654,14 +1685,14 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     onComments: () => setCommentOpen(true),
     onInteract: () => { readingClock.current.hold(); setReadingPhase("finale"); },
     nextBok: nextBok ? { id: nextBok.id, title: nextBok.title, authorName: nextBok.authorName, artwork: getBokArtwork(nextBok) } : undefined,
-    nextLabel: formatFromSeries.current ? t("Back to Series", "Вернуться к сериям") : t("Find more boks", "Найти ещё боки"),
+    nextLabel: formatFromSeries.current ? backToSurfaceLabel(homeSurface) : t("Find more boks", "Найти ещё боки"),
     onNext: () => {
       flushAftertaste();
       setCinemaOpen(false); setPoem(null); setFormatPlaying(false);
       if (formatFromSeries.current) {
         if (nextSeriesPiece && seriesAsText.current) void openSeriesText(nextSeriesPiece);
         else if (nextSeriesPiece) void openSeriesPiece(nextSeriesPiece, true);
-        else { recordReadingOutcome("button"); openSeries(); }
+        else { recordReadingOutcome("button"); openHome(homeSurface); }
         return;
       }
       void nextStory("button");
@@ -1915,11 +1946,19 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStoryId]);
 
+  /** A piece chosen to be read on a home page opens at its text when it arrives. */
+  useEffect(() => {
+    const waiting = pendingTextOpen.current;
+    if (!waiting || currentStoryId !== waiting) return;
+    pendingTextOpen.current = null;
+    showText(true);
+  }, [currentStoryId]);
+
   /** Moving on in the feed takes the bok's own address off the bar. */
   useEffect(() => {
     if (!addressedBok.current || currentStoryId === addressedBok.current) return;
     addressedBok.current = null;
-    if (isBokPath(window.location.pathname) && !authorOpenRef.current) window.history.replaceState(null, "", "/");
+    if (isBokPath(window.location.pathname) && !authorOpenRef.current) window.history.replaceState(null, "", feedPath);
   }, [currentStoryId]);
 
   /** Moving off a boks the reader chose ends its `entry` tag. */
@@ -1946,9 +1985,9 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       flushAftertasteRef.current();
       setCinemaOpen(false); setPoem(null); setFormatPlaying(false);
       setCommentOpen(false); setShareOpen(false); setBokMenuOpen(false);
-      const onShelf = isSeriesPath(window.location.pathname);
-      setSeriesOpen(onShelf);
-      if (onShelf) refreshSeriesContext();
+      const surface = homeSurfaceFromPath(window.location.pathname);
+      setSeriesOpen(surface !== null);
+      if (surface) { setHomeSurface(surface); refreshSeriesContext(); }
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -2461,17 +2500,22 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     setSeriesOpening(null);
   }
 
-  function openSeries() {
+  /**
+   * One of the pages over the feed: home, search, premieres or authors. Each
+   * has its own address, pushed, so Back steps through them as through pages.
+   */
+  function openHome(surface: HomeSurface = "home") {
     flushAftertaste();
     refreshSeriesContext();
     rememberSeenSeries(seriesStoryIds());
-    setSeriesIsNew(false);
     setCommentOpen(false);
     setBokMenuOpen(false);
     setAuthorSheet(null);
+    setSearchOpen(false);
     setSeriesOpen(true);
-    if (!isSeriesPath(window.location.pathname)) {
-      window.history.pushState({ boksView: "series" }, "", "/series");
+    setHomeSurface(surface);
+    if (homeSurfaceFromPath(window.location.pathname) !== surface) {
+      window.history.pushState({ boksView: "home" }, "", homeSurfacePath(surface));
     }
   }
 
@@ -2483,14 +2527,11 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       setFormatLoading(false); setSeriesOpening(null); setOpenIssue(null);
     }
     setSeriesOpen(false);
-    if (isSeriesPath(window.location.pathname)) {
-      // Back to where the shelf was opened from, when it was opened here;
-      // a page that landed on /series has nothing behind it to go back to.
-      // Read text stays in this reader instance. Traversing history lets the
-      // app router remount it, discarding the chosen bok and its audio place.
-      if (!clearSeriesOrigin) window.history.replaceState(null, "", "/");
-      else if (window.history.state?.boksView === "series") window.history.back();
-      else window.history.replaceState(null, "", "/");
+    // The feed is a page of its own (`/feed`): Back returns to the page it
+    // was opened from. Text read from a Series stays in this reader instance;
+    // the pushed entry is the app's own, so nothing remounts.
+    if (homeSurfaceFromPath(window.location.pathname) !== null) {
+      window.history.pushState({ boksView: "feed" }, "", feedPath);
     }
   }
 
@@ -2500,13 +2541,13 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     if (found) seriesAsText.current = true;
   }
 
-  async function openSeriesPiece(piece: SeriesPiece, continueSequence = false) {
+  async function openSeriesPiece(piece: SeriesPiece, continueSequence = false, sequence?: SeriesPiece[]) {
     if (seriesOpening) return;
-    const shelfScroll = document.querySelector(".series__scroll");
+    const shelfScroll = document.querySelector(".bx-surface__scroll");
     if (shelfScroll) seriesScrollOnOpen.current = shelfScroll.scrollTop;
     // Heard marks may reorder the live shelf at an ending. Keep the actual
     // order chosen when this Series reading started, without wrapping.
-    if (!continueSequence) setSeriesSequence(publishedSeriesPieces);
+    if (!continueSequence) setSeriesSequence(sequence ?? publishedSeriesPieces);
     formatFromSeries.current = true;
     if (currentStoryId === piece.storyId) {
       entryRef.current = { storyId: piece.storyId, entry: "series", arrived: true };
@@ -2526,6 +2567,32 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     }
   }
 
+
+  /**
+   * A Series piece chosen on a home page: listened to as the Series, or read
+   * as text in the feed, from its first line. Either way it carries the
+   * `series` entry and continues through the row it was chosen from.
+   */
+  async function openHomePiece(piece: SeriesPiece, mode: OpenMode, sequence: SeriesPiece[]) {
+    if (mode === "listen") { void openSeriesPiece(piece, false, sequence); return; }
+    if (seriesOpening) return;
+    setSeriesSequence(sequence);
+    setSeriesOpening(piece.storyId);
+    const found = await openReadBoks(piece.storyId, "series");
+    setSeriesOpening(null);
+    if (!found) return;
+    seriesAsText.current = true;
+    pendingTextOpen.current = piece.storyId;
+    openFeed(false);
+    addressBok(piece.storyId);
+    if (currentStoryId === piece.storyId) { pendingTextOpen.current = null; showText(true); }
+  }
+
+  /** A bok found by search that is not a Series piece: in the feed, as a shared link opens it. */
+  function openSearchBok(bokId: string) {
+    openFeed();
+    void openReadBoks(bokId, "search");
+  }
 
   function measureText() {
     const viewport = storyScroll.current;
@@ -2557,7 +2624,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       if (request !== formatRequest.current) return;
       if (seriesOpen && currentStoryId) {
         // A directly opened shelf may have remounted when the bok arrived.
-        const shelfScroll = document.querySelector(".series__scroll");
+        const shelfScroll = document.querySelector(".bx-surface__scroll");
         if (shelfScroll) shelfScroll.scrollTop = seriesScrollOnOpen.current;
         shelfScroll?.querySelector<HTMLButtonElement>(`[data-series-bok-id="${CSS.escape(currentStoryId)}"]`)?.focus({ preventScroll: true });
       } else {
@@ -2570,6 +2637,10 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     closeFormatOpening();
     setCinemaOpen(false); setPoem(null); setFormatPlaying(false);
     if (seriesOpen) openFeed(false);
+    showText(fromStart);
+  }
+  /** Scrolls the bok on screen to its text and starts the reading phase. */
+  function showText(fromStart = false) {
     requestAnimationFrame(() => {
       const viewport = storyScroll.current;
       const body = textRegion.current;
@@ -2804,14 +2875,6 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     return signal.aborted ? true : matches > 0;
   }
 
-  /** The magnifier: find an author by name, over the bok, without leaving it. */
-  function openAuthorSearch() {
-    setCommentOpen(false);
-    setBokMenuOpen(false);
-    setSearchOpen(true);
-    revealReaderChrome(0);
-  }
-
   function openSearchResult(result: AuthorSearchResult) {
     if (result.target.kind === "byline") openAuthor(result.target.accountHandle, result.target.byline);
     else openAuthor(result.target.handle);
@@ -2938,7 +3001,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     if (how === "back" && takeReturnToAuthorLanding(closing)) { window.history.back(); return; }
     const state = window.history.state as { boksView?: string; landed?: boolean } | null;
     if (how === "back" && state?.boksView === "author" && !state.landed) { window.history.back(); return; }
-    const base = isSeriesPath(window.location.pathname) || seriesOpen ? "/series" : "/";
+    const base = seriesOpen ? homeSurfacePath(homeSurface) : feedPath;
     window.history.replaceState(null, "", base);
   }
 
@@ -2946,7 +3009,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   function addressBok(storyId: string) {
     addressedBok.current = storyId;
     void loadBokSlug(storyId).then((slug) => {
-      if (addressedBok.current !== storyId || authorOpenRef.current || isSeriesPath(window.location.pathname)) return;
+      if (addressedBok.current !== storyId || authorOpenRef.current || homeSurfaceFromPath(window.location.pathname) !== null) return;
       window.history.replaceState({ boksView: "bok" }, "", bokPath(slug ?? storyId));
     });
   }
@@ -3496,7 +3559,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           } : undefined}
           onReadingLanguagesChanged={adoptReadingLanguages}
           onOpenFeed={() => { setAuthPanelOpen(false); openFeed(); }}
-          onOpenSeries={() => { setAuthPanelOpen(false); openSeries(); }}
+          onOpenSearch={() => { setAuthPanelOpen(false); openHome("search"); }}
+          onOpenHome={() => { setAuthPanelOpen(false); openHome("home"); }}
           onOpenIntroduction={isSupabaseReader ? () => { setAuthPanelOpen(false); setOnboardingOpen(true); } : undefined}
           onOpenProfile={isSupabaseReader ? openReaderProfile : undefined}
           onReaderProfileSaved={adoptReaderProfile}
@@ -3593,6 +3657,42 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     </ReaderSheet>
   );
 
+  /** The four sections (Лента, Поиск, Главная, Вы): a bar on a phone, a column on a computer. */
+  /**
+   * The sections stay drawn under an open panel, so the page beside them does
+   * not move; there they cannot be used (from 1024 px) or are hidden (phone).
+   */
+  function readerNav(active: "feed" | "search" | "home", className = "") {
+    return (
+      <ReaderNav
+        className={className}
+        inert={readerOverlayOpen}
+        active={active}
+        onFeed={() => { if (seriesOpen) openFeed(); }}
+        onSearch={() => openHome("search")}
+        onHome={() => openHome("home")}
+        onYou={() => openAccount("manual")}
+        youHasNews={profileWaiting}
+      />
+    );
+  }
+  const homeSurfaceView = seriesContext && (
+    <HomeSurfaceView
+      surface={homeSurface}
+      heard={seriesHeard}
+      focusCollection={seriesCollection}
+      openingStoryId={seriesOpening}
+      signedIn={hasSignedInAccount}
+      onPiecesChanged={setPublishedSeriesPieces}
+      onOpenPiece={(piece, mode, sequence) => void openHomePiece(piece, mode, sequence)}
+      onOpenBok={openSearchBok}
+      onOpenAuthor={(handle, name) => openAuthor(handle, name)}
+      onNavigate={openHome}
+      inert={readerOverlayOpen || formatOnScreen}
+      nav={!formatOnScreen && readerNav(homeSurface === "search" ? "search" : "home")}
+    />
+  );
+
   const authorPanel = authorSheet && (
     <AuthorSheet
       key={`${authorSheet.handle}|${authorSheet.authorName ?? ""}|${authorSheet.follow ? "follow" : ""}`}
@@ -3633,25 +3733,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     // sees it while the feed is still on its way, or if it never arrives.
     return (
       <main className="reader-shell reader-v44 reader-viewport reader-shell--focus overflow-hidden text-[var(--foreground)]">
-        <div style={{ display: "contents" }} inert={readerOverlayOpen || formatOnScreen}><SeriesView
-          readerLanguages={seriesContext.readerLanguages}
-          focusCollection={seriesCollection}
-          onOpenAuthor={(handle, name) => openAuthor(handle, name)}
-          onPiecesChanged={setPublishedSeriesPieces}
-          heard={seriesHeard}
-          openingStoryId={seriesOpening}
-          onOpenPiece={(piece) => void openSeriesPiece(piece)}
-          onOpenSearch={openAuthorSearch}
-          onOpenLanguages={() => openAccount("manual", "general", "languages")}
-        /></div>
-        {!readerOverlayOpen && <ReaderTabs
-          className="reader-tabs--pinned"
-          active="series"
-          seriesIsNew={false}
-          onFeed={openFeed}
-          onSeries={openSeries}
-          onYou={() => openAccount("manual")} youHasNews={profileWaiting}
-        />}
+        {homeSurfaceView}
         {searchPanel}
         {authorPanel}
         {accountPanel}
@@ -3679,7 +3761,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
             onRetry={() => void retryFeed()}
           />
         </div>
-        {!readerOverlayOpen && <ReaderTabs className="reader-tabs--pinned" active="feed" seriesIsNew={seriesIsNew} onFeed={openFeed} onSeries={openSeries} onYou={() => openAccount("manual")} youHasNews={profileWaiting} />}
+        {readerNav("feed", "bx-nav--feed")}
         {searchPanel}
         {authorPanel}
         {accountPanel}
@@ -3708,21 +3790,36 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
         onPointerUp={onReaderPointerUp}
         onPointerCancel={onReaderPointerCancel}
       >
+        {/* The sections first, as on screen: Tab reaches them before the bok. */}
+        {seriesContext && !seriesOpen && !formatOnScreen && readerNav("feed", "bx-nav--feed reader-ui")}
         <article
           className="reader-card relative grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--reader)]"
           inert={readerInteractionBlocked ? true : undefined}
         >
           <header className="reader-topbar z-10 flex items-center justify-between px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 sm:pt-6">
-            <button
-              className="reader-account-trigger reader-ui"
-              // On the cover the magnifier (find an author); settings live in You.
-              onClick={() => readingPhase === "cover" ? openAuthorSearch() : storyScroll.current?.scrollTo({ top: 0, behavior: "smooth" })}
-              aria-label={readingPhase === "cover" ? searchWords.title : t("Back to cover", "К обложке")}
-              aria-haspopup={readingPhase === "cover" ? "dialog" : undefined}
-            >
-              {readingPhase === "cover" ? <ReaderSearchIcon size={23} /> : <ReaderBackIcon className="size-5" />}
-            </button>
-            <span className="reader-topbar__mark"><BoksLogo seasonal={readingPhase === "cover"} /></span>
+            {readingPhase === "cover" ? (
+              // Search, once here, is one of the sections now; the place stays, so the menu keeps its side.
+              <span className="reader-topbar__spacer size-11" aria-hidden="true" />
+            ) : (
+              <button className="reader-account-trigger reader-ui" onClick={() => storyScroll.current?.scrollTo({ top: 0, behavior: "smooth" })} aria-label={t("Back to cover", "К обложке")}>
+                <ReaderBackIcon className="size-5" />
+              </button>
+            )}
+            {readingPhase === "cover" ? (
+              // On the cover the wordmark, where it always stood, leads home.
+              <a
+                className="reader-topbar__mark reader-home-link"
+                href={homeSurfacePath("home")}
+                aria-label={coverWords.home}
+                onClick={(event) => {
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  openHome("home");
+                }}
+              >
+                <BoksLogo seasonal />
+              </a>
+            ) : <span className="reader-topbar__mark"><BoksLogo seasonal={false} /></span>}
             <div className="reader-topbar__tools reader-ui">
               {readingPhase !== "cover" && <button type="button" aria-label={t("Text settings", "Настройки текста")} onClick={() => openAccount("manual", "general", "typography")}><ReaderTypeIcon size={23} /></button>}
             <button type="button" className="reader-more reader-ui" onClick={openBokMenu} aria-label={t("More about this bok", "Об этом боке")}>
@@ -3746,11 +3843,16 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           >
             <div className="reader-cover" ref={coverRef}>
               <header className="reader-cover__desktop-bar">
-                <button type="button" className="reader-search-trigger" onClick={openAuthorSearch} aria-label={searchWords.title} aria-haspopup="dialog"><ReaderSearchIcon size={23} /></button>
-                <BoksLogo seasonal />
+                {/* Search's place, now in the sections: the wordmark stays in the middle. */}
+                <span className="size-11 shrink-0" aria-hidden="true" />
+                <a className="reader-home-link" href={homeSurfacePath("home")} aria-label={coverWords.home} onClick={(event) => {
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  openHome("home");
+                }}><BoksLogo seasonal /></a>
                 <button type="button" onClick={openBokMenu} aria-label={t("More about this bok", "Об этом боке")}><ReaderMoreIcon size={23} /></button>
               </header>
-              {getBokArtwork(currentStory) ? <CoverArtwork bokId={currentStory.id} artwork={getBokArtwork(currentStory)!} active={!readerInteractionBlocked && storyTransition.phase === "idle"} /> : <span className="reader-cover__letter" aria-hidden="true">{currentStory.title.charAt(0)}</span>}
+              {getBokArtwork(currentStory) ? <CoverArtwork bokId={currentStory.id} artwork={getBokArtwork(currentStory)!} active={!readerInteractionBlocked && storyTransition.phase === "idle"} later={seriesOpen} /> : <span className="reader-cover__letter" aria-hidden="true">{currentStory.title.charAt(0)}</span>}
               <CoverHeading artwork={getBokArtwork(currentStory)}>
                 <h1>{currentStory.title}</h1>
                 <button type="button" className="reader-cover__byline" onClick={() => openAuthor(currentStory.authorHandle, currentStory.authorName)} disabled={!currentStory.authorHandle}>{currentAuthorLabel}</button>
@@ -3829,31 +3931,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           <button type="button" className="reader-next-arrow" onClick={(event) => { releaseFocus(event); nextStory("button"); }}>{t("Next bok", "Следующий бок")}</button>
         </nav>
 
-        {seriesOpen && seriesContext && (
-          <div style={{ display: "contents" }} inert={readerOverlayOpen || formatOnScreen}><SeriesView
-            readerLanguages={seriesContext.readerLanguages}
-          focusCollection={seriesCollection}
-          onOpenAuthor={(handle, name) => openAuthor(handle, name)}
-            onPiecesChanged={setPublishedSeriesPieces}
-            heard={seriesHeard}
-            openingStoryId={seriesOpening}
-            onOpenPiece={(piece) => void openSeriesPiece(piece)}
-            onOpenSearch={openAuthorSearch}
-          onOpenLanguages={() => openAccount("manual", "general", "languages")}
-          /></div>
-        )}
-        {seriesContext && !readerOverlayOpen && !formatOnScreen && (
-          <ReaderTabs
-            // In the feed the tabs are part of the reader's controls and leave
-            // with them; on the shelf they stay.
-            className={seriesOpen ? "reader-tabs--pinned" : "reader-ui"}
-            active={seriesOpen ? "series" : "feed"}
-              seriesIsNew={seriesIsNew}
-            onFeed={openFeed}
-            onSeries={openSeries}
-            onYou={() => openAccount("manual")} youHasNews={profileWaiting}
-          />
-        )}
+        {seriesOpen && seriesContext && homeSurfaceView}
 
         {passageSelection.selection && !readerInteractionBlocked && (
           <SelectionMenu selection={passageSelection.selection} onShareWorld={(text) => sendSelectedLine(text, "world")} onSend={(text) => sendSelectedLine(text, "link")} onSave={(text) => void saveSelectedLine(text)} />

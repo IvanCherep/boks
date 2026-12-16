@@ -1,5 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { authorFromPath, authorPath, bokPath, isBokPath } from "@/lib/boks/reader-address";
+import { authorFromPath, authorPath, bokPath, feedPath, homeSurfaceFromPath, homeSurfacePath, isBokPath } from "@/lib/boks/reader-address";
+
+describe("the reader's sections", () => {
+  it("opens the home page at / and at the shelf's old addresses", () => {
+    expect(homeSurfaceFromPath("/")).toBe("home");
+    expect(homeSurfaceFromPath("/series")).toBe("home");
+    expect(homeSurfaceFromPath("/series/")).toBe("home");
+    expect(homeSurfaceFromPath("/series/classics")).toBe("home");
+  });
+
+  it("knows search, premieres, authors and the classics, and nothing else", () => {
+    expect(homeSurfaceFromPath("/search")).toBe("search");
+    expect(homeSurfaceFromPath("/premieres")).toBe("premieres");
+    expect(homeSurfaceFromPath("/authors/")).toBe("authors");
+    // The classic poets; their landing, `/classics`, is a page of its own.
+    expect(homeSurfaceFromPath("/authors/classics")).toBe("classics");
+    expect(homeSurfaceFromPath("/classics")).toBeNull();
+    expect(homeSurfaceFromPath("/authors/blok")).toBeNull();
+    expect(homeSurfaceFromPath(feedPath)).toBeNull();
+    expect(homeSurfaceFromPath("/b/kosa-prokhorov")).toBeNull();
+    expect(homeSurfaceFromPath("/@prokhorov")).toBeNull();
+    expect(homeSurfaceFromPath("/author")).toBeNull();
+  });
+
+  it("gives each section one address", () => {
+    expect(homeSurfacePath("home")).toBe("/");
+    expect(homeSurfacePath("search")).toBe("/search");
+    for (const surface of ["home", "search", "premieres", "authors", "classics"] as const) expect(homeSurfaceFromPath(homeSurfacePath(surface))).toBe(surface);
+  });
+});
 
 describe("the address while reading", () => {
   it("names an author as /@handle and reads it back", () => {

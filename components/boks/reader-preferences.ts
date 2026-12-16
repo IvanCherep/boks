@@ -10,15 +10,31 @@ const defaults: ReaderPreferences = { locale: "en", textScale: 1, lineHeight: 1.
 let cachedRaw: string | null | undefined;
 let cachedPreferences = defaults;
 
+/**
+ * The ranges of the reading settings (redesign v130): text 80-140 %, line
+ * spacing 130-210 %, both by 5 %. Every value the earlier controls saved
+ * (85-135 % by tens; 1.5, 1.65, 2.1) lies inside and on the grid.
+ */
+export const readingRanges = {
+  textScale: { min: 0.8, max: 1.4, step: 0.05, initial: 1 },
+  lineHeight: { min: 1.3, max: 2.1, step: 0.05, initial: 1.65 },
+} as const;
+
+/** A setting moved to its range and onto the 5 % grid, without floating-point dust. */
+export function readingValue(key: keyof typeof readingRanges, value: unknown): number {
+  const { min, max, step, initial } = readingRanges[key];
+  if (typeof value !== "number" || !Number.isFinite(value)) return initial;
+  const steps = Math.round(1 / step);
+  return Math.round(Math.max(min, Math.min(max, value)) * steps) / steps;
+}
+
 /** Device preferences only; these never change the languages offered by the feed. */
 export function parseReaderPreferences(value: unknown): ReaderPreferences {
   const input = value && typeof value === "object" ? value as Partial<ReaderPreferences> : {};
   return {
     locale: input.locale === "ru" ? "ru" : "en",
-    textScale: typeof input.textScale === "number" && Number.isFinite(input.textScale)
-      ? Math.max(0.85, Math.min(1.35, input.textScale)) : 1,
-    lineHeight: typeof input.lineHeight === "number" && Number.isFinite(input.lineHeight)
-      ? Math.max(1.5, Math.min(2.1, input.lineHeight)) : 1.65,
+    textScale: readingValue("textScale", input.textScale),
+    lineHeight: readingValue("lineHeight", input.lineHeight),
   };
 }
 

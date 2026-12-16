@@ -1,7 +1,7 @@
 # Where boks Stands
 
 The standing summary: what is live, what is not, and what is known to be open,
-newest first. A new session reads this after `CONTEXT.md`. Updated 2026-11-16.
+newest first. A new session reads this after `CONTEXT.md`. Updated 2026-12-16.
 
 > **⚠️ Since 2026-11-07 production is our own server, not Cloudflare/Supabase Cloud.** Release only with
 > `npm run deploy` (no downtime), migrations with `bash deploy/migrate.sh`, rollback with
@@ -14,6 +14,20 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 ---
 
 ## Live, every study switched off
+
+**Reader redesign, phase 1: a home page (2026-12-16).** The designer's reader
+v130 (Boks-Reader-Design-v130): `/` is now Главная, a page of shelves (the
+boks2027 «Зебра Е» banner, premieres, the authors' shelves in the Studio order
+with new authors at the bottom as they came, the classics' recordings with a
+link to the /classics landing, the classics' portraits), and the feed moved to
+`/feed` with every old feed address still opening it. Sections, in order:
+Лента, Поиск, Главная, Вы (a bar at the bottom on a phone, a sidebar on a
+computer that can be expanded and remembers it). New pages: `/search` (authors
+with portraits and a search over boks, `search_boks` RPC, migration
+20261216120000), `/premieres`, `/authors`, `/authors/classics` (the classics'
+portraits, the «Классики» card in search). The feed, Series, author pages and
+the cabinet are as before. ADR 0019 has the addresses and why. Phase 2 is the
+author's визитка (`/@handle/card`), phase 3 the author cabinet.
 
 **Book link previews move (2026-12-13).** A book's link preview plays the
 boks curtain, the same 85 phases and timing as a bok's, over the book's own

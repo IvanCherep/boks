@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { ThemeSetting } from "./theme-setting";
 import { ReaderPreferenceControls } from "./reader-preference-controls";
 import { useReaderPreferences } from "./reader-preferences";
-import { ReaderTabs } from "./series/series-view";
+import { ReaderNav } from "./home/reader-nav";
 import { supportedReadingLanguages } from "./reading-languages";
 import { FeedbackForm } from "./feedback-form";
 import { readFeedbackState } from "./feedback";
@@ -57,13 +57,13 @@ export type YouSection = "home" | "typography" | "languages" | "feedback" | "let
 type Page = "home" | "notifications" | "app-language" | "typography" | "languages" | "appearance" | "handle" | "following" | "delete" | "feedback" | "feedback-sent" | "about" | "letters" | "saved" | "game" | "days";
 
 /** Presentation only: the parent retains every account and language controller. */
-export function YouSettings({ user, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSeries, onIntroduction, initialSection, daily, below, onOpenProfile, onReaderProfileSaved }: {
+export function YouSettings({ user, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSearch, onHome, onIntroduction, initialSection, daily, below, onOpenProfile, onReaderProfileSaved }: {
   user: BoksUserContext | null; busy: boolean; handle: string; setHandle: (value: string) => void;
   languages: string[]; saveLanguages: (languages: string[]) => Promise<void>; saveHandle: () => Promise<void>;
   follows: FollowedAuthor[]; unfollowing: string | null; unfollow: (id: string) => Promise<void>;
   deleteConfirmation: string; setDeleteConfirmation: (value: string) => void; deleteError: string; deleteAccount: () => Promise<void>;
   signOut: () => Promise<void>; onSignIn: () => void; onClose: () => void;
-  onFeed?: () => void; onSeries?: () => void;
+  onFeed?: () => void; onSearch?: () => void; onHome?: () => void;
   /** The reader introduction again: languages, form, favourite classics. */
   onIntroduction?: () => void;
   initialSection?: YouSection;
@@ -193,7 +193,7 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
       {below}
       <div className="you-utility-links"><button type="button" onClick={() => setPage("feedback")}>{t("Feedback", "Обратная связь")}</button><button type="button" onClick={() => setPage("about")}>{t("About boks", "О boks")}</button><button type="button" onClick={user ? () => void signOut() : onClose} disabled={busy}>{user ? t("Sign out", "Выйти") : t("Keep reading", "Читать дальше")}</button></div>
       {user && <>{user.role === "admin" && <div className="you-surface-links"><a href="/admin">{t("Admin", "Админка")}<ArrowUpRight /></a></div>}{user.role !== "admin" && <button className="you-danger-link" type="button" onClick={() => setPage("delete")}>{t("Delete account", "Удалить аккаунт")}</button>}</>}
-      {onFeed && onSeries && <ReaderTabs className="you-tabs" active="you" seriesIsNew={false} onFeed={onFeed} onSeries={onSeries} onYou={() => contentRef.current?.closest(".social-page")?.scrollTo({ top: 0, behavior: "smooth" })} />}
+      {onFeed && onSearch && onHome && <ReaderNav variant="bar" className="you-tabs" active="you" onFeed={onFeed} onSearch={onSearch} onHome={onHome} onYou={() => contentRef.current?.closest(".social-page")?.scrollTo({ top: 0, behavior: "smooth" })} />}
     </>}
     {page === "notifications" && user && !user.isAnonymous && <><h1 className="social-display">{notificationWords.heading}</h1><NotificationSettings email={user.email} />{backToReading}</>}
     {page === "notifications" && (!user || user.isAnonymous) && <><h1 className="social-display">{notificationWords.heading}</h1><p className="social-muted">{notificationWords.signIn}</p><Button className="you-wide-button" onClick={onSignIn}>{t("Create an account or sign in", "Создать аккаунт или войти")}</Button></>}

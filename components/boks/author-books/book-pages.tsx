@@ -22,6 +22,7 @@ import {
   type BookWork,
 } from "@/lib/boks/author-books/model";
 import { promoArt, promoFor, type BookPromo } from "@/lib/boks/author-books/promo";
+import { copyText } from "@/lib/boks/copy-text";
 import { forgetStageOpen, rememberStageOpen } from "@/lib/boks/author-books/stage-return";
 import { booksShareUrl, russianShareUrl } from "@/lib/boks/share-link";
 import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
@@ -245,32 +246,6 @@ function Cover({ book, title, w, eager = false, shown = "shelf" }: { book: BookC
 }
 
 // ------------------------------------------------------------------ one book
-
-/** The clipboard, else the old copy command (an http page, an older Safari). False when neither worked. */
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const focused = document.activeElement as HTMLElement | null;
-    const field = document.createElement("textarea");
-    field.readOnly = true;
-    // 16px: iOS zooms into a smaller field.
-    field.style.cssText = "font-size:16px;position:fixed;left:0;top:0;opacity:0";
-    field.value = text;
-    document.body.appendChild(field);
-    field.select();
-    field.setSelectionRange(0, text.length);
-    try {
-      return document.execCommand("copy");
-    } catch {
-      return false;
-    } finally {
-      field.remove();
-      focused?.focus({ preventScroll: true });
-    }
-  }
-}
 
 /**
  * The shop's promo code under the buy button (`promo.ts`): the discount, its

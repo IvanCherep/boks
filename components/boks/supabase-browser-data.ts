@@ -579,6 +579,47 @@ export async function searchBoksAuthors(query: string, options: { signal: AbortS
   return toAuthorSearchPage(result.data);
 }
 
+/** A bok found by its title, its author or a line of its text (`search_boks`). */
+export type BokSearchResult = {
+  id: string;
+  slug: string | null;
+  title: string;
+  authorName: string;
+  authorHandle: string | null;
+  coverVersion: number | null;
+  /** The words around the match when only the text matched; else null. */
+  line: string | null;
+};
+
+/**
+ * One page of boks for the Search page: published boks only, at most 30, cut
+ * by the server. Guests ask with their anonymous session.
+ */
+export async function searchBoks(query: string, options: { signal: AbortSignal; limit: number }): Promise<{ results: BokSearchResult[]; hasMore: boolean }> {
+  if (!supabase) throw new Error("Search is not configured.");
+  const result = await supabase
+    .rpc("search_boks", { p_query: query, p_limit: options.limit })
+    .abortSignal(options.signal);
+  if (result.error) throw result.error;
+  const data = (result.data ?? {}) as { results?: unknown; hasMore?: unknown };
+  const rows = Array.isArray(data.results) ? data.results : [];
+  const results = rows.flatMap((row): BokSearchResult[] => {
+    if (!row || typeof row !== "object") return [];
+    const item = row as Record<string, unknown>;
+    if (typeof item.id !== "string" || typeof item.title !== "string") return [];
+    return [{
+      id: item.id,
+      slug: typeof item.slug === "string" ? item.slug : null,
+      title: item.title,
+      authorName: typeof item.authorName === "string" ? item.authorName : "",
+      authorHandle: typeof item.authorHandle === "string" ? item.authorHandle : null,
+      coverVersion: typeof item.coverVersion === "number" ? item.coverVersion : null,
+      line: typeof item.line === "string" && item.line ? item.line : null,
+    }];
+  });
+  return { results, hasMore: data.hasMore === true };
+}
+
 /**
  * The candidate set the admin lab's divergence check ranks.
  *
