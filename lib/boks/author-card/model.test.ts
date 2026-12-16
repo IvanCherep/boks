@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  cardImageLanguage,
+  cardImagePath,
   authorCardFrom,
   cardCoverPath,
   cardMaterialsPath,
@@ -123,5 +125,11 @@ describe("pasted lists of links", () => {
     expect(item).toMatchObject({ date: "2026-03-12", title: "Интервью о книге", destination: "material" });
     const [bare] = parseLinkList("2026-03-12 https://example.org/b");
     expect(bare.date).toBe("2026-03-12");
+  });
+  it("puts the link picture's language in its one parameter", () => {
+    expect(cardImagePath("@prokhorov", "abc", "en")).toBe("/a/prokhorov/card/card.jpg?v=abc-en");
+    expect(cardImageLanguage(new URLSearchParams("v=abc-en"))).toBe("en");
+    expect(cardImageLanguage(new URLSearchParams("v=abc-ru"))).toBe("ru");
+    expect(cardImageLanguage(new URLSearchParams("v=abc&l=en"))).toBe("en");
   });
 });

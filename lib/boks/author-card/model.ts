@@ -140,9 +140,19 @@ export const cardCoverPath = (material: Pick<CardMaterial, "id" | "cover">) =>
   material.cover && uuid.test(material.id) ? `/card-covers/${material.id}?v=${material.cover}` : null;
 /** Bump with any change to how the link picture is drawn (`card-image.tsx`): part of its address, so messengers fetch it again. */
 export const cardImageTemplate = "card-3";
-/** The card's link picture (`card-image.tsx`), 1200 x 630, in the page's language; served by the app itself (the `/@` address has no files). */
+/**
+ * The card's link picture (`card-image.tsx`), 1200 x 630, in the page's
+ * language; served by the app itself (the `/@` address has no files). One
+ * parameter, `v=<key>-<language>`: the link-preview worker escapes an `&` in
+ * og:image a second time.
+ */
 export const cardImagePath = (handle: string, key: string, language: "ru" | "en") =>
-  `/a/${bare(handle)}/card/card.jpg?v=${encodeURIComponent(key)}&l=${language}`;
+  `/a/${bare(handle)}/card/card.jpg?v=${encodeURIComponent(`${key}-${language}`)}`;
+
+/** The language a link picture's address asks for (`cardImagePath`; `l=en` from the first release too). */
+export function cardImageLanguage(search: URLSearchParams): "ru" | "en" {
+  return search.get("l") === "en" || (search.get("v") ?? "").endsWith("-en") ? "en" : "ru";
+}
 
 /** What the card page prints under the name: the author page's address, without the scheme. */
 export const cardAddress = (handle: string) => `tryboks.com/@${handle.replace(/^@+/, "")}`;

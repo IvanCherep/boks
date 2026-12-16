@@ -1,16 +1,17 @@
 import { loadAuthorCard } from "@/lib/boks/author-card/load";
 import { cardImage } from "@/lib/boks/author-card/card-image";
+import { cardImageLanguage } from "@/lib/boks/author-card/model";
 import { authorNameIn } from "@/lib/i18n/latin-name";
 import { cardWords } from "@/components/boks/author-card/words";
 
 export const dynamic = "force-dynamic";
 
-/** A визитка's link picture, 1200x630 JPEG (`lib/boks/author-card/card-image.tsx`), in the page's language (`?l=`). */
+/** A визитка's link picture, 1200x630 JPEG (`lib/boks/author-card/card-image.tsx`), in the page's language (`cardImagePath`). */
 export async function GET(request: Request, { params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const card = await loadAuthorCard(String(handle));
   if (!card) return new Response("Not found", { status: 404, headers: { "Cache-Control": "public, max-age=60" } });
-  const language = new URL(request.url).searchParams.get("l") === "en" ? "en" : "ru";
+  const language = cardImageLanguage(new URL(request.url).searchParams);
   try {
     const bytes = await cardImage(
       { name: card.name ? authorNameIn(language, card.name) : `@${card.handle}`, handle: card.handle, role: cardWords[language].role },
