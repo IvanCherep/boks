@@ -54,6 +54,8 @@
 :is(.bx-surface, .bx-nav, .bx-choice) :is(a, button) { -webkit-tap-highlight-color: transparent; }
 .bx-muted { color: var(--bx-muted); font-size: 15px; }
 .bx-home__brand { display: none; }
+/* The theme button draws both states; the page's theme shows one (theme-button.tsx). */
+:root:not([data-theme="dark"]) .bx-theme--to-light, :root[data-theme="dark"] .bx-theme--to-dark { display: none; }
 
 .bx-status { display: grid; justify-items: start; gap: 12px; padding: 24px 0; color: var(--bx-muted); }
 .bx-status__pulse { width: 120px; height: 8px; border-radius: 4px; background: var(--bx-raised); animation: bx-pulse 1.2s ease-in-out infinite alternate; }
@@ -406,7 +408,7 @@ html:has(.bx-choice[open]) { overflow: hidden; }
 
 /* ------------------------------------------------- the four sections */
 
-.bx-nav__brand, .bx-nav__toggle { display: none; }
+.bx-nav__brand, .bx-nav__toggle, .bx-nav__theme { display: none; }
 .bx-nav__tabs {
   position: fixed; z-index: 28; bottom: var(--bx-tab-offset); inset-inline: 0; margin: auto;
   width: min(486px, calc(100vw - 18px)); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; padding: 5px;
@@ -496,7 +498,7 @@ body:has(.poem, .cinema) .bx-nav { display: none; }
   .reader-v44.reader-phase--cover:has(.reader-cover__art) .bx-nav.reader-ui .bx-nav__tabs { background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .reader-v44.reader-phase--cover:has(.reader-cover__art) .bx-nav.reader-ui .bx-nav__tab { color: var(--bx-muted); }
   .reader-v44.reader-phase--cover:has(.reader-cover__art) .bx-nav.reader-ui .bx-nav__tab[aria-current] { color: var(--bx-paper); background: var(--bx-raised); }
-  .bx-nav__tab, .bx-nav__toggle {
+  .bx-nav__tab, .bx-nav__toggle, .bx-nav__theme {
     position: relative; display: flex; flex-flow: row nowrap; align-items: center; justify-content: flex-start;
     width: 100%; height: 48px; min-height: 48px; gap: 13px; padding: 0 13px;
     border: 0; background: none; color: var(--bx-muted); white-space: nowrap; text-align: left;
@@ -504,9 +506,11 @@ body:has(.poem, .cinema) .bx-nav { display: none; }
   }
   .bx-nav__tab[aria-current] { font-weight: 400; }
   .bx-nav__icon { width: 22px; flex: none; }
-  .bx-nav__toggle { margin-top: auto; font: 500 .875rem/1.25 system-ui, sans-serif; cursor: pointer; }
+  .bx-nav__toggle, .bx-nav__theme { margin-top: auto; font: 500 .875rem/1.25 system-ui, sans-serif; cursor: pointer; }
+  /* The theme sits on the menu's toggle, both at the foot of the column. */
+  .bx-nav__theme + .bx-nav__toggle { margin-top: 0; }
   .bx-nav__toggle svg { transform: scaleX(calc(1 - 2 * var(--bx-sidebar-progress))); }
-  .bx-nav__tab:not([aria-current]):hover, .bx-nav__toggle:is(:hover, :focus-visible) { color: var(--bx-paper); background: color-mix(in srgb, var(--bx-raised) 54%, var(--bx-ink)); }
+  .bx-nav__tab:not([aria-current]):hover, :is(.bx-nav__toggle, .bx-nav__theme):is(:hover, :focus-visible) { color: var(--bx-paper); background: color-mix(in srgb, var(--bx-raised) 54%, var(--bx-ink)); }
   /* While narrow, a name shows as a hint on hover and keyboard focus. */
   :root:not([data-sidebar-open]) .bx-nav { overflow: visible; }
   :root:not([data-sidebar-open]) .bx-nav__label {
@@ -520,7 +524,7 @@ body:has(.poem, .cinema) .bx-nav { display: none; }
   /* Wide: a name stays inside its button, whatever the language. */
   :root[data-sidebar-open] .bx-nav__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* «Свернуть меню» needs 107 px at 14 px; the button leaves 99. At 13 px, with the right padding given to it, 108 for about 100. */
-  .bx-nav__toggle { font-size: .8125rem; padding-right: 4px; }
+  .bx-nav__toggle, .bx-nav__theme { font-size: .8125rem; padding-right: 4px; }
 
   /* The pages and the feed move over to make room. */
   .bx-surface__scroll { padding-left: var(--bx-sidebar-width); }
@@ -530,7 +534,7 @@ body:has(.poem, .cinema) .bx-nav { display: none; }
     .bx-nav { padding-bottom: 4px; }
     .bx-nav__brand { height: 54px; margin-bottom: 0; }
     .bx-nav__tabs { gap: 0; }
-    .bx-nav__tab, .bx-nav__toggle { min-height: 36px; height: clamp(36px, 13dvh, 46px); }
+    .bx-nav__tab, .bx-nav__toggle, .bx-nav__theme { min-height: 36px; height: clamp(36px, 13dvh, 46px); }
   }
 }
 
@@ -564,8 +568,11 @@ body:has(.poem, .cinema) .bx-nav { display: none; }
   .bx-choice__actions { margin-top: 19px; gap: 9px; }
 }
 @media (max-width: 1023px) {
-  .bx-home__brand { display: flex; justify-content: center; margin: 0 0 18px; }
+  /* The wordmark in the middle, the theme button on the right edge (its glyph lines up with «Все»). */
+  .bx-home__brand { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; margin: -4px 0 14px; }
+  .bx-home__mark { grid-column: 2; justify-self: center; display: flex; }
   .bx-home__brand .boks-logo { font-size: 30px; color: var(--bx-vermilion); }
+  .bx-home__theme { grid-column: 3; justify-self: end; margin-right: -9px; color: var(--bx-muted); }
 }
 /* Complete cards at rest, with the same gutters from the top to the last shelf. */
 @media (max-width: 820px), (max-width: 960px) and (max-height: 500px) {

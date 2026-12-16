@@ -6,6 +6,7 @@ import { feedPath, homeSurfacePath } from "@/lib/boks/reader-address";
 import { defineMessages } from "@/lib/i18n/messages";
 import { useMessages } from "@/components/boks/ui-language";
 import { ReaderBookIcon, ReaderHomeIcon, ReaderSearchIcon, ReaderSidebarIcon, ReaderUserIcon } from "@/components/boks/reader/reader-icons";
+import { ThemeButton } from "@/components/boks/home/theme-button";
 
 /**
  * The reader's four sections, the same everywhere: Лента, Поиск, Главная, Вы
@@ -119,6 +120,7 @@ export function ReaderNav({
             : <a key={item.id} href={item.href} className="bx-nav__tab" aria-current={active === item.id ? "page" : undefined} onClick={(event) => inPage(event, item.go)}>{inner}</a>;
         })}
       </nav>
+      {full && <ThemeButton variant="nav" />}
       {full && <button type="button" className="bx-nav__toggle" aria-expanded={expanded} onClick={toggle} aria-label={expanded ? words.collapse : words.expand}>
         <span className="bx-nav__icon"><ReaderSidebarIcon size={22} /></span>
         <span className="bx-nav__label">{expanded ? words.collapse : words.expand}</span>

@@ -77,6 +77,17 @@ export function applyTheme(preference: ThemePreference, prefersDark = systemPref
   return resolved;
 }
 
+/** Sent on window when this tab changes the theme, so every control that shows it follows. */
+export const themeChangeEvent = "boks-theme-change";
+
+/** The reader's choice: saved on this device, put on the page, announced to the other controls. */
+export function chooseTheme(preference: ThemePreference): ResolvedTheme {
+  writeThemePreference(preference);
+  const resolved = applyTheme(preference);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(themeChangeEvent));
+  return resolved;
+}
+
 /**
  * The same rule as `readThemePreference` + `applyTheme`, as a string for an
  * inline <script>. It also follows the system while the preference is

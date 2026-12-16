@@ -23,6 +23,8 @@ export const ReaderMoreIcon = glyph(<><circle cx="5" cy="12" r="1" fill="current
 export const ReaderSearchIcon = glyph(<><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></>);
 export const ReaderHomeIcon = glyph(<path d="M3 10a2 2 0 0 1 .7-1.5l7-5.6a2 2 0 0 1 2.6 0l7 5.6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2h-5v-7h-4v7H5a2 2 0 0 1-2-2z" />);
 export const ReaderSidebarIcon = glyph(<><rect x="2.5" y="3.5" width="19" height="17" rx="3" /><path d="M9 4v16" /><path d="m14 9 3 3-3 3" /></>);
+export const ReaderSunIcon = glyph(<><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>);
+export const ReaderMoonIcon = glyph(<path d="M12 3a6.5 6.5 0 0 0 9 9 9 9 0 1 1-9-9z" />);
 export const ReaderCloseIcon = glyph(<path d="m6 6 12 12M18 6 6 18" />);
 export const ReaderChevronIcon = glyph(<path d="m10 6 6 6-6 6" />);
 export const ReaderChevronLeftIcon = glyph(<path d="m14 6-6 6 6 6" />);

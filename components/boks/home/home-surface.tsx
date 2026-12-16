@@ -17,6 +17,7 @@ import { AuthorCard, bokCount, inPageClick, Shelf, WorkCard } from "./home-cards
 import { clockLabel, followedPieces, premiereHeading, premieres, premiereWeeks, sectionAuthors, splitHomeSections, type DrawnSection } from "./home-data";
 import { PromoBanner } from "./promo-banner";
 import { useHomeWords } from "./home-words";
+import { ThemeButton } from "./theme-button";
 
 /**
  * The reader's pages that are not the feed (redesign v130, 2026-12-16): the
@@ -238,7 +239,10 @@ function HomePage({ context, onLanguages }: { context: SurfaceContext; onLanguag
 
   return (
     <div className="bx-home">
-      <div className="bx-home__brand" aria-hidden="true"><BoksLogo /></div>
+      <div className="bx-home__brand">
+        <span className="bx-home__mark" aria-hidden="true"><BoksLogo /></span>
+        <ThemeButton variant="icon" />
+      </div>
       <h1 className="sr-only">{words.homeTitle}</h1>
       {!ready && <ShelfStatus context={context} />}
       {latest.length > 0 && (

@@ -27,7 +27,10 @@ with portraits and a search over boks, `search_boks` RPC, migration
 20261216120000), `/premieres`, `/authors`, `/authors/classics` (the classics'
 portraits, the «Классики» card in search). The feed, Series, author pages and
 the cabinet are as before. ADR 0019 has the addresses and why. Phase 2 is the
-author's визитка (`/@handle/card`), phase 3 the author cabinet.
+author's визитка (`/@handle/card`), phase 3 the author cabinet. The same
+evening: a theme button, light and dark in one tap (on a phone at the top of
+Главная, on a computer in the side column above «Развернуть меню»); it sets the
+same per-device choice as «Оформление» in You, which follows it.
 
 **Book link previews move (2026-12-13).** A book's link preview plays the
 boks curtain, the same 85 phases and timing as a bok's, over the book's own

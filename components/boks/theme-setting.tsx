@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import {
-  applyTheme,
+  chooseTheme,
   readThemePreference,
   resolveTheme,
+  themeChangeEvent,
   themeStorageKey,
-  writeThemePreference,
   type ThemePreference,
 } from "@/components/boks/theme";
 
@@ -44,18 +44,21 @@ export function ThemeSetting({ compact = false }: { compact?: boolean }) {
     const onStorage = (event: StorageEvent) => {
       if (event.key === themeStorageKey) setPreference(readThemePreference());
     };
+    // The theme button on the home page and in the side column changes it in this tab.
+    const onChosen = () => setPreference(readThemePreference());
     media.addEventListener?.("change", onMedia);
     window.addEventListener("storage", onStorage);
+    window.addEventListener(themeChangeEvent, onChosen);
     return () => {
       media.removeEventListener?.("change", onMedia);
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener(themeChangeEvent, onChosen);
     };
   }, []);
 
   function choose(next: ThemePreference) {
     setPreference(next);
-    writeThemePreference(next);
-    applyTheme(next);
+    chooseTheme(next);
   }
 
   const current = resolveTheme(preference, systemDark);

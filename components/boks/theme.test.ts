@@ -8,6 +8,8 @@ import {
   themeStorageKey,
   writeThemePreference,
   applyTheme,
+  chooseTheme,
+  themeChangeEvent,
 } from "@/components/boks/theme";
 
 describe("visible surface behind mobile browser chrome", () => {
@@ -118,5 +120,32 @@ describe("themeBootScript", () => {
 
   it("ignores a stored value it does not recognise", () => {
     expect(bootWith("sepia", true).theme).toBe("dark");
+  });
+});
+
+describe("chooseTheme", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("saves the choice, puts it on the page and tells the other controls", () => {
+    const root = { dataset: {} as Record<string, string>, style: { colorScheme: "" } };
+    vi.stubGlobal("document", { documentElement: root, querySelector: () => null });
+    const saved = new Map<string, string>();
+    const sent: string[] = [];
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value) },
+      matchMedia: () => ({ matches: false }),
+      dispatchEvent: (event: Event) => { sent.push(event.type); return true; },
+    });
+
+    expect(chooseTheme("dark")).toBe("dark");
+    expect(saved.get(themeStorageKey)).toBe("dark");
+    expect(root.dataset.theme).toBe("dark");
+    expect(root.style.colorScheme).toBe("dark");
+    expect(sent).toEqual([themeChangeEvent]);
+
+    chooseTheme("light");
+    expect(saved.get(themeStorageKey)).toBe("light");
+    expect(root.dataset.theme).toBe("light");
+    expect(sent).toEqual([themeChangeEvent, themeChangeEvent]);
   });
 });
