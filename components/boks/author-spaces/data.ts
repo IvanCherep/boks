@@ -47,6 +47,10 @@ export type SpaceMessage = {
   body: string;
   workId: string | null;
   workTitle: string | null;
+  /** The bok a cabinet chat message is about (2026-12-18). */
+  bokId?: string | null;
+  /** A photo for the page came with the message; read it with `loadSpaceMessagePhoto`. */
+  photo?: boolean;
   createdAt: string;
 };
 
@@ -219,6 +223,10 @@ export const loadStudioSpaces = (query: string, limit = 50, offset = 0) =>
   call<{ total: number; rows: StudioSpaceRow[] }>("studio_author_spaces", { p_query: query, p_limit: limit, p_offset: offset });
 
 export const loadStudioSpace = (id: string) => call<StudioSpace>("studio_author_space", { p_space_id: id });
+
+/** A photo an author sent with a message: theirs to see, and the team's. */
+export const loadSpaceMessagePhoto = async (id: string) =>
+  `data:image/jpeg;base64,${await call<string>("get_space_message_photo", { p_id: id })}`;
 
 export type HandleStatus = "invalid" | "reserved" | "account" | "page" | "moved" | "free";
 /** Studio, while the address is typed: free for this page, or what holds it. */

@@ -266,7 +266,8 @@ export function normalizeShopUrl(input: string): string | null {
   const url = safeWebUrl(withScheme, { secure: true });
   if (!url) return null;
   try {
-    return new URL(url).hostname.includes(".") ? url : null;
+    const parsed = new URL(url);
+    return parsed.hostname.includes(".") && !parsed.username && !parsed.password ? url : null;
   } catch {
     return null;
   }

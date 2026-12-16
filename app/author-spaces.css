@@ -149,13 +149,6 @@
 .amp-detail__actions .btn{min-width:0;width:100%}
 .amp-h1{font-size:clamp(32px,6vw,46px);line-height:1.08;margin:18px 0 8px}
 .amp-h2{font-size:24px;margin:18px 0 12px;padding-top:14px;border-top:1px solid var(--amp-line)}
-.amp-order{list-style:none;margin:18px 0;padding:0;display:grid;gap:10px}
-.amp-order__row{display:grid;grid-template-columns:28px auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px;border:1px solid var(--amp-line);border-radius:10px;background:#fffdf7}
-.amp-order__row .work-thumb{width:64px;height:64px;font-size:64px}
-.amp-order__handle{cursor:grab;font-size:18px;letter-spacing:-3px;color:var(--muted);text-align:center;user-select:none}
-.amp-order__buttons{display:grid;gap:6px}
-.amp-order__buttons .icon-btn{width:44px;height:44px;border:1px solid var(--amp-line);border-radius:8px;font-size:18px;background:#fff}
-.amp-order__buttons .icon-btn:disabled{opacity:.35}
 .amp-save{width:100%;margin-top:12px}
 .amp-choose li{display:grid;gap:6px}
 .amp-choose .amp-row{grid-template-columns:auto auto minmax(0,1fr);cursor:pointer}
@@ -229,6 +222,8 @@
 .conv-msg.is-own{justify-self:end;background:#e6eee4}
 .conv-meta{font-size:12px;color:#65685e}
 .conv-body{white-space:pre-wrap;font-size:15px;line-height:1.45}
+.conv-photo{display:block;width:min(220px,100%);margin-top:8px;border-radius:10px;overflow:hidden;filter:grayscale(1)}
+.conv-photo img{display:block;width:100%;height:auto}
 .conv-form{display:grid;gap:8px}
 .conv-form textarea{width:100%;border:1px solid #d7d2c3;border-radius:10px;padding:10px 12px;font:inherit;background:#fffdf8;resize:vertical}
 .conv-form button{justify-self:end;min-height:40px;padding:0 18px;border-radius:8px;background:#222b24;color:#fff;font-weight:600;border:0;cursor:pointer}
@@ -251,25 +246,6 @@
 .asp-chip--stage-partly_published,.asp-chip--stage-published{background:#dce1cb;color:#425638}
 .asp-chip--stage-unpublished{background:#eee;color:#666}
 
-/* The page's order, with the reader's page beside it (my-page.tsx, OrderView). */
-.acab .amp-order-page { max-width: 1180px; }
-.amp-order-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; align-items: start; }
-.amp-order__num { font: italic 400 20px/1 var(--serif, Georgia), serif; color: #aeb79a; min-width: 26px; }
-.acab .amp-order__row { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; cursor: grab; }
-.acab .amp-order__row:active { cursor: grabbing; }
-.acab .amp-order__row.is-over { border-color: var(--ink, #222621); box-shadow: 0 0 0 1px var(--ink, #222621) inset; transform: translateY(-1px); }
-.amp-order-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
-.acab .amp-order-actions .amp-save { flex: 1; }
-.amp-order-preview { position: sticky; top: 24px; display: grid; gap: 12px; justify-items: center; }
-.amp-order-preview__label { margin: 0; font: 600 11px/1.3 var(--sans, system-ui), sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--muted, #65685e); text-align: center; }
-.amp-order-phone { width: 340px; height: 700px; overflow: hidden; border: 10px solid #151815; border-radius: 40px; background: #192321; box-shadow: 0 40px 70px -40px #0009, 0 0 0 1px #00000014; }
-.amp-order-phone iframe { display: block; width: 390px; height: 808px; border: 0; transform: scale(.8205); transform-origin: 0 0; }
-@media (max-width: 980px) {
-  .amp-order-layout { grid-template-columns: minmax(0, 1fr); }
-  .amp-order-preview { position: static; }
-}
-/* With its position number first. */
-.amp-order-page .amp-order__row { grid-template-columns: 26px 22px auto minmax(0, 1fr) auto; }
 /* My page, 2026-11-18: each work a card with its own buttons, one Publish at the bottom. */
 .amp-works{padding-top:22px}
 .amp-cards{gap:12px}

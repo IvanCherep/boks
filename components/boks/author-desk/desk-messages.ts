@@ -74,7 +74,7 @@ export const deskWords = defineMessages(
     statusDraft: "Draft",
     statusNew: "New text",
 
-    workshop: "Workshop",
+    workshop: "Workshop", myLibrary: "All boks",
     myPage: "My page",
     card: "My card",
     books: "Books",
@@ -97,9 +97,22 @@ export const deskWords = defineMessages(
 
     greeting: (hour: number): string => (hour < 6 ? "Hello" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"),
     changeAddress: "change address",
-    addText: "Add a text",
-    orDraft: "or start a draft",
+    addText: "New bok",
+    toLibrary: "Your boks", toProfile: "My page", composeTitle: "Title of your work",
+    pastePoetry: "Write or paste a poem here…", pasteProse: "Write or paste prose here…",
+    readingView: "Preview", writingView: "Edit", savePiece: "Save draft", toVoice: "Record voice",
+    wordTotal: (count: number) => count + (count === 1 ? " word" : " words"),
+    readTime: "Estimated time to read aloud", kept: "Saved on this device",
+    storageError: "Could not keep a local copy. Save a draft before leaving.",
+    clearCopy: "Clear draft", confirmClear: "Clear this unsaved text and the notes?",
+    untitledWork: "New bok",
+    reviewStep: "Editors",
+    aloudLimit: (limit: string) => `Up to ${limit} aloud`,
+    orDraft: "Start a draft",
     waiting: "Waiting for you",
+    aboutWork: "About this bok",
+
+
     seriesReady: "Series ready",
     readyPageOpen: "The editors have drawn a Series with your voice. Watch it and publish whenever you like.",
     readyPageClosed: "The editors have drawn a Series with your voice. Watch it: your page opens together with the Series you choose.",
@@ -277,8 +290,8 @@ export const deskWords = defineMessages(
       `Your page is still closed. Series ready: ${ready} of ${total}. When the editors finish the rest, you open the page with one button and choose which Series go out.`,
     closedMany: "Your page is still closed. You open it with one button and choose which ready Series go out with it.",
     closedOne: "Your page is still closed: it opens to readers together with this Series.",
-    publishedOn: (when: string) => `${when}. `,
-    publishedBody: "The Series is on your page and in the feed. ",
+
+
     openShelf: "Open the Series shelf",
     thread: "Conversation with the editors",
     threadEmpty: "Ask the editors anything about this text here.",
@@ -379,7 +392,7 @@ export const deskWords = defineMessages(
       statusDraft: "Черновик",
       statusNew: "Новый текст",
 
-      workshop: "Мастерская",
+      workshop: "Мастерская", myLibrary: "Все боки",
       myPage: "Моя страница",
       card: "Визитка",
       books: "Книги",
@@ -402,9 +415,22 @@ export const deskWords = defineMessages(
 
       greeting: (hour: number) => (hour < 6 ? "Доброй ночи" : hour < 12 ? "Доброе утро" : hour < 18 ? "Добрый день" : "Добрый вечер"),
       changeAddress: "изменить адрес",
-      addText: "Добавить текст",
-      orDraft: "или начать черновик",
+      addText: "Новый бок",
+      toLibrary: "Ваши боки", toProfile: "Моя страница", composeTitle: "Название",
+      pastePoetry: "Текст стихотворения…", pasteProse: "Текст произведения…",
+      readingView: "Предпросмотр", writingView: "Редактировать", savePiece: "В черновики", toVoice: "К записи",
+      wordTotal: (count: number) => count + " " + russianCount(count, "слово", "слова", "слов"),
+      readTime: "Примерное время чтения вслух", kept: "Сохранено на устройстве",
+      storageError: "Не удалось сохранить копию. Перед выходом сохраните черновик.",
+      clearCopy: "Очистить", confirmClear: "Очистить этот текст и заметки к нему?",
+      untitledWork: "Новый бок",
+      reviewStep: "Редакция",
+      aloudLimit: (limit: string) => `До ${limit} вслух`,
+      orDraft: "Начать черновик",
       waiting: "Ждёт вас",
+      aboutWork: "О боке",
+
+
       seriesReady: "Серия готова",
       readyPageOpen: "Редакция нарисовала серию с вашим голосом. Посмотрите и опубликуйте, когда захотите.",
       readyPageClosed: "Редакция нарисовала серию с вашим голосом. Посмотрите её: страница откроется вместе с сериями, которые вы отметите.",
@@ -582,8 +608,8 @@ export const deskWords = defineMessages(
         `Ваша страница пока закрыта. Готово серий: ${ready} из ${total}. Когда редакция закончит остальные, вы откроете страницу одной кнопкой и отметите, какие серии выйдут.`,
       closedMany: "Ваша страница пока закрыта. Откроете её одной кнопкой и сами отметите, какие из готовых серий выйдут вместе с ней.",
       closedOne: "Ваша страница пока закрыта: она откроется читателям вместе с этой серией.",
-      publishedOn: (when: string) => `${when}. `,
-      publishedBody: "Серия на вашей странице и в ленте. ",
+
+
       openShelf: "Открыть полку серий",
       thread: "Переписка с редакцией",
       threadEmpty: "Здесь можно задать вопрос редакции про этот текст.",

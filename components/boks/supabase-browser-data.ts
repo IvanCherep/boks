@@ -952,7 +952,7 @@ export async function loadMyDefaultAuthorName(): Promise<string> {
   return (result.data as string | null) ?? "";
 }
 
-const emptyAuthorCounts = { all: 0, pending_review: 0, published: 0, rejected: 0, withdrawn: 0, archived: 0 };
+const emptyAuthorCounts = { all: 0, draft: 0, pending_review: 0, published: 0, rejected: 0, withdrawn: 0, archived: 0 };
 
 /**
  * One page of the author's own history, newest first, with how many pieces

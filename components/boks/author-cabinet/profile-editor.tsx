@@ -2,26 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MyAuthorPage } from "@/components/boks/client-types";
-import { loadMyAuthorPage, saveMyAuthorPage } from "@/components/boks/supabase-browser-data";
-import { authorInitials, mountAuthorRings } from "@/components/boks/author-rings";
+import { checkMyHandle, requestProfilePhoto } from "@/components/boks/author-cabinet/cabinet-data";
+import { authorInitials } from "@/components/boks/author-rings";
+import { authorShareLabel, authorShareLabelPrefix } from "@/lib/boks/share-link";
+import { loadMyAuthorPage, saveMyAuthorPage, updateBoksProfile } from "@/components/boks/supabase-browser-data";
+import { editorialPath } from "@/lib/boks/author/cabinet-route";
+import { describeBoksHandleProblem } from "@/lib/boks/contracts";
+import "@/app/author-profile.css";
 import { readableBoksError } from "@/lib/boks/errors";
-import { clampCrop, cropLayout, encodeCrop, photoProblem, zoomMax, zoomMin, type Crop } from "@/lib/boks/author/author-photo";
+import { photoAcceptedTypes, photoProblem, type PhotoProblem } from "@/lib/boks/author/author-photo";
 import type { UiLanguage } from "@/lib/i18n/ui-language";
 import type { CabinetWords } from "./messages";
-import { Icon, LanguageSwitch, Sheet, SheetAction, Topbar } from "./ui";
+import { Icon, Sheet, type ToastAction } from "./ui";
 
-/**
- * "Photo and name" (design v51): what readers see on the author's page
- * (`/@handle`) and in its link preview. Nothing changes for readers until
- * Save, which writes the name and the photo together (`save_my_author_page`);
- * a failed save keeps everything the author typed and chose.
- */
-
-export type ProfileView = "profile-edit" | "profile-photo" | "profile-preview";
-
-type PhotoDraft = { kind: "keep" } | { kind: "remove" } | { kind: "new"; jpeg: string };
-
-type CropState = Crop & { url: string; image: HTMLImageElement };
+export type ProfileView = "profile-preview";
+type PhotoRequest = { file: File; url: string };
 
 const nameLimit = 60;
 const cleanName = (value: string) => value.trim().replace(/\s+/g, " ");
@@ -42,22 +37,22 @@ export function useProfileEditor({
   language: UiLanguage;
   /** A signed-in author: the page is loaded once there is one. */
   enabled: boolean;
-  go: (view: ProfileView | "library") => void;
-  toast: (text: string) => void;
+  go: (view: ProfileView | "my-page") => void;
+  toast: (text: string, action?: ToastAction) => void;
 }) {
   const [saved, setSaved] = useState<MyAuthorPage | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [name, setName] = useState("");
-  const [photo, setPhoto] = useState<PhotoDraft>({ kind: "keep" });
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [address, setAddress] = useState<string | null>(null);
+  /** What the database says of the address being typed (`check_my_handle`): free, mine, or why not. */
+  const [taken, setTaken] = useState<{ address: string; status: string } | "failed" | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "error">("idle");
   const [saveError, setSaveError] = useState("");
-  const [crop, setCrop] = useState<CropState | null>(null);
-  const [loadingPhoto, setLoadingPhoto] = useState(false);
-  const [photoError, setPhotoError] = useState<"badType" | "photoTooLarge" | "badImage" | null>(null);
-  const [sheet, setSheet] = useState<null | "photo" | { leave: () => void }>(null);
+  const [photo, setPhoto] = useState<PhotoRequest | null>(null);
+  const [photoState, setPhotoState] = useState<"idle" | "loading" | "sending">("idle");
+  const [photoError, setPhotoError] = useState<PhotoProblem | "photoFailed" | null>(null);
+  const [sheet, setSheet] = useState<null | { leave: () => void }>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
-  const cropBox = useRef<HTMLDivElement | null>(null);
-  const cropImage = useRef<HTMLImageElement | null>(null);
   const fileTicket = useRef(0);
 
   const load = useCallback(async () => {
@@ -65,8 +60,8 @@ export function useProfileEditor({
     try {
       const page = await loadMyAuthorPage();
       setSaved(page);
+      setAddress(null);
       setName(page.name ?? "");
-      setPhoto({ kind: "keep" });
     } catch {
       setLoadFailed(true);
     }
@@ -81,24 +76,39 @@ export function useProfileEditor({
   const handle = saved?.handle ?? "";
   const savedName = saved?.name ?? "";
   const valid = nameLength(name) <= nameLimit;
-  const dirty = cleanName(name) !== cleanName(savedName) || photo.kind !== "keep";
-  const unsaved = dirty || crop !== null || loadingPhoto;
+  const editingAddress = address !== null;
+  const addressChanged = editingAddress && address !== handle;
+  const profileChanged = cleanName(name) !== cleanName(savedName);
+  const dirty = profileChanged || addressChanged;
+  const locked = saveState === "saving" || photoState === "loading" || photoState === "sending";
+  const unsaved = dirty || photo !== null || photoState === "loading";
 
-  /** The page as it is saved, or as it would be: for the card, the library and the preview. */
+  // Asked once the author stops typing, never on each keystroke.
+  const formatProblem = addressChanged ? describeBoksHandleProblem(address, language) : null;
+  useEffect(() => {
+    if (!addressChanged || formatProblem) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      checkMyHandle(address).then(
+        status => { if (active) setTaken({ address, status }); },
+        () => { if (active) setTaken("failed"); },
+      );
+    }, 350);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [address, addressChanged, formatProblem]);
+  const known = taken !== "failed" && taken?.address === address ? taken.status : null;
+  const addressProblem = !addressChanged ? null :
+    formatProblem ||
+    (taken === "failed" ? w.addressFailed : known && known !== "free" && known !== "mine" ? w.addressTaken : null);
+  const checking = addressChanged && !known && taken !== "failed" && !addressProblem;
+  const canSave = dirty && valid && !addressProblem && !checking && !locked && !photo;
+
   function identity(useDraft: boolean) {
     const shownName = cleanName(useDraft ? name : savedName);
-    // The owner's own copy (a page not yet open hides its public address), else the public one.
-    const savedPhoto = saved?.photo ? `data:image/jpeg;base64,${saved.photo}` : photoUrl(handle, saved?.photoVersion);
-    const shownPhoto = !useDraft
-      ? savedPhoto
-      : photo.kind === "new"
-        ? `data:image/jpeg;base64,${photo.jpeg}`
-        : photo.kind === "remove"
-          ? null
-          : savedPhoto;
-    // Without a name, the medallion carries the handle's first letter, as on the author page.
-    const initials = shownName ? authorInitials(shownName, handle) : Array.from(authorInitials("", handle)).slice(0, 1).join("");
-    return { name: shownName, photo: shownPhoto, handle, initials: initials || "b" };
+    const shownPhoto = saved?.photo ? `data:image/jpeg;base64,${saved.photo}` : photoUrl(handle, saved?.photoVersion);
+    const initials = shownName ? authorInitials(shownName, handle) : authorInitials("", handle).slice(0, 1);
+    return { name: shownName, photo: shownPhoto, initials: initials || "b",
+      handle: useDraft && address && !addressProblem && !checking ? address : handle };
   }
 
   // Leaving with changes asks first; so does closing the tab.
@@ -112,176 +122,105 @@ export function useProfileEditor({
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
 
-  function clearCrop() {
-    if (crop?.url) URL.revokeObjectURL(crop.url);
-    setCrop(null);
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+  useEffect(() => () => { fileTicket.current++; }, []);
+
+  function cancelPhoto() {
+    fileTicket.current++;
+    setPhoto(null);
+    setPhotoError(null);
+    setPhotoState("idle");
   }
 
   function discard() {
-    fileTicket.current += 1;
-    setLoadingPhoto(false);
-    clearCrop();
+    cancelPhoto();
+    setAddress(null);
     setName(savedName);
-    setPhoto({ kind: "keep" });
     setSaveState("idle");
-    setPhotoError(null);
   }
 
   /** Asked before leaving the editor: true when it may go now. */
   function requestLeave(leave: () => void) {
-    if (saveState === "saving") return false;
+    if (locked) return false;
     if (!unsaved) return true;
     setSheet({ leave });
     return false;
   }
 
-  function choosePhoto() {
-    setSheet(null);
-    if (saveState === "saving" || loadingPhoto) return;
-    fileInput.current?.click();
-  }
-
-  function openPhotoMenu() {
-    if (saveState === "saving" || loadingPhoto) return;
-    if (crop) {
-      go("profile-photo");
-      return;
-    }
-    setPhotoError(null);
-    if (!identity(true).photo) {
-      choosePhoto();
-      return;
-    }
-    setSheet("photo");
-  }
-
-  async function receiveFile(file: File | undefined) {
-    if (!file || saveState === "saving") return;
-    const ticket = ++fileTicket.current;
+  async function receiveFile(file?: File) {
+    if (!file || locked) return;
     const problem = photoProblem(file);
-    if (problem) {
-      setPhotoError(problem);
-      return;
-    }
-    setPhotoError(null);
-    setLoadingPhoto(true);
+    setPhotoError(problem);
+    setPhotoState(problem ? "idle" : "loading");
+    if (problem) return;
+    const ticket = ++fileTicket.current;
     const url = URL.createObjectURL(file);
     try {
       const image = new Image();
       image.src = url;
       await image.decode();
-      if (ticket !== fileTicket.current) {
-        URL.revokeObjectURL(url);
-        return;
-      }
       if (!image.naturalWidth || !image.naturalHeight) throw new Error("Empty image.");
-      clearCrop();
-      setCrop({ url, image, width: image.naturalWidth, height: image.naturalHeight, zoom: 1, x: 0, y: 0 });
-      setLoadingPhoto(false);
-      go("profile-photo");
+      if (fileTicket.current === ticket) setPhoto({ file, url });
+      else URL.revokeObjectURL(url);
     } catch {
       URL.revokeObjectURL(url);
-      if (ticket !== fileTicket.current) return;
-      setLoadingPhoto(false);
-      setPhotoError("badImage");
+      if (fileTicket.current === ticket) setPhotoError("badImage");
+    } finally {
+      if (fileTicket.current === ticket) setPhotoState("idle");
     }
   }
 
-  function applyCrop() {
-    if (!crop) return;
-    try {
-      const jpeg = encodeCrop(crop.image, crop);
-      setPhoto({ kind: "new", jpeg });
-      setSaveState("idle");
-      clearCrop();
-      go("profile-edit");
-      toast(w.cropApplied);
-    } catch {
-      setPhotoError("badImage");
-    }
-  }
-
-  function cancelCrop() {
-    fileTicket.current += 1;
-    setLoadingPhoto(false);
-    clearCrop();
+  async function sendPhoto() {
+    if (!photo || locked || (photoError && photoError !== "photoFailed")) return;
+    setPhotoState("sending");
     setPhotoError(null);
-    go("profile-edit");
+    try {
+      await requestProfilePhoto(photo.file, w.photoRequest);
+      setPhoto(null);
+      setPhotoState("idle");
+      toast(w.photoSent, {
+        label: w.openChat, href: editorialPath(), target: dirty ? "_blank" : undefined, closeLabel: w.close,
+      });
+    } catch {
+      setPhotoState("idle");
+      setPhotoError("photoFailed");
+    }
   }
 
-  async function save() {
-    if (saveState === "saving" || !dirty || !valid || loadingPhoto || !saved) return;
+  async function save(onSaved: () => void) {
+    if (!canSave || !saved) return;
     setSaveState("saving");
     setSaveError("");
     try {
-      const next = await saveMyAuthorPage({
-        name: cleanName(name),
-        photo: photo.kind === "new" ? photo.jpeg : photo.kind,
-        version: saved.version,
-      });
+      // The name on the page, then the address (the account's @name) when it changed.
+      let next = profileChanged ? await saveMyAuthorPage({ name: cleanName(name), photo: "keep", version: saved.version }) : saved;
+      if (addressChanged && address) {
+        await updateBoksProfile({ handle: address });
+        next = await loadMyAuthorPage();
+      }
       setSaved(next);
+      setAddress(null);
       setName(next.name ?? "");
-      setPhoto({ kind: "keep" });
-      setSaveState("saved");
+      setSaveState("idle");
       toast(w.savedToast);
+      onSaved();
     } catch (error) {
+      // The address could have been claimed in another tab after the check.
+      if (address && /taken|reserved/i.test(String((error as { message?: string })?.message ?? ""))) {
+        setTaken({ address, status: "account" });
+        setSaveState("idle");
+        return;
+      }
       setSaveState("error");
       setSaveError(readableBoksError(error, w.saveErrorHint, language));
     }
   }
 
-  // ------------------------------------------------------------ the crop frame
-
-  const drawCrop = useCallback((next: CropState | null) => {
-    const box = cropBox.current;
-    const image = cropImage.current;
-    if (!next || !box || !image) return;
-    const layout = cropLayout(next, box.getBoundingClientRect().width);
-    image.style.width = `${layout.width}px`;
-    image.style.height = `${layout.height}px`;
-    image.style.left = `${layout.left}px`;
-    image.style.top = `${layout.top}px`;
-  }, []);
-
-  useEffect(() => {
-    drawCrop(crop);
-  }, [crop, drawCrop]);
-
-  useEffect(() => {
-    const box = cropBox.current;
-    if (!box || typeof ResizeObserver !== "function") return;
-    const observer = new ResizeObserver(() => drawCrop(crop));
-    observer.observe(box);
-    return () => observer.disconnect();
-  });
-
-  const drag = useRef<{ id: number; x: number; y: number; startX: number; startY: number; size: number } | null>(null);
-
-  function moveCrop(change: Partial<Crop>) {
-    setCrop((current) => (current ? { ...current, ...clampCrop({ ...current, ...change }) } : current));
-  }
-
-  // ------------------------------------------------------------ the dark card's rings
-
-  const ringsCanvas = useRef<HTMLCanvasElement | null>(null);
-  const ringsMounted = useRef<HTMLCanvasElement | null>(null);
-  const ringsController = useRef<ReturnType<typeof mountAuthorRings> | null>(null);
-  useEffect(() => {
-    const canvas = ringsCanvas.current;
-    if (canvas === ringsMounted.current) return;
-    ringsController.current?.destroy();
-    ringsController.current = canvas ? mountAuthorRings(canvas, { host: canvas }) : null;
-    ringsMounted.current = canvas;
-  });
-  useEffect(() => () => ringsController.current?.destroy(), []);
-
-  // ------------------------------------------------------------ views
-
   const picker = (
     <input
       ref={fileInput}
       type="file"
-      accept="image/jpeg,image/png,image/webp"
+      accept={photoAcceptedTypes.join(",")}
       hidden
       onChange={(event) => {
         const file = event.target.files?.[0];
@@ -291,300 +230,132 @@ export function useProfileEditor({
     />
   );
 
-  function portrait(person: ReturnType<typeof identity>) {
-    return person.photo ? (
-      <img className="pe-portrait" src={person.photo} alt="" width={256} height={256} />
-    ) : (
-      <span className="pe-monogram" aria-hidden="true">
-        {person.initials}
-      </span>
-    );
-  }
+  function EditView({ closed, onShare, onSaved }: {
+    closed: string | null;
+    onShare?: () => void;
+    onSaved: () => void;
+  }) {
+    if (!saved) return <div role="status" className="desk-note">
+      {loadFailed ? w.pageLoadFailed : w.loading}
+      {loadFailed && <button type="button" className="btn" onClick={() => void load()}>{w.retry}</button>}
+    </div>;
 
-  function EditView() {
     const person = identity(true);
-    const saving = saveState === "saving";
-    if (!saved) {
-      return (
-        <main className="page pe-page">
-          <Topbar title={w.workspace} backLabel={w.back} languageLabel={w.languageSwitch} onBack={() => go("library")} />
-          <header className="pe-heading">
-            <h1>{w.pageTitle}</h1>
-            <p>{loadFailed ? w.pageLoadFailed : w.loading}</p>
-          </header>
-          {loadFailed && (
-            <button type="button" className="btn" onClick={() => void load()}>
-              {w.retry}
-            </button>
-          )}
-        </main>
-      );
-    }
-    const photoState = loadingPhoto ? w.loadingPhoto : crop ? w.cropTitle : photo.kind === "new" ? w.photoDraft : person.photo ? w.photoSaved : w.photoNone;
+    const pageAddress = authorShareLabel(handle);
+    const portrait = photo?.url || person.photo;
+    const hint = addressProblem || (checking ? w.addressChecking : addressChanged ? w.addressFree : w.addressHint);
+    const hintClass = addressProblem ? "pf-error" : addressChanged && !checking ? "pf-free" : "pf-note";
     return (
-      <main className="page pe-page">
-        <Topbar title={w.workspace} backLabel={w.back} languageLabel={w.languageSwitch} onBack={() => go("library")} />
-        <header className="pe-heading">
-          <h1>{w.pageTitle}</h1>
-          <p>{w.pageIntro}</p>
+      <>
+        <header className="pf-heading">
+          <h1>{w.pageTitle}<span className="au-period">.</span></h1>
+          <div className="pf-tools">
+            <button className="pf-view" type="button" disabled={locked} onClick={() => go("profile-preview")}>
+              <Icon name="eye" />{w.readerView}
+            </button>
+            {onShare && <button className="pf-share" type="button" aria-label={w.sharePage} disabled={locked} onClick={onShare}>
+              <Icon name="share" /><span>{w.sharePage}</span>
+            </button>}
+          </div>
         </header>
-        <div className="pe-editor-grid">
-          <div className="pe-preview-column">
-            <section className="pe-card" aria-label={w.pagePreviewLabel}>
-              <canvas ref={ringsCanvas} className="pe-card-rings" aria-hidden="true" />
-              <div className="pe-card-top">
-                <span className="brand">boks</span>
-                <button type="button" className="pe-preview" disabled={saving || loadingPhoto || !valid} onClick={() => go("profile-preview")}>
-                  <Icon name="eye" />
-                  <span>{w.pagePreview}</span>
-                </button>
-              </div>
-              <div className="pe-card-person">
-                <button
-                  type="button"
-                  className="pe-photo-trigger"
-                  aria-label={person.photo ? w.photoChange : w.photoAdd}
-                  disabled={saving || loadingPhoto}
-                  onClick={openPhotoMenu}
-                >
-                  <span>{portrait(person)}</span>
-                  <span className="pe-camera">
-                    <Icon name="camera" />
-                  </span>
-                </button>
-                <div className="pe-card-identity">
-                  <h2>{person.name || `@${handle}`}</h2>
-                  {person.name && <span>@{handle}</span>}
-                </div>
-              </div>
-            </section>
-            <div className="pe-photo-row">
-              <div>
-                <strong>{w.photo}</strong>
-                <small>{photoState}</small>
-              </div>
-              <button type="button" className="pe-photo-link" disabled={saving || loadingPhoto} onClick={openPhotoMenu}>
-                {crop ? w.cropTitle : person.photo ? w.photoChange : w.photoAdd}
-              </button>
-            </div>
-            <p className="pe-form-note">{w.photoHelp}</p>
-            {photoError && (
-              <p className="pe-field-error" role="alert">
-                {w[photoError]}
-              </p>
-            )}
+        {closed && <p className="pf-closed">{closed}</p>}
+        <form className="pf-editor" onSubmit={event => { event.preventDefault(); void save(onSaved); }}>
+          <div className="pf-photo-wrap">
+            <button type="button" className="pf-photo" disabled={locked} onClick={() => fileInput.current?.click()}>
+              <span className={"pf-picture" + (photo ? " is-request" : "")} aria-hidden="true">
+                {portrait ? <img src={portrait} alt="" /> : person.initials}
+              </span>
+              <span className="pf-photo-action"><Icon name="camera" />{photo ? w.chooseAnother : w.uploadPhoto}</span>
+            </button>
             {picker}
           </div>
-          <div className="pe-details">
-            <label className="pe-field" htmlFor="pe-name">
-              <span>
-                <strong>{w.pageName}</strong>
-                <small>{w.optional}</small>
-              </span>
-              <input
-                id="pe-name"
-                type="text"
-                name="public-name"
-                value={name}
-                placeholder={w.namePlaceholder}
-                autoComplete="name"
-                aria-describedby="pe-name-help pe-name-error"
-                aria-invalid={!valid}
-                disabled={saving}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  if (saveState === "saved") setSaveState("idle");
-                }}
-              />
-            </label>
-            <div className="pe-name-meta">
-              <span id="pe-name-error" className="pe-field-error" hidden={valid}>
-                {w.nameLong}
-              </span>
-              <span>
-                {nameLength(name)} / {nameLimit}
-              </span>
-            </div>
-            <p className="pe-form-note" id="pe-name-help">
-              {w.nameHelp}
-              <span>{w.nameEmpty}</span>
-            </p>
-            <section className="pe-handle">
-              <div>
-                <strong>{w.handle}</strong>
-                <span>@{handle}</span>
+          {photo ? (
+            <section className="pf-request" aria-labelledby="pf-request-title">
+              <h2 id="pf-request-title">{w.newPhoto}</h2>
+              <p role="status">{w.photoConfirm}</p>
+              <div className="pf-actions">
+                <button type="button" className="pf-save" disabled={locked || Boolean(photoError && photoError !== "photoFailed")}
+                  onClick={() => void sendPhoto()}>{photoState === "sending" ? w.photoSending : w.photoSend}</button>
+                <button type="button" className="pf-reset" disabled={locked} onClick={cancelPhoto}>{w.cancel}</button>
               </div>
-              <p>{w.handleHelp}</p>
             </section>
-            {saveState === "error" && (
-              <div className="pe-error" role="alert">
-                <strong>{w.saveError}</strong>
-                <p>{saveError || w.saveErrorHint}</p>
+          ) : (
+            <div className="pf-fields">
+              <div className="pf-field">
+                <label htmlFor="pe-name">{w.pageName}</label>
+                <input id="pe-name" name="public-name" autoComplete="name" value={name} placeholder={"@" + (person.handle || handle)}
+                  aria-invalid={!valid} aria-describedby={!valid ? "pe-name-error" : undefined} disabled={locked}
+                  onChange={event => { setName(event.target.value); setSaveState("idle"); }} />
+                {!valid && <p id="pe-name-error" className="pf-error" role="alert">{w.nameLong}</p>}
               </div>
-            )}
-          </div>
-        </div>
-        <footer className="pe-save-bar">
-          <div className="pe-save-state" aria-live="polite">
-            {saving ? w.saving : saveState === "saved" && !dirty ? w.saved : dirty ? w.notSaved : w.saveHelp}
-          </div>
-          <button type="button" className="btn pe-save" disabled={saving || !dirty || !valid || loadingPhoto} onClick={() => void save()}>
-            {saving ? <span className="pe-spinner" aria-hidden="true" /> : <Icon name="check" />}
-            <span>{saving ? w.saving : saveState === "error" ? w.retry : w.save}</span>
-          </button>
-        </footer>
-      </main>
-    );
-  }
-
-  function PhotoView() {
-    return (
-      <main className="page pe-page pe-photo-page">
-        <header className="topbar">
-          <button type="button" className="icon-btn" aria-label={w.cancel} onClick={cancelCrop}>
-            <Icon name="back" />
-          </button>
-          <span className="bar-title">{w.photo}</span>
-          <LanguageSwitch label={w.languageSwitch} />
-        </header>
-        <header className="pe-heading">
-          <h1>{w.cropTitle}</h1>
-          <p>{loadingPhoto ? w.loadingPhoto : w.cropHint}</p>
-        </header>
-        {picker}
-        {crop && (
-          <>
-            <div className="pe-crop-workspace">
-              <div
-                ref={cropBox}
-                className="pe-crop"
-                tabIndex={0}
-                role="group"
-                aria-label={w.cropLabel}
-                onPointerDown={(event) => {
-                  if (event.button !== 0) return;
-                  event.preventDefault();
-                  event.currentTarget.focus({ preventScroll: true });
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  drag.current = {
-                    id: event.pointerId,
-                    x: event.clientX,
-                    y: event.clientY,
-                    startX: crop.x,
-                    startY: crop.y,
-                    size: event.currentTarget.getBoundingClientRect().width,
-                  };
-                }}
-                onPointerMove={(event) => {
-                  const start = drag.current;
-                  if (!start || start.id !== event.pointerId) return;
-                  moveCrop({ x: start.startX + (event.clientX - start.x) / start.size, y: start.startY + (event.clientY - start.y) / start.size });
-                }}
-                onPointerUp={(event) => {
-                  if (drag.current?.id === event.pointerId) drag.current = null;
-                }}
-                onPointerCancel={() => (drag.current = null)}
-                onKeyDown={(event) => {
-                  const moves: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-                  const move = moves[event.key];
-                  if (!move) return;
-                  event.preventDefault();
-                  const step = (event.shiftKey ? 30 : 10) / event.currentTarget.getBoundingClientRect().width;
-                  moveCrop({ x: crop.x + move[0] * step, y: crop.y + move[1] * step });
-                }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img ref={cropImage} src={crop.url} alt="" draggable={false} />
-                <span className="pe-crop-mask" aria-hidden="true" />
-                <span className="pe-crop-grid" aria-hidden="true" />
-              </div>
-              <div className="pe-crop-tools">
-                <label htmlFor="pe-zoom">
-                  {w.cropZoom}
-                  <output>{Math.round(crop.zoom * 100)}%</output>
-                </label>
-                <input
-                  id="pe-zoom"
-                  type="range"
-                  min={zoomMin}
-                  max={zoomMax}
-                  step={0.01}
-                  value={crop.zoom}
-                  aria-label={w.cropZoom}
-                  style={{ ["--pe-range" as string]: `${((crop.zoom - zoomMin) / (zoomMax - zoomMin)) * 100}%` }}
-                  onChange={(event) => moveCrop({ zoom: Number(event.target.value) })}
-                />
-                <div className="pe-crop-secondary">
-                  <button type="button" className="btn-quiet" onClick={() => moveCrop({ zoom: 1, x: 0, y: 0 })}>
-                    {w.cropReset}
-                  </button>
-                  <button type="button" className="btn-quiet" onClick={() => fileInput.current?.click()}>
-                    {w.chooseAnother}
+              <div className="pf-field">
+                <div className="pf-address-label">
+                  <label htmlFor="pe-address">{w.pageAddress}</label>
+                  <button type="button" disabled={locked} aria-expanded={address !== null}
+                    onClick={() => { setSaveState("idle"); setAddress(address === null ? handle : null); }}>
+                    {address === null ? w.editAddress : address === handle ? w.cancel : w.resetAddress}
                   </button>
                 </div>
-                <p className="pe-keyboard">{w.cropKeyboard}</p>
+                {address !== null ? <>
+                  <div className={"pf-address is-editing" + (addressProblem ? " is-invalid" : "")}>
+                    <span aria-hidden="true">{authorShareLabelPrefix()}</span>
+                    <input key="edit" id="pe-address" value={address} autoFocus autoComplete="off" autoCapitalize="off" autoCorrect="off"
+                      spellCheck={false} disabled={locked} aria-invalid={Boolean(addressProblem)}
+                      aria-describedby="pe-handle-hint"
+                      onChange={event => { setAddress(event.target.value.trim().replace(/^@+/, "").toLowerCase()); setSaveState("idle"); }} />
+                  </div>
+                  <span id="pe-handle-hint" role="status" className={hintClass}>{hint}</span>
+                </> : <div className="pf-address">
+                  <input key="link" id="pe-address" value={pageAddress} readOnly onFocus={event => event.currentTarget.select()} />
+                  {!closed && handle && <button type="button" aria-label={w.copy} onClick={async event => {
+                    const input = event.currentTarget.previousElementSibling as HTMLInputElement;
+                    try { await navigator.clipboard.writeText("https://" + pageAddress); toast(w.copied); }
+                    catch { input.focus(); input.select(); }
+                  }}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                      <rect x="8" y="8" width="13" height="13" rx="2.6"/><path d="M15.8 5v-.2A2.3 2.3 0 0 0 13.5 2.5H5A2.5 2.5 0 0 0 2.5 5v8.5A2.3 2.3 0 0 0 4.8 16H5" strokeLinecap="round"/>
+                    </svg>
+                  </button>}
+                </div>}
               </div>
+              {saveState === "error" && <p className="pf-error" role="alert">{saveError || w.saveErrorHint}</p>}
+              {(dirty || editingAddress) && <div className="pf-actions">
+                {profileChanged && <button type="button" className="pf-reset" disabled={locked} onClick={discard}>{w.cancel}</button>}
+                <button type="submit" className="pf-save" disabled={!canSave}>
+                  {saveState === "saving" ? w.saving : w.save}
+                </button>
+              </div>}
             </div>
-            <footer className="pe-save-bar pe-crop-save">
-              <button type="button" className="btn btn-secondary" onClick={cancelCrop}>
-                {w.cancel}
-              </button>
-              <button type="button" className="btn" disabled={loadingPhoto} onClick={applyCrop}>
-                {w.photoApply}
-                <Icon name="check" />
-              </button>
-            </footer>
-          </>
-        )}
-        {photoError && (
-          <p className="pe-field-error pe-crop-error" role="alert">
-            {w[photoError]}
-          </p>
-        )}
-      </main>
+          )}
+          {photoState === "loading" && <p className="pf-feedback pf-note" role="status">{w.loadingPhoto}</p>}
+          {photoError && <p className="pf-feedback pf-error" role="alert">{w[photoError]}</p>}
+        </form>
+      </>
     );
   }
 
-  const sheetNode =
-    sheet === "photo" ? (
-      <Sheet title={w.photo} closeLabel={w.close} onClose={() => setSheet(null)}>
-        <div className="pe-sheet-photo">{portrait(identity(true))}</div>
-        <SheetAction icon="camera" label={w.chooseAnother} onClick={choosePhoto} />
-        <SheetAction
-          icon="trash"
-          label={w.photoRemove}
-          danger
+  const sheetNode = sheet ? (
+    <Sheet title={w.leaveTitle} closeLabel={w.close} onClose={() => setSheet(null)}>
+      <p>{w.leaveBody}</p>
+      <div className="pe-leave-actions">
+        <button type="button" className="btn btn-light" onClick={() => setSheet(null)}>
+          {w.stay}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
           onClick={() => {
-            setPhoto(saved?.photoVersion ? { kind: "remove" } : { kind: "keep" });
-            setSaveState("idle");
+            const leave = sheet.leave;
+            discard();
             setSheet(null);
-            toast(w.photoRemoved);
+            leave();
           }}
-        />
-        <p className="sheet-quiet">{w.removeHint}</p>
-      </Sheet>
-    ) : sheet ? (
-      <Sheet title={w.leaveTitle} closeLabel={w.close} onClose={() => setSheet(null)}>
-        <p>{w.leaveBody}</p>
-        <div className="pe-leave-actions">
-          <button type="button" className="btn btn-light" onClick={() => setSheet(null)}>
-            {w.stay}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              const leave = sheet.leave;
-              discard();
-              setSheet(null);
-              leave();
-            }}
-          >
-            {w.discard}
-          </button>
-        </div>
-      </Sheet>
-    ) : null;
+        >
+          {w.discard}
+        </button>
+      </div>
+    </Sheet>
+  ) : null;
 
   return {
     saved,
@@ -593,8 +364,8 @@ export function useProfileEditor({
     identity,
     unsaved,
     requestLeave,
-    canShow: (view: ProfileView) => (view === "profile-photo" ? crop !== null : true),
-    render: (view: ProfileView) => (view === "profile-photo" ? PhotoView() : EditView()),
+    editAddress: setAddress,
+    renderEditor: EditView,
     sheet: sheetNode,
   };
 }

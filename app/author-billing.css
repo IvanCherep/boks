@@ -1,43 +1,73 @@
-/* «Договор и оплаты»: one calm column in the Workshop's colours; nothing red unless a payment is asked for. */
-.desk.bil .bil-body{max-width:720px;margin:0 auto;padding:28px 16px 64px}
-.desk.bil .bil-title{font-size:clamp(30px,6vw,40px);line-height:1.1}
-.desk.bil .bil-lead{margin-top:10px;color:var(--muted);max-width:56ch}
-.desk.bil .bil-pay{margin-top:24px}
-.desk.bil .bil-card{margin-top:24px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
-.desk.bil .bil-card__head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 16px}
-.desk.bil .bil-card__head strong{display:block;font-family:var(--serif);font-weight:500;font-size:24px;line-height:1.2;letter-spacing:-.01em}
-.desk.bil .bil-eyebrow{display:block;font-size:13px;color:var(--muted);margin-bottom:2px}
-.desk.bil .bil-chip{display:inline-flex;align-items:center;min-height:28px;padding:2px 12px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
-.desk.bil .bil-chip.is-ok{background:#e6efe7;color:#2e5d3a}
-.desk.bil .bil-chip.is-wait{background:#f6ead6;color:#7a5520}
-.desk.bil .bil-facts{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;margin:18px 0 0}
-.desk.bil .bil-facts div{min-width:0}
-.desk.bil .bil-facts dt{font-size:13px;color:var(--muted)}
-.desk.bil .bil-facts dd{margin:2px 0 0;font-weight:550;overflow-wrap:anywhere}
-.desk.bil .bil-meter{height:6px;margin-top:16px;border-radius:3px;background:var(--soft);overflow:hidden}
-.desk.bil .bil-meter span{display:block;height:100%;border-radius:3px;background:var(--green)}
-.desk.bil .bil-note{margin-top:10px;font-size:14px;color:var(--muted)}
-.desk.bil .bil-section{margin-top:36px}
-.desk.bil .bil-section h2{font-size:24px}
-.desk.bil .bil-payments{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--line)}
-.desk.bil .bil-payment{display:grid;grid-template-columns:1fr auto;gap:6px 16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
-.desk.bil .bil-payment__what{min-width:0}
-.desk.bil .bil-payment__what strong{display:block;font-weight:600}
-.desk.bil .bil-payment__what small{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
-.desk.bil .bil-payment__sum{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-.desk.bil .bil-receipt{grid-column:1/-1;justify-self:start;font-size:14px;text-underline-offset:3px}
-.desk.bil .bil-receipt.is-later{color:var(--muted)}
-.desk.bil .bil-docs{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
-.desk.bil .bil-docs a{display:flex;flex-direction:column;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-decoration:none}
-.desk.bil .bil-docs a:hover{border-color:#cfc6b4}
-.desk.bil .bil-docs span{font-weight:550}
-.desk.bil .bil-docs small{font-size:13px;color:var(--muted)}
-.desk.bil .bil-past summary{cursor:pointer;font-weight:600}
-.desk.bil .bil-past ul{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
-.desk.bil .bil-help{margin-top:40px;font-size:14px;color:var(--muted)}
-.desk.bil .bil-help a,.desk.bil .bil-receipt{text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
-@media (max-width:520px){
-  .desk.bil .bil-facts{grid-template-columns:1fr}
-  .desk.bil .bil-card{padding:16px}
+.desk.bil{container:billing / inline-size}
+.desk.bil .bil-body{max-width:1010px;margin:0 auto;padding:32px 0 64px}
+.bil-heading,.bil-card__head,.bil-action,.bil-slip header,.bil-slip dl div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.desk.bil .bil-title{font:510 clamp(36px,5.6cqw,54px)/1.06 var(--serif);color:var(--ink);margin:0}
+.bil .bil-example{font:510 14px/1.3 var(--sans);color:var(--muted)}
+.desk.bil .bil-card{margin-top:28px;padding:clamp(18px,3cqw,30px);background:var(--raised);border-radius:18px}
+.bil .bil-card__head strong,.bil .bil-section h2,.bil .bil-slip h2{display:block;font:510 clamp(25px,3.4cqw,32px)/1.13 var(--serif);letter-spacing:-.036em;margin:0;color:var(--ink)}
+.bil-eyebrow,.bil-facts dt,.bil .bil-docs small,.bil-payment__what small,.bil .bil-note,.bil .bil-action small,.bil .bil-slip small,.bil .bil-slip p{display:block;font:460 14px/1.4 var(--sans);color:var(--muted)}
+.bil-eyebrow{margin-bottom:6px}
+.bil .bil-chip{display:inline-flex;align-items:center;min-height:28px;padding:4px 11px;border-radius:99px;font:590 13px/1.35 var(--sans)}
+.bil .bil-chip.is-ok{background:#dfe7cf;color:#3f5836}
+.bil .bil-chip.is-wait{background:#fae8bf;color:#7d511f}
+.bil .bil-facts{display:grid;grid-template-columns:1.22fr .82fr 1.25fr .8fr;gap:18px;margin:22px 0 0;padding-top:20px;border-top:1px solid var(--line)}
+.bil-facts>div{min-width:0}
+.bil .bil-facts dd{margin:4px 0 0;font:550 15px/1.4 var(--sans);overflow-wrap:anywhere}
+.bil .bil-facts .bil-meter{height:5px;border-radius:6px;margin-top:9px;background:color-mix(in srgb,var(--ink) 13%,transparent);overflow:hidden}
+.bil-meter span{display:block;height:100%;background:var(--ink);border-radius:6px}
+.bil .bil-section{margin-top:36px}
+.bil .bil-payments,.bil .bil-docs{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--line)}
+.bil .bil-docs li,.bil .bil-payments li{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--line)}
+.bil .bil-payments .bil-payment,.bil .bil-docs a{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px 24px;padding:17px 0;color:var(--ink);text-decoration:none}
+.bil .bil-payment__what strong,.bil .bil-docs span,.bil .bil-payment__sum strong{font:560 16px/1.35 var(--sans)}
+.bil-payment__what small{margin-top:4px}
+.bil-payment__sum{display:flex;gap:16px;align-items:center}
+.bil .bil-docs a svg{grid-column:3;grid-row:1;color:var(--muted)}
+.bil .bil-docs a:is(:hover,:focus-visible) :is(span,svg),.bil .bil-help a{color:var(--au-action)}
+.bil .bil-receipt{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;min-height:44px;border:1px solid var(--line);font:560 15px/1.25 var(--sans);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none}
+.bil .bil-receipt:hover{background:var(--raised)}
+.bil .bil-receipt.is-later{padding:0;font-weight:430;border:none;background:none;color:var(--muted);cursor:auto}
+.bil .bil-note,.bil-action{margin:16px 0}
+.bil .bil-help,.bil-past{margin-top:30px;font:460 15px/1.5 var(--sans);color:var(--muted)}
+.bil-help a{font-weight:550;text-decoration:none}
+.bil-help a:hover{text-decoration:underline}
+.bil .bil-past summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;font:560 16px/1.4 var(--sans);list-style:none;color:var(--ink)}
+.bil .bil-past summary::-webkit-details-marker{display:none}
+.bil .bil-past summary::after{content:'';width:9px;height:9px;border-bottom:2px solid;border-right:2px solid;transform:rotate(45deg);margin:0 7px 4px}
+.bil .bil-past[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}
+.bil .bil-prior{padding:18px 0 0}
+.bil .bil-prior h3{font:520 24px/1.2 var(--serif);color:var(--ink);margin:0 0 8px}
+.bil .bil-prior p{margin:0;font:460 15px/1.5 var(--sans);color:var(--muted)}
+.bil .bil-slip{position:fixed;inset:0;margin:auto;padding:0;width:min(465px,calc(100vw - 28px));max-height:calc(100dvh - 36px);background:var(--paper);color:var(--ink);border-radius:20px;border:1px solid var(--line);box-shadow:0 18px 90px #15100935;overscroll-behavior:contain}
+.bil-slip::backdrop{background:#18130d77;backdrop-filter:blur(3px)}
+.bil-slip article{padding:clamp(18px,4cqw,30px)}
+.bil .bil-slip header{flex-wrap:nowrap}
+.bil .bil-slip form{margin:0}
+.bil .bil-slip form button{display:grid;place-items:center;border-radius:50%;width:44px;height:44px;background:var(--raised);color:var(--ink);cursor:pointer;border:0}
+.bil .bil-slip p{margin:16px 0}
+.bil .bil-slip dl{border-block:1px dashed var(--line);padding:20px 0;display:grid;gap:13px;margin:20px 0;font:450 15px/1.35 var(--sans)}
+.bil .bil-slip dl div{row-gap:2px}
+.bil .bil-slip dd{margin:0;font-weight:560}
+.bil .bil-slip dl div:last-child{margin-top:8px;font:520 25px/1.25 var(--serif)}
+@container billing (max-width:890px){
+ .bil .bil-facts{grid-template-columns:1fr 1fr}
+ .bil .bil-docs a{grid-template-columns:1fr auto;gap:4px 16px}
+ .bil .bil-docs a small{grid-row:2;grid-column:1}
+ .bil .bil-docs a svg{grid-column:2;grid-row:1/3}
 }
-
+@container billing (max-width:570px){
+ .bil .bil-heading{align-items:start;flex-direction:column;gap:7px}
+ .bil .bil-card__head{align-items:start;flex-direction:column}
+ .bil .bil-card{margin-top:20px}
+ .bil .bil-facts{grid-template-columns:minmax(0,1fr);gap:14px}
+ .bil .bil-facts dd{margin-top:1px}
+ .bil .bil-section{margin-top:26px}
+ .bil .bil-payments .bil-payment{grid-template-columns:1fr auto;column-gap:8px;row-gap:14px}
+ .bil .bil-payment__sum{flex-direction:column;align-items:end;gap:5px}
+ .bil .bil-payment__what strong,.bil .bil-docs span{font-size:15px}
+ .bil .bil-receipt{grid-column:1/-1}
+ .bil .bil-action button{width:100%}
+ .bil .bil-chip{font-size:12px}
+ .bil .bil-slip dl div{flex-direction:column;align-items:start}
+ .bil .bil-slip dl div:last-child{flex-direction:row;align-items:center}
+}

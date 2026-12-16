@@ -47,6 +47,15 @@ export async function takeUrl(bokId: string, file: string) {
   return URL.createObjectURL(await response.blob());
 }
 
+/** A take's bytes, for the recordings page to play, draw and download. */
+export async function takeBlob(bokId: string, file: string) {
+  const token = await currentAccessToken();
+  if (!token) throw new Error("Sign in required.");
+  const response = await fetch(`/api/author/voice/${bokId}/${file}`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error(`Could not load ${file}.`);
+  return response.blob();
+}
+
 /** What the database keeps of a piece's voice: the chosen take, and whether it reads the text as saved. */
 export type SavedVoice = { bokId: string; file: string; durationMs: number; source: VoiceSource; name: string | null; fingerprint: string; recordedAt: string; current: boolean };
 

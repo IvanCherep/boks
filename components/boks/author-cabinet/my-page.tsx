@@ -1,83 +1,74 @@
 "use client";
 
+import { storageKey } from "@/components/boks/author-cabinet/cabinet-data";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@/app/author-spaces.css";
 import { AgreementCard, awaitingPayment, useMyAgreement } from "./agreement-card";
-import {
-  loadMyAuthorSpace,
-  loadMySeriesShelf,
-  loadSpacePreview,
-  publishMyAuthorSpace,
-  requestSpaceChanges,
-  saveSpaceOrder,
-  unpublishSpaceWork,
-  type MyAuthorSpace,
-  type PageItem,
-  type PreviewItem,
-  type PublicationResult,
-  type SpacePreview,
-  type WorkStatus,
-  markMyMessagesSeen,
-  sendMyMessage,
-} from "@/components/boks/author-spaces/data";
+import { loadMyAuthorSpace, loadMySeriesShelf, loadSpacePreview, publishMyAuthorSpace, saveSpaceOrder, type MyAuthorSpace, type PageItem, type PreviewItem, type PublicationResult, type SpacePreview, type WorkStatus } from "@/components/boks/author-spaces/data";
 import { WorkPreview, previewWords } from "@/components/boks/author-spaces/space-preview";
 import { useLivePoll } from "@/components/boks/author-spaces/live-poll";
 import { seriesPieceFor } from "@/components/boks/series/series-catalogue";
 import { currentBoksTermsVersion } from "@/components/boks/user-auth-panel";
 import { workshopEnabled } from "@/lib/boks/author-desk/switch";
+import { authorPath, bokPath, editorialPath, workPath } from "@/lib/boks/author/cabinet-route";
+import { EditorialChat } from "../author-desk/publication";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { readableBoksError } from "@/lib/boks/errors";
-import { describeBoksHandleProblem, maxHandleLength, minHandleLength } from "@/lib/boks/contracts";
-import { acceptBoksTerms, restoreMyBok, updateBoksProfile, withdrawMyBok } from "@/components/boks/supabase-browser-data";
-import { moveBy, moveTo, orderChanged } from "@/lib/boks/author/page-order";
+import type { useProfileEditor } from "./profile-editor";
+import { acceptBoksTerms } from "@/components/boks/supabase-browser-data";
+import { authorShareLabel } from "@/lib/boks/share-link";
 import { defineMessages, plural } from "@/lib/i18n/messages";
 import { Icon, Sheet, Thumb, Topbar } from "./ui";
 import { getBokArtwork } from "@/components/boks/reader/bok-artwork";
 import { linkOnlyCover, linkOnlyFilePath } from "@/lib/boks/link-only";
-import { authorShareLabel, authorShareLabelPrefix, authorShareUrl } from "@/lib/boks/share-link";
-import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
 import { Composer, openInComposer } from "./composer";
 import { loadPublishing } from "./composer-data";
 import { loadMyDecisions, loadMySeriesWork, loadMyVoices, withdrawMySentBok, type SeriesWork } from "./voice-data";
 import { DecisionNote } from "./decision-note";
 import { decisionWords } from "./decision-words";
 import { changeAction, type EditorDecision } from "@/lib/boks/author/editor-decisions";
-import { LinkPreviewMock } from "@/components/boks/author-spaces/link-preview-mock";
-import { StoryKitSheet, type KitSubject } from "@/components/boks/story-kit/story-kit-sheet";
+import { StoryKitPage, type KitSubject } from "@/components/boks/story-kit/story-kit-sheet";
 import { poemManifestFor } from "@/components/boks/poetry/poems";
 import { bokArtworkFocus } from "@/components/boks/reader/bok-artwork";
+import { moveBy, moveTo, orderChanged } from "@/lib/boks/author/page-order";
 
-/**
- * The cabinet's "My page" (2026-11-14): what the team prepared, next to what
- * readers already see, in one list and one order.
- *
- * The author looks at the page and each work, asks for changes, orders the
- * page, and publishes the versions they choose - with the terms they accept
- * shown and recorded. The rules are the database's
- * (`publish_my_author_space`): a work that changed after the preview is
- * refused, and a second press returns the first answer.
- */
+/** The author edits the public profile here. The review flow below only covers work awaiting publication. */
 
-export type MyPageView = "my-page" | "my-page-order" | "my-page-publish" | "my-page-done" | "my-page-new";
-export const myPageViews = new Set<string>(["my-page", "my-page-order", "my-page-publish", "my-page-done", "my-page-new"]);
+export type MyPageView = "my-page" | "my-page-order" | "my-page-publish" | "my-page-done" | "my-page-new" | `my-page-kit/${string}`;
+const myPageViews = new Set<string>(["my-page", "my-page-order", "my-page-publish", "my-page-done", "my-page-new"]);
+
+export const isMyPageView = (value: string) => myPageViews.has(value) || value.startsWith("my-page-kit/");
 
 const words = defineMessages(
   {
-    title: "My page",
+    title: "Author page",
+    orderPreview: "Your page, as readers see it",
+    orderPreviewChanged: "Your page in the new order · not saved yet",
+    orderReset: "Put it back",
+    orderShelf: "The boks Series shelf shows your Series in the same order.",
+    reorder: "Change the order",
+    orderTitle: "Order on the page",
+    orderHint: "The top work comes first: readers see your page in this order.",
+    orderDraftHint: "A draft takes its place when it is published.",
+    up: "Move up",
+    down: "Move down",
+    drag: "Drag to reorder",
+    saveOrder: "Save order",
+    orderSaved: "Order saved.",
+    pageBoks: "Boks on the page",
+    prevBoks: "Previous boks",
+    nextBoks: "Next boks",
+    pending: "Awaiting publication",
+    emptyShelf: "Published boks will appear here.",
     back: "Back",
     cabinet: "Cabinet",
     language: "Language",
     loading: "Loading…",
     failed: "Could not load your page.",
-    draft: "Closed: visible to you and the team",
+    draft: "Only you and the editors can see this draft.",
     open: "Open to readers",
-    photoAndName: "Photo and name",
-    previewPage: "Preview the page",
-    orderPreview: "Your page, as readers see it",
-    orderPreviewChanged: "Your page in the new order · not saved yet",
-    orderReset: "Put it back",
     works: "Works",
-    order: "Order on the page",
     toPublish: "To publication",
     nothing: "Nothing is prepared for your page yet.",
     format: { text: "Text", series: "Series" } as Record<string, string>,
@@ -88,7 +79,6 @@ const words = defineMessages(
       published: "Published",
       withdrawn: "Hidden from the site",
     } as Record<WorkStatus, string>,
-    hide: "Hide from the site",
     unhide: "Put back on the site",
     hidden: "Hidden: readers no longer see it. You can put it back here.",
     unhidden: "It is back on your page.",
@@ -99,7 +89,6 @@ const words = defineMessages(
     stepPublish: "“Publish” at the bottom. Until then only you and the team see these works.",
     replied: (n: number) => (n === 1 ? "The team has replied to you" : `The team has replied to you (${n})`),
     readReply: "Read",
-    guideNote: "After publication everything stays in your hands: reorder your boks, hide texts and bring them back, change the photo and name, at any time.",
     watch: "Watch",
     readText: "Text",
     fix: "Suggest changes",
@@ -111,11 +100,9 @@ const words = defineMessages(
     opensInDesk: "The page is closed for now. It opens from the Workshop with one button, together with all the ready Series.",
     publishPageOnly: "Publish the page",
     shelfNote: "Your Series appear at once on your page, in the feed and first on the boks Series shelf.",
-    seriesOnShelf: "On your page, in the feed and on the boks Series shelf.",
     shownOnShelf: "Your page, the feed and the boks Series shelf, at once",
-    doneShelf: "Your Series are already on the boks Series shelf, in the order of your page.",
+    doneShelf: "Your Series are on the boks Series shelf.",
     openShelf: "Open the Series shelf",
-    orderShelf: "The boks Series shelf shows your Series in the same order.",
     yourNote: "Your note to the team:",
     messagesTitle: "Conversation with the team",
     messagesHint: "A question or a wish? Write here, the team answers here.",
@@ -129,18 +116,8 @@ const words = defineMessages(
     kitHint: "Ready pictures for stories and posts about your page and each work: a poster, a frame of a Series, your lines. Save them or send them straight to a story.",
     kitPage: "The whole page",
     kitWork: "For social media",
-    linkTitle: "Link to your page",
-    linkHint: "This is how the link looks when you send it.",
-    linkLater: "It opens for readers once your page is published.",
     copyLink: "Copy link",
     copied: "Link copied.",
-    still: "Still card (VK, WhatsApp, most)",
-    moving: "Moving card (Telegram)",
-    noCard: "The link will preview as your page's photo.",
-    reorder: "Change the order",
-    allPublished: "Everything is published. Your library is yours to run: change the order, hide a text or bring it back, whenever you like.",
-    seriesWaiting: "The Series is on your page; the team adds it to the feed and the Series shelf.",
-    seriesLive: "The Series is on your page, in the feed and on the Series shelf.",
     notYet: "Not in this publication:",
     notYetReason: { preparing: "the team is preparing it", changes_requested: "waiting for the changes you asked for" } as Record<string, string>,
     pageOpensAt: (handle: string) => `Your page opens at ${authorShareLabel(handle)}.`,
@@ -155,23 +132,7 @@ const words = defineMessages(
     askHint: "Write what should change: a word, a line, a picture, the music. The team fixes it and the work comes back to you here; it stays unpublished until then.",
     send: "Send",
     cancel: "Cancel",
-    changeAddress: "Change address",
-    addressLabel: "Page address, also your @name",
-    addressRule: "English letters, numbers and underscores; starts with a letter.",
-    addressOldLink: (old: string) => `Links to ${authorShareLabel(old)} will keep leading to your page.`,
-    saveAddress: "Save address",
-    addressSaved: (handle: string) => `Your page is now ${authorShareLabel(handle)}`,
     asked: "Sent to the team.",
-    takeDownSeries: "Take the Series down",
-    takenDown: "The Series is taken down; the text stays published.",
-    orderTitle: "Order on the page",
-    orderHint: "The top work comes first: readers see your page in this order.",
-    orderDraftHint: "A draft takes its place when it is published.",
-    up: "Move up",
-    down: "Move down",
-    drag: "Drag to reorder",
-    saveOrder: "Save order",
-    orderSaved: "Order saved.",
     publishTitle: "Publication",
     pageAndWorks: (n: number) => `The page and ${n} work${n === 1 ? "" : "s"}`,
     worksOnly: (n: number) => `${n} work${n === 1 ? "" : "s"}`,
@@ -218,7 +179,7 @@ const words = defineMessages(
     inWorkNote: "The editors are making its Boks Series. We will bring it back to you when it is done.",
     seriesReadyChip: "Series ready",
     seriesReadyNote: "Watch it, then publish it.",
-    requests: "Requests and ideas",
+    requests: "Editorial chat",
     requestsTitle: "Requests and ideas",
     requestsHint: "Something does not work, or you would like something new? Write here: the editors read every note and answer here.",
     kinds: { problem: "Something doesn't work", idea: "An idea", question: "A question" } as Record<string, string>,
@@ -228,21 +189,33 @@ const words = defineMessages(
   },
   {
     ru: {
-      title: "Моя страница",
+      title: "Страница автора",
+      orderPreview: "Ваша страница, как её видят читатели",
+      orderPreviewChanged: "Страница в новом порядке · ещё не сохранено",
+      orderReset: "Вернуть как было",
+      orderShelf: "В этом же порядке ваши Series стоят на полке boks Series.",
+      reorder: "Изменить порядок",
+      orderTitle: "Порядок на странице",
+      orderHint: "Верхняя работа будет первой: в этом порядке читатели видят вашу страницу.",
+      orderDraftHint: "Черновик займёт своё место после публикации.",
+      up: "Выше",
+      down: "Ниже",
+      drag: "Перетащите, чтобы изменить порядок",
+      saveOrder: "Сохранить порядок",
+      orderSaved: "Порядок сохранён.",
+      pageBoks: "Боки на странице",
+      prevBoks: "Предыдущие боки",
+      nextBoks: "Следующие боки",
+      pending: "К публикации",
+      emptyShelf: "Здесь появятся опубликованные боки.",
       back: "Назад",
       cabinet: "Кабинет",
       language: "Язык",
       loading: "Загружаем…",
       failed: "Не удалось загрузить страницу.",
-      draft: "Закрыта: видно вам и редакции",
+      draft: "Черновик страницы виден только вам и редакции.",
       open: "Открыта читателям",
-      photoAndName: "Фото и имя",
-      previewPage: "Предпросмотр страницы",
-      orderPreview: "Ваша страница, как её видят читатели",
-      orderPreviewChanged: "Страница в новом порядке · ещё не сохранено",
-      orderReset: "Вернуть как было",
       works: "Произведения",
-      order: "Порядок на странице",
       toPublish: "К публикации",
       nothing: "Для вашей страницы пока ничего не подготовлено.",
       format: { text: "Текст", series: "Series" },
@@ -253,7 +226,6 @@ const words = defineMessages(
         published: "Опубликовано",
         withdrawn: "Скрыто с сайта",
       },
-      hide: "Скрыть с сайта",
       unhide: "Вернуть на сайт",
       hidden: "Скрыто: читатели его больше не видят. Вернуть можно здесь же.",
       unhidden: "Снова на вашей странице.",
@@ -264,7 +236,6 @@ const words = defineMessages(
       stepPublish: "«Опубликовать» — внизу. До этого эти произведения видите только вы и редакция.",
       replied: (n: number) => (n === 1 ? "Редакция ответила вам" : `Редакция ответила вам (${n})`),
       readReply: "Прочитать",
-      guideNote: "После публикации всё остаётся в ваших руках: менять порядок боков, скрывать и возвращать тексты, менять фото и имя — в любой момент.",
       watch: "Смотреть",
       readText: "Текст",
       fix: "Внести правки",
@@ -274,11 +245,9 @@ const words = defineMessages(
       publishCount: (n: number) => `Опубликовать · ${n}`,
       publishPageOnly: "Опубликовать страницу",
       shelfNote: "Series сразу появятся на вашей странице, в ленте и первыми на полке boks Series.",
-      seriesOnShelf: "На вашей странице, в ленте и на полке boks Series.",
       shownOnShelf: "Сразу на вашей странице, в ленте и на полке boks Series",
-      doneShelf: "Ваши Series уже на полке boks Series — в порядке вашей страницы.",
+      doneShelf: "Ваши Series уже на полке boks Series.",
       openShelf: "Открыть полку Series",
-      orderShelf: "В этом же порядке ваши Series стоят на полке boks Series.",
       yourNote: "Ваша заметка редакции:",
       messagesTitle: "Переписка с редакцией",
       messagesHint: "Вопрос или пожелание? Напишите здесь — редакция ответит здесь же.",
@@ -292,18 +261,8 @@ const words = defineMessages(
       kitHint: "Готовые картинки для сторис и постов о вашей странице и каждой работе: афиша, кадр из Series, ваши строки. Сохраните или сразу отправьте в сторис.",
       kitPage: "Вся страница",
       kitWork: "Для соцсетей",
-      linkTitle: "Ссылка на вашу страницу",
-      linkHint: "Так ссылка выглядит, когда вы ей делитесь.",
-      linkLater: "Читателям она откроется после публикации страницы.",
       copyLink: "Скопировать ссылку",
       copied: "Ссылка скопирована.",
-      still: "Статичная карточка (VK, WhatsApp и большинство)",
-      moving: "Динамичная карточка (Telegram)",
-      noCard: "Ссылка покажет фото вашей страницы.",
-      reorder: "Изменить порядок",
-      allPublished: "Всё опубликовано. Библиотека в ваших руках: меняйте порядок, скрывайте и возвращайте тексты — когда угодно.",
-      seriesWaiting: "Series уже на вашей странице; в ленту и на полку Series её добавит редакция.",
-      seriesLive: "Series на вашей странице, в ленте и на полке Series.",
       notYet: "Не войдут в эту публикацию:",
       notYetReason: { preparing: "редакция готовит", changes_requested: "ждём правок, которые вы попросили" },
       pageOpensAt: (handle: string) => `Страница откроется по адресу ${authorShareLabel(handle)}.`,
@@ -318,23 +277,7 @@ const words = defineMessages(
       askHint: "Напишите, что изменить: слово, строку, картинку, музыку. Редакция исправит, и произведение вернётся к вам сюда; до этого оно не публикуется.",
       send: "Отправить",
       cancel: "Отмена",
-      changeAddress: "Изменить адрес",
-      addressLabel: "Адрес страницы, он же ваше @имя",
-      addressRule: "Латинские буквы, цифры и подчёркивание; начинается с буквы.",
-      addressOldLink: (old: string) => `Старые ссылки на ${authorShareLabel(old)} будут вести на вашу страницу.`,
-      saveAddress: "Сохранить адрес",
-      addressSaved: (handle: string) => `Теперь ваша страница — ${authorShareLabel(handle)}`,
       asked: "Отправлено редакции.",
-      takeDownSeries: "Снять Series",
-      takenDown: "Series снята; текст остаётся опубликованным.",
-      orderTitle: "Порядок на странице",
-      orderHint: "Верхняя работа будет первой: в этом порядке читатели видят вашу страницу.",
-      orderDraftHint: "Черновик займёт своё место после публикации.",
-      up: "Выше",
-      down: "Ниже",
-      drag: "Перетащите, чтобы изменить порядок",
-      saveOrder: "Сохранить порядок",
-      orderSaved: "Порядок сохранён.",
       publishTitle: "Публикация",
       pageAndWorks: (n: number) => `Страница и ${n} ${plural("ru", n, { one: "произведение", few: "произведения", many: "произведений", other: "произведения" })}`,
       worksOnly: (n: number) => `${n} ${plural("ru", n, { one: "произведение", few: "произведения", many: "произведений", other: "произведения" })}`,
@@ -383,7 +326,7 @@ const words = defineMessages(
       inWorkNote: "Редакция готовит Boks Series. Вернём её вам, когда закончим.",
       seriesReadyChip: "Серия готова",
       seriesReadyNote: "Посмотрите и опубликуйте.",
-      requests: "Просьбы и предложения",
+      requests: "Чат с редакцией",
       requestsTitle: "Просьбы и предложения",
       requestsHint: "Что-то не работает или хочется чего-то нового? Напишите: редакция читает каждое сообщение и отвечает здесь же.",
       kinds: { problem: "Что-то не работает", idea: "Есть идея", question: "Вопрос" },
@@ -440,7 +383,7 @@ const skipKey = "boks-my-page-skip";
 
 function readSkipped(): Set<string> {
   try {
-    const raw = window.localStorage.getItem(skipKey);
+    const raw = window.localStorage.getItem(storageKey(skipKey));
     const list = raw ? (JSON.parse(raw) as unknown) : [];
     return new Set(Array.isArray(list) ? list.filter((key): key is string => typeof key === "string") : []);
   } catch {
@@ -450,7 +393,7 @@ function readSkipped(): Set<string> {
 
 function writeSkipped(keys: Set<string>) {
   try {
-    window.localStorage.setItem(skipKey, JSON.stringify([...keys]));
+    window.localStorage.setItem(storageKey(skipKey), JSON.stringify([...keys]));
   } catch {
     // Private mode: the choice holds while this page is open.
   }
@@ -465,13 +408,15 @@ export function MyPage({
   view,
   go,
   toast,
-  onEditProfile,
+  profile,
+  onOpenBok,
   onIdentityChanged,
 }: {
   view: MyPageView;
   go: (view: MyPageView | "library") => void;
   toast: (message: string) => void;
-  onEditProfile: () => void;
+  profile: ReturnType<typeof useProfileEditor>;
+  onOpenBok: (id: string) => void;
   /** The account's @name changed here: the rest of the cabinet reads it again. */
   onIdentityChanged?: () => void;
 }) {
@@ -486,22 +431,17 @@ export function MyPage({
   /** The reading opened on its Series (Back then returns to the cabinet). */
   const [readingSeries, setReadingSeries] = useState(false);
   const [asking, setAsking] = useState<PageItem | null>(null);
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<PublicationResult | null>(() => lastPublication);
-  const [editingAddress, setEditingAddress] = useState(false);
-  const [address, setAddress] = useState("");
-  const [addressProblem, setAddressProblem] = useState("");
   // «изменить адрес» from the Workshop: /author?address=1#my-page opens the address at once.
   useEffect(() => {
-    if (!data?.handle || typeof window === "undefined") return;
+    if (!data?.handle || !profile.saved || typeof window === "undefined") return;
     const url = new URL(window.location.href);
     if (!url.searchParams.has("address")) return;
     url.searchParams.delete("address");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-    const timer = window.setTimeout(() => { setAddress(data.handle ?? ""); setAddressProblem(""); setEditingAddress(true); }, 0);
-    return () => window.clearTimeout(timer);
-  }, [data?.handle]);
+    profile.editAddress(data.handle);
+  }, [data?.handle, profile.saved, profile.editAddress]);
   /** Whether published Series go onto the boks Series shelf at once (`series_shelf`). */
   const [onShelf, setOnShelf] = useState(false);
   /** Whether this author publishes straight away (`boks_publishes_directly`): the composer is theirs. */
@@ -523,21 +463,26 @@ export function MyPage({
   /** A sent piece the author is about to take back from the editors. */
   const [withdrawing, setWithdrawing] = useState<PageItem | null>(null);
   /** "For social media": the page, or one work, being made into pictures. */
-  const [kit, setKit] = useState<KitSubject | null>(null);
   /** The online contract, when there is one: until it is paid nothing opens to readers. */
   const contract = useMyAgreement();
   const unpaid = awaitingPayment(contract.agreement);
 
   const load = useCallback(async () => {
     try {
-      const [mine, look, shelf, publishing, voices] = await Promise.all([
+      const [mine, shelf, publishing] = await Promise.all([
         loadMyAuthorSpace(),
-        loadSpacePreview(null).catch(() => null),
         loadMySeriesShelf(),
         loadPublishing(null).catch(() => null),
-        loadMyVoices().catch(() => null),
       ]);
-      setDecisions(await loadMyDecisions().catch(() => []));
+      // Only the publication and sharing flows need manuscripts.
+      const needsText = view !== "my-page"
+        || !publishing?.direct || mine.items.some(item => item.work && ["ready", "preparing", "changes_requested"].includes(item.work.status));
+      const [look, voices, decisions] = await Promise.all([
+        needsText ? loadSpacePreview(null).catch(() => null) : null,
+        publishing?.direct ? null : loadMyVoices().catch(() => null),
+        publishing?.direct ? [] : loadMyDecisions().catch(() => []),
+      ]);
+      setDecisions(decisions);
       setSeriesWork(new Map((await loadMySeriesWork().catch(() => [] as SeriesWork[])).map((entry) => [entry.bokId, entry])));
       setData(mine);
       setVoiced(voices ? new Set(voices.filter((voice) => voice.current).map((voice) => voice.bokId)) : null);
@@ -550,48 +495,23 @@ export function MyPage({
       setFailed(readableBoksError(error, w.failed, language));
       return null;
     }
-  }, [w.failed, language]);
+  }, [w.failed, language, view]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  // Opening "My page" is reading the team's answers.
   const unread = data?.unread ?? 0;
-  useEffect(() => {
-    if (view === "my-page" && unread > 0) void markMyMessagesSeen().catch(() => undefined);
-  }, [view, unread]);
-
-  async function sendMessage(body: string) {
-    try {
-      setData(await sendMyMessage(body));
-      toast(w.sentToTeam);
-      return true;
-    } catch (error) {
-      toast(readableBoksError(error, w.failed, language));
-      return false;
-    }
-  }
-
-  async function copyPageLink(link: string) {
-    if (!data?.handle) return;
-    try {
-      await navigator.clipboard.writeText(link);
-      toast(w.copied);
-    } catch {
-      // Clipboard refused (insecure context, permissions): the pair shows the link to copy by hand.
-      return false;
-    }
-  }
 
   const items = useMemo(() => data?.items ?? [], [data]);
   const ready = publishable(items);
   const chosen = ready.filter((item) => !skipped.has(item.key));
   const pageDraft = data?.space?.status === "draft";
   const waiting = items.filter((item) => item.work && (item.work.status === "preparing" || item.work.status === "changes_requested"));
-  const orderable = items.filter((item) => !item.hidden && !item.draft && !item.coverWaiting).length;
-  const [requestsOpen, setRequestsOpen] = useState(false);
+  const published = items.filter(item => item.published && !item.hidden && !item.draft && !item.coverWaiting);
+  const pending = items.filter(item => !item.hidden && !seriesShownAsWork(item) &&
+    (item.work ? ["preparing", "ready", "changes_requested"].includes(item.work.status) : !direct && !item.published));
   // The team's answers arrive while the page is open: every 15 seconds with
   // the conversation open, every minute otherwise, for the badge. Only the
   // conversation is taken from the answer, so nothing the author is in the
@@ -600,50 +520,14 @@ export function MyPage({
     const mine = await loadMyAuthorSpace();
     setData((current) => (current && mine ? { ...current, messages: mine.messages, unread: mine.unread } : current));
   }, []);
-  useLivePoll(pollMessages, requestsOpen ? 15_000 : 60_000, Boolean(data?.space));
-  const undecided = items.some((item) => item.work && item.work.status !== "published" && item.work.status !== "withdrawn");
+  useLivePoll(pollMessages, 60_000, Boolean(data?.space));
+  const undecided = pending.some(item => item.work);
 
   function readItem(item: PageItem, series = false) {
     const found = preview?.items.find((entry) => entry.key === item.key || (item.bokId && entry.bokId === item.bokId));
     if (!found) return;
     setReadingSeries(series);
     setReading(found);
-  }
-
-  /**
-   * The page's address is the account's @name: changing it here is the same
-   * change as in You → Settings, and the page moves with it.
-   */
-  async function saveAddress() {
-    const problem = describeBoksHandleProblem(address, language);
-    if (problem) { setAddressProblem(problem); return; }
-    setBusy(true);
-    try {
-      await updateBoksProfile({ handle: address });
-      onIdentityChanged?.();
-      setEditingAddress(false);
-      toast(w.addressSaved(address));
-      await load();
-    } catch (error) {
-      setAddressProblem(readableBoksError(error, w.failed, language));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sendChanges() {
-    if (!asking?.work) return;
-    setBusy(true);
-    try {
-      setData(await requestSpaceChanges(asking.work.id, note));
-      setAsking(null);
-      setNote("");
-      toast(w.asked);
-    } catch (error) {
-      toast(readableBoksError(error, w.failed, language));
-    } finally {
-      setBusy(false);
-    }
   }
 
   /** Take a sent piece back from the editors, while they have not taken it into work. */
@@ -688,35 +572,6 @@ export function MyPage({
   }
 
 
-  /** Take a published work off the site, or put it back: the cabinet's own withdraw. */
-  async function setHidden(item: PageItem, hide: boolean) {
-    if (!item.bokId) return;
-    setBusy(true);
-    try {
-      await (hide ? withdrawMyBok(item.bokId) : restoreMyBok(item.bokId));
-      await load();
-      toast(hide ? w.hidden : w.unhidden);
-    } catch (error) {
-      toast(readableBoksError(error, w.failed, language));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function takeDownSeries(item: PageItem) {
-    if (!item.work) return;
-    setBusy(true);
-    try {
-      await unpublishSpaceWork(item.work.id);
-      await load();
-      toast(w.takenDown);
-    } catch (error) {
-      toast(readableBoksError(error, w.failed, language));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const header = (title: string, back: MyPageView | "library") => (
     <Topbar title={title} backLabel={w.back} languageLabel={w.language} onBack={() => go(back)} />
   );
@@ -724,7 +579,7 @@ export function MyPage({
   function compose(bokId: string | null, at: "voice" | null = null) {
     // Texts and the voice live in the Workshop now: a piece opens there, not in the old composer.
     if (workshopEnabled && direct) {
-      window.location.assign(bokId ? `/author/desk#w/${bokId}/voice` : "/author/desk#add");
+      window.location.assign(bokId ? workPath(bokId, at ?? "text", "manage") : authorPath({from:"manage"},"add"));
       return;
     }
     openInComposer(bokId, at);
@@ -744,10 +599,6 @@ export function MyPage({
     );
   }
 
-  if (view === "my-page-order") {
-    return <OrderView w={w} data={data} preview={preview} onShelf={onShelf} header={header(w.orderTitle, "my-page")} onSaved={async () => { await load(); toast(w.orderSaved); go("my-page"); }} />;
-  }
-
   if (view === "my-page-publish") {
     return (
       <PublishView
@@ -760,7 +611,7 @@ export function MyPage({
         pageDraft={pageDraft}
         header={header(w.publishTitle, "my-page")}
         onRead={readItem}
-        onAsk={(item) => { setNote(""); setAsking(item); }}
+        onAsk={(item) => { setAsking(item); }}
         reload={load}
         onDone={(answer) => {
           lastPublication = answer;
@@ -773,7 +624,7 @@ export function MyPage({
           go("my-page-done");
         }}
         reading={reading && <WorkPreview key={`${reading.key}:${readingSeries}`} item={reading} t={pw} watchFirst={readingSeries} onClose={() => setReading(null)} />}
-        asking={asking && <AskSheet w={w} item={asking} note={note} setNote={setNote} busy={busy} onSend={() => void sendChanges()} onClose={() => setAsking(null)} />}
+        asking={asking && <EditorialChat initialBok={asking.bokId ?? asking.key} request onChange={()=>void load()} onClose={()=>setAsking(null)}/>}
       />
     );
   }
@@ -802,7 +653,7 @@ export function MyPage({
           {result?.published.some((item) => item.withSeries) && <p className="desk-note">{onShelf ? w.doneShelf : w.doneSeries}</p>}
           <div className="sheet-buttons">
             <button type="button" className="btn btn-secondary" onClick={() => go("my-page")}>{w.title}</button>
-            {onShelf && result?.published.some((item) => item.withSeries) && <a className="btn btn-secondary" href="/series">{w.openShelf}</a>}
+            {onShelf && result?.published.some((item) => item.withSeries) && <a className="btn btn-secondary" href="/#home">{w.openShelf}</a>}
             {handle && <a className="btn btn-red" href={`/@${handle}`}>{w.openPage} <Icon name="arrow" /></a>}
           </div>
         </section>
@@ -810,70 +661,48 @@ export function MyPage({
     );
   }
 
-  const name = preview?.name || (data.handle ? `@${data.handle}` : "");
-  const photo = preview?.photo ? `data:image/jpeg;base64,${preview.photo}` : null;
-  const kitWorks = items.filter((item) => !seriesShownAsWork(item)).map(kitWork).filter((entry): entry is Extract<KitSubject, { kind: "work" }> => entry?.kind === "work");
-  const kitPage: KitSubject = {
-    kind: "page", name, photo,
-    covers: kitWorks.map((entry) => entry.cover).filter((cover): cover is string => Boolean(cover)).slice(0, 4),
-    works: kitWorks.length, series: kitWorks.filter((entry) => entry.series).length,
-    items: kitWorks.map((entry) => ({ title: entry.title, cover: entry.cover, series: entry.series })),
-  };
+  if (view === "my-page-order") {
+    return <OrderView w={w} data={data} preview={preview} onShelf={onShelf} header={header(w.orderTitle, "my-page")} onSaved={async () => { await load(); toast(w.orderSaved); go("my-page"); }} />;
+  }
+
+  if (view.startsWith("my-page-kit/")) {
+    const name = profile.saved?.name || preview?.name || data.name || (data.handle ? `@${data.handle}` : "");
+    const photo = profile.saved ? profile.identity(false).photo : preview?.photo ? "data:image/jpeg;base64," + preview.photo : null;
+    const kitWorks = items.filter((item) => !seriesShownAsWork(item)).map(kitWork).filter((entry): entry is Extract<KitSubject, { kind: "work" }> => entry?.kind === "work");
+    const kitPage: KitSubject = {
+      kind: "page", name, photo,
+      covers: kitWorks.map((entry) => entry.cover).filter((cover): cover is string => Boolean(cover)).slice(0, 3),
+      works: kitWorks.length,
+      series: kitWorks.filter((entry) => entry.series).length,
+      items: kitWorks.slice(0, 3).map(({ title, cover, series }) => ({ title, cover, series })),
+    };
+    const [, origin, id, action] = view.split("/");
+    const subject = origin === "page" ? kitPage : kitWorks.find(entry => entry.bokId === id);
+    const back = origin === "book" ? "library" : "my-page";
+    if (!subject || !data.handle) return <main className="page">{header(w.kitTitle, back)}<p className="desk-note">{w.nothing}</p></main>;
+    return <StoryKitPage key={view} subject={subject} post={action==="post"} handle={data.handle} fromLibrary={back === "library"}
+      onClose={() => window.history.state?.fromAuthor ? window.history.back() : go(back)} />;
+  }
 
   return (
-    <main className="page amp">
-      {header(w.title, "library")}
-      <section className="amp-identity">
-        <span className="amp-photo" aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {photo ? <img src={photo} alt="" /> : name.replace(/^@/, "").charAt(0).toUpperCase()}
-        </span>
-        <div>
-          <h1 className="serif">{name}</h1>
-          <p>
-            {authorShareLabel(data.handle ?? "")} · <span className={`asp-chip asp-chip--${pageDraft ? "draft" : "published"}`}>{pageDraft ? w.draft : w.open}</span>
-            {" "}<button type="button" className="amp-link" onClick={() => { setAddress(data.handle ?? ""); setAddressProblem(""); setEditingAddress(true); }}>{w.changeAddress}</button>
-          </p>
-          {editingAddress && (
-            <form className="amp-address" onSubmit={(event) => { event.preventDefault(); void saveAddress(); }}>
-              <label>
-                <span>{w.addressLabel}</span>
-                <span className="amp-address__field">
-                  <span aria-hidden="true">{authorShareLabelPrefix()}</span>
-                  <input value={address} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
-                    minLength={minHandleLength} maxLength={maxHandleLength}
-                    onChange={(event) => { setAddress(event.target.value.trim().replace(/^@+/, "").toLowerCase()); setAddressProblem(""); }} />
-                </span>
-              </label>
-              <small>{w.addressRule}{!pageDraft && data.handle ? ` ${w.addressOldLink(data.handle)}` : ""}</small>
-              {addressProblem && <p className="notice" role="alert">{addressProblem}</p>}
-              <div className="sheet-buttons">
-                <button type="button" className="btn btn-secondary" onClick={() => setEditingAddress(false)}>{w.cancel}</button>
-                <button type="submit" className="btn" disabled={busy || address === data.handle}>{w.saveAddress}</button>
-              </div>
-            </form>
-          )}
-        </div>
-        <div className="amp-identity__actions">
-          <button type="button" className="btn btn-secondary" onClick={onEditProfile}>{w.photoAndName}</button>
-          <a className="btn btn-secondary" href="/author/preview">{w.previewPage}</a>
-          {data.space && (
-            <button type="button" className="btn btn-secondary amp-requests" onClick={() => setRequestsOpen(true)}>
-              {w.requests}{unread > 0 && <span className="amp-unread">{unread}</span>}
-            </button>
-          )}
-        </div>
-      </section>
+    <main className="page amp pf-page">
+      {profile.renderEditor({
+        closed: pageDraft ? w.draft : null,
+        onShare: data.handle && !pageDraft ? () => go("my-page-kit/page") : undefined,
+        onSaved: () => { onIdentityChanged?.(); void load(); },
+      })}
+
+      {(!pageDraft || published.length > 0) && <PageShelf items={published} w={w}
+        onOpen={onOpenBok} onOrder={() => go("my-page-order")} />}
 
       {/* The contract shows here only while a payment is asked for; the rest lives on «Договор и оплаты». */}
       {awaitingPayment(contract.agreement) ? (
         <AgreementCard agreement={contract.agreement} onChange={contract.setAgreement} pageOpen={!pageDraft} />
-      ) : contract.agreement ? (
-        <a className="aag-billing-link" href="/author/billing">{contract.agreement.priceRub > 0 && contract.agreement.payState !== "waived" ? "Договор и оплаты" : "Договор и документы"} →</a>
+
       ) : null}
 
       {unread > 0 && data.space && (
-        <a className="amp-replied" href="#messages" onClick={(event) => { event.preventDefault(); setRequestsOpen(true); }}>
+        <a className="amp-replied" href={editorialPath()}>
           <span>✉ {w.replied(unread)}</span>
           <span className="amp-replied__go">{w.readReply} ↓</span>
         </a>
@@ -888,37 +717,16 @@ export function MyPage({
             <li>{w.stepSkip}</li>
             <li>{w.stepPublish}</li>
           </ol>
-          <p className="amp-guide__control">{w.guideNote}</p>
         </section>
       )}
 
-      {workshopEnabled && direct ? (
-        <a className="desk-entry" href="/author/desk">
-          <span className="desk-entry-mark" aria-hidden="true">b.</span>
-          <span className="desk-entry-text">
-            <strong>
-              {w.deskTitle} <em>{w.deskBadge}</em>
-            </strong>
-            <small>{w.deskBody}</small>
-          </span>
-          <span className="desk-entry-go">{w.deskOpen} →</span>
-        </a>
-      ) : null}
-
-      <section className="amp-works">
+      {(pending.length > 0 || pageDraft || (!direct && decisions.some(entry => entry.decision === "refused"))) && <section className="amp-works">
         <header className="amp-works__head">
-          <h2 className="serif">{w.works}</h2>
-          {orderable > 1 && <button type="button" className="amp-link" onClick={() => go("my-page-order")}>{w.order}</button>}
+          <h2 className="serif">{w.pending}</h2>
         </header>
-        {direct && (
-          <button type="button" className="amp-new" onClick={() => (workshopEnabled ? window.location.assign("/author/desk#add") : compose(null))}>
-            <span className="amp-new__plus" aria-hidden="true">+</span>
-            <span><strong>{w.newBok}</strong><small>{w.newBokHint}</small></span>
-          </button>
-        )}
         {items.length === 0 && !direct && <p className="desk-note">{w.nothing}</p>}
         <ul className="amp-list amp-cards">
-          {items.filter((item) => !seriesShownAsWork(item)).map((item) => {
+          {pending.map((item) => {
             const status = lineStatus(item);
             // The editors' work on it: accepted (locked), or its series sent back to publish.
             const work = item.bokId ? seriesWork.get(item.bokId) : undefined;
@@ -939,7 +747,9 @@ export function MyPage({
                   {piece && <span className="amp-card__play" aria-hidden="true">▶</span>}
                 </button>
                 <div className="amp-card__body">
-                  <strong className="amp-card__title">{item.title}</strong>
+                  <div className="au-card-heading">
+                    <strong className="amp-card__title">{item.title}</strong>
+                  </div>
                   <span className="amp-card__chips">
                     <span className={`asp-chip asp-chip--${series || piece ? "series" : "text"}`}>{w.format[series || piece ? "series" : "text"]}</span>
                     {item.coverWaiting
@@ -960,9 +770,6 @@ export function MyPage({
                   {seriesReady && <small className="amp-card__note">{w.seriesReadyNote}</small>}
                   {item.seriesHeld && <small className="amp-card__note">{w.seriesHeld}</small>}
                   {item.work?.note && item.work.status === "changes_requested" && <small className="amp-card__note">{w.yourNote} {item.work.note}</small>}
-                  {item.work?.seriesPiece && item.work.status === "published" && !item.hidden && (
-                    <small className="amp-card__note">{onShelf ? w.seriesOnShelf : item.work.seriesPublished ? w.seriesLive : w.seriesWaiting}</small>
-                  )}
                   <div className="amp-card__actions">
                     {returned && item.bokId && (
                       <button type="button" className="btn amp-card__watch" onClick={() => compose(item.bokId, changeAction(returned.kind) === "voice" ? "voice" : null)}>
@@ -991,21 +798,13 @@ export function MyPage({
                       <button type="button" className="btn btn-secondary" onClick={() => readItem(item)}>{w.readText}</button>
                     )}
                     {kitWork(item) && (
-                      <button type="button" className="btn btn-secondary" onClick={() => setKit(kitWork(item))}>{w.kitWork}</button>
+                      <button type="button" className="btn btn-secondary" onClick={() => go(`my-page-kit/work/${item.bokId}`)}>{w.kitWork}</button>
                     )}
                     {item.work && ["preparing", "ready", "changes_requested"].includes(item.work.status) && (
-                      <button type="button" className="btn btn-secondary" onClick={() => { setNote(""); setAsking(item); }}>{w.fix}</button>
+                      <button type="button" className="btn btn-secondary" onClick={() => { setAsking(item); }}>{w.fix}</button>
                     )}
                     {item.work?.status === "ready" && (
                       <button type="button" className="btn btn-secondary" aria-pressed={isSkipped} onClick={() => toggleSkip(item.key)}>{isSkipped ? w.unskip : w.skip}</button>
-                    )}
-                    {item.bokId && (item.published || item.hidden) && (
-                      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void setHidden(item, !item.hidden)}>
-                        {item.hidden ? w.unhide : w.hide}
-                      </button>
-                    )}
-                    {item.work?.status === "published" && item.work.format === "series" && (
-                      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void takeDownSeries(item)}>{w.takeDownSeries}</button>
                     )}
                   </div>
                 </div>
@@ -1013,7 +812,7 @@ export function MyPage({
             );
           })}
           {/* Refused by the editors, with their reasons: the text stays with the author, it is not sent again as it is. */}
-          {decisions.filter((entry) => entry.decision === "refused").map((entry) => (
+          {!direct && decisions.filter((entry) => entry.decision === "refused").map((entry) => (
             <li key={`refused-${entry.bokId}`} className="amp-card is-draft is-refused">
               <button type="button" className="amp-card__cover" onClick={() => compose(entry.bokId)} aria-label={`${d.openText}: ${entry.title}`}>
                 <Thumb id={entry.bokId} title={entry.title} image={null} />
@@ -1023,7 +822,7 @@ export function MyPage({
                 <span className="amp-card__chips">
                   <span className="asp-chip asp-chip--text">{w.format.text}</span>
                 </span>
-                <DecisionNote decision={entry} onRequests={() => setRequestsOpen(true)} />
+                <DecisionNote decision={entry} onRequests={() => window.location.assign(editorialPath(entry.bokId))} />
                 <div className="amp-card__actions">
                   <button type="button" className="btn btn-secondary" onClick={() => compose(entry.bokId)}>{d.openText}</button>
                 </div>
@@ -1050,65 +849,11 @@ export function MyPage({
             )}
           </div>
           </>
-        ) : orderable > 1 ? (
-          // Everything is published: what the author does here now is arrange the page.
-          <>
-            <button type="button" className="btn btn-secondary amp-publish" onClick={() => go("my-page-order")}>{w.reorder}</button>
-            <p className="desk-note">{w.allPublished}</p>
-          </>
         ) : null}
-      </section>
-      {requestsOpen && data.space && (
-        <RequestsSheet w={w} messages={data.messages ?? []} language={language} busy={busy} onSend={sendMessage} onClose={() => setRequestsOpen(false)} />
-      )}
+      </section>}
 
-      {data.handle && !pageDraft && kitWorks.length > 0 && (
-        <section className="amp-section">
-          <h2 className="serif">{w.kitTitle}</h2>
-          <p>{w.kitHint}</p>
-          <div className="kit-shelf">
-            <button type="button" className="kit-tile" onClick={() => setKit(kitPage)}>
-              <span className="kit-tile-art" aria-hidden="true">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {photo ? <img src={photo} alt="" /> : <span className="kit-tile-letter">{name.replace(/^@/, "").charAt(0).toUpperCase()}</span>}
-              </span>
-              <strong>{name}</strong>
-              <small>{w.kitPage}</small>
-            </button>
-            {kitWorks.map((entry) => (
-              <button key={entry.bokId} type="button" className="kit-tile" onClick={() => setKit(entry)}>
-                <span className="kit-tile-art" aria-hidden="true">
-                  <span className="kit-tile-letter">{entry.title.charAt(0)}</span>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {entry.cover && <img src={entry.cover} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
-                </span>
-                <strong>{entry.title}</strong>
-                <small>{entry.series ? w.format.series : w.format.text}</small>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {data.handle && (
-        <section className="amp-section">
-          <h2 className="serif">{w.linkTitle}</h2>
-          <p>{w.linkHint}{pageDraft ? ` ${w.linkLater}` : ""}</p>
-          <LinkPreviewMock
-            handle={data.handle}
-            name={data.name ?? preview?.name ?? ""}
-            card={data.shareCard ?? null}
-            video={data.shareVideo ?? null}
-            labels={{ still: w.still, moving: w.moving, noCard: w.noCard, site: "boks" }}
-          />
-          <div className="amp-section__actions">
-            <ShareLinkPair url={typeof window === "undefined" ? "" : authorShareUrl(data.handle, window.location.origin)} onCopy={(link) => copyPageLink(link)} className="amp-share-pair" />
-          </div>
-        </section>
-      )}
-      {kit && data.handle && <StoryKitSheet subject={kit} handle={data.handle} onClose={() => setKit(null)} />}
       {reading && <WorkPreview key={`${reading.key}:${readingSeries}`} item={reading} t={pw} watchFirst={readingSeries} onClose={() => setReading(null)} />}
-      {asking && <AskSheet w={w} item={asking} note={note} setNote={setNote} busy={busy} onSend={() => void sendChanges()} onClose={() => setAsking(null)} />}
+      {asking && <EditorialChat initialBok={asking.bokId ?? asking.key} request onChange={()=>void load()} onClose={()=>setAsking(null)}/>}
       {withdrawing && (
         <Sheet title={w.withdrawTitle} closeLabel={w.cancel} onClose={() => setWithdrawing(null)}>
           <p className="serif" style={{ fontSize: 22 }}>{withdrawing.title}</p>
@@ -1123,74 +868,70 @@ export function MyPage({
   );
 }
 
-/**
- * Requests and ideas (2026-11-20): what was the page's conversation with the
- * team, behind one button. A note says what kind it is - something broken,
- * an idea, a question - so the team reads it the right way; the answers come
- * back below, as before (`send_my_author_space_message`).
- */
-function RequestsSheet({ w, messages, language, busy, onSend, onClose }: {
-  w: Words;
-  messages: NonNullable<MyAuthorSpace["messages"]>;
-  language: string;
-  busy: boolean;
-  onSend: (body: string) => Promise<boolean | undefined>;
-  onClose: () => void;
+// ------------------------------------------------------------------ published boks
+
+function PageCover({item}: {item: PageItem}) {
+  const cover = coverOf(item);
+  return <>
+    <span className="pf-cover" aria-hidden="true">
+      {cover && <img src={cover} draggable={false} alt="" loading="lazy" style={{objectPosition: bokArtworkFocus(item.bokId ?? item.key)}} />}
+    </span>
+    <span className="pf-work-name">{item.title}</span>
+  </>;
+}
+
+/** Each cover opens the same bok as the library. */
+function PageShelf({items, w, onOpen, onOrder}: {
+  items: PageItem[]; w: Words; onOpen: (id: string) => void;
+  /** «Изменить порядок» (kept on the owner's ask, 2026-12-17): two or more works to order. */
+  onOrder?: () => void;
 }) {
-  const [kind, setKind] = useState<"problem" | "idea" | "question">("problem");
-  const [body, setBody] = useState("");
-  const newestFirst = [...messages].reverse();
+  const shelf = useRef<HTMLUListElement>(null);
+  const [start, setStart] = useState(true);
+  const [end, setEnd] = useState(true);
+  useEffect(() => {
+    const row = shelf.current;
+    if (!row) return;
+    function update() {
+      if (!row) return;
+      setStart(row.scrollLeft < 2);
+      setEnd(row.scrollLeft + row.clientWidth >= row.scrollWidth - 2);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    row.addEventListener("scroll", update);
+    update();
+    return () => { observer.disconnect(); row.removeEventListener("scroll", update); };
+  }, [items.length]);
+  function scroll(direction: number) {
+    const row = shelf.current;
+    if (row) row.scrollBy({left: direction * row.clientWidth * .9, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+  }
   return (
-    <Sheet title={w.requestsTitle} closeLabel={w.cancel} onClose={onClose}>
-      <p>{w.requestsHint}</p>
-      <div className="amp-kinds" role="radiogroup" aria-label={w.requestsTitle}>
-        {(["problem", "idea", "question"] as const).map((entry) => (
-          <button key={entry} type="button" role="radio" aria-checked={kind === entry} className={`amp-kind${kind === entry ? " is-on" : ""}`} onClick={() => setKind(entry)}>{w.kinds[entry]}</button>
-        ))}
-      </div>
-      <textarea className="asp-textarea amp-note" value={body} maxLength={1900} rows={5} autoFocus placeholder={w.requestPlaceholder[kind]} onChange={(event) => setBody(event.target.value)} />
-      <div className="sheet-buttons">
-        <button type="button" className="btn btn-secondary" onClick={onClose}>{w.cancel}</button>
-        <button type="button" className="btn" disabled={busy || !body.trim()} onClick={() => void onSend(`${w.kindPrefix[kind]}: ${body.trim()}`).then((sent) => { if (sent) setBody(""); })}>{w.send}</button>
-      </div>
-      {newestFirst.length > 0 && (
-        <>
-          <p className="amp-requests__earlier">{w.history}</p>
-          <ol className="conv-list amp-requests__list">
-            {newestFirst.map((message) => (
-              <li key={message.id} className={`conv-msg${message.fromAuthor ? " is-own" : " is-team"}`}>
-                <span className="conv-meta">{message.fromAuthor ? w.fromYou : w.fromTeam} · {new Date(message.createdAt).toLocaleString(language, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{message.workTitle ? ` · ${w.aboutWork(message.workTitle)}` : ""}</span>
-                <span className="conv-body">{message.body}</span>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
-    </Sheet>
+    <section className="pf-shelf">
+      <header>
+        <h2>{w.pageBoks}<span>{items.length}</span></h2>
+        {onOrder && items.length > 1 && <button type="button" className="pf-order" onClick={onOrder}>{w.reorder}</button>}
+      </header>
+      {items.length === 0 ? <p className="desk-note">{w.emptyShelf}</p> :
+        <div className="pf-strip">
+          <ul ref={shelf}>
+            {items.map((item) => <li key={item.key}>
+              <a href={bokPath(item.bokId ?? item.key)} onClick={event => {
+                if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault(); onOpen(item.bokId ?? item.key);
+              }}>
+                <PageCover item={item}/>
+              </a>
+            </li>)}
+          </ul>
+          {!start && <button type="button" className="pf-prev" aria-label={w.prevBoks} onClick={() => scroll(-1)}><Icon name="back"/></button>}
+          {!end && <button type="button" className="pf-next" aria-label={w.nextBoks} onClick={() => scroll(1)}><Icon name="arrow"/></button>}
+        </div>}
+    </section>
   );
 }
 
-function AskSheet({ w, item, note, setNote, busy, onSend, onClose }: { w: Words; item: PageItem; note: string; setNote: (value: string) => void; busy: boolean; onSend: () => void; onClose: () => void }) {
-  return (
-    <Sheet title={w.askTitle} closeLabel={w.cancel} onClose={onClose}>
-      <p className="serif" style={{ fontSize: 22 }}>{item.title}</p>
-      <p>{w.askHint}</p>
-      <textarea className="asp-textarea amp-note" value={note} maxLength={1000} rows={5} autoFocus onChange={(event) => setNote(event.target.value)} />
-      <div className="sheet-buttons">
-        <button type="button" className="btn btn-secondary" onClick={onClose}>{w.cancel}</button>
-        <button type="button" className="btn" disabled={busy || !note.trim()} onClick={onSend}>{w.send}</button>
-      </div>
-    </Sheet>
-  );
-}
-
-// ------------------------------------------------------------------ order
-
-/**
- * The page's order, with the page itself beside it: the list moves by drag or
- * by arrows, and the phone on the right is the reader's page (`AuthorPortraitPage`,
- * the same component) laid out in the order on the left, before it is saved.
- */
 function OrderView({ w, data, preview, onShelf, header, onSaved }: { w: Words; data: MyAuthorSpace; preview: SpacePreview | null; onShelf: boolean; header: React.ReactNode; onSaved: () => Promise<void> }) {
   const language = useUiLanguage();
   // A hidden work is not on the page readers see, so it has no place to order.
@@ -1401,7 +1142,7 @@ function PublishView({
         </div>
       )}
       <section className="amp-terms">
-        <a href="/terms#author-content" target="_blank" rel="noopener noreferrer">{w.terms}</a>
+        <a href="https://tryboks.com/terms#author-content" target="_blank" rel="noopener noreferrer">{w.terms}</a>
         <p>{w.termsSummary}</p>
         <label className="amp-accept">
           <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />

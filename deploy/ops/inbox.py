@@ -101,8 +101,14 @@ FEEDS = {
             from public.author_space_invites i join public.author_spaces s on s.id = i.space_id
            where i.accepted_at > :'since'::timestamptz
           union all
-          select m.created_at, case when m.work_id is null then 'message' else 'changes' end, m.space_id, w.title, m.body
-            from public.author_space_messages m left join public.author_space_works w on w.id = m.work_id
+          -- From the cabinet chat (2026-12-18): a note about one bok, or a new photo for the page.
+          select m.created_at,
+                 case when m.photo is not null then 'photo' when m.bok_id is not null then 'about'
+                      when m.work_id is null then 'message' else 'changes' end,
+                 m.space_id, coalesce(w.title, b.title), m.body
+            from public.author_space_messages m
+            left join public.author_space_works w on w.id = m.work_id
+            left join public.reels b on b.id = m.bok_id
            where m.from_author and m.created_at > :'since'::timestamptz
           union all
           select p.created_at, 'published', p.space_id,
@@ -177,6 +183,8 @@ AUTHOR_EVENTS = {
     "accepted": "✅ {who} принял(а) приглашение: страница в кабинете, идёт просмотр",
     "changes": "✍️ {who} просит правки к «{work}»",
     "message": "✉️ {who} пишет редакции",
+    "about": "✉️ {who} пишет редакции о «{work}»",
+    "photo": "🖼 {who} прислал(а) новое фото для страницы",
     "published": "🎉 {who} опубликовал(а): {work}",
     "hidden": "🙈 {who} скрыл(а) с сайта «{work}»",
 }
@@ -219,7 +227,7 @@ def message(feed, row):
         lines = [line]
         if row.get("body"):
             lines.append(f"<i>{esc(row['body'], 1500)}</i>")
-        if row.get("kind") in ("changes", "message"):
+        if row.get("kind") in ("changes", "message", "about", "photo"):
             lines.append(f"Ответить: Studio → Авторы → {name}: {STUDIO}")
         if row.get("kind") == "published" and row.get("handle"):
             lines.append(f"Страница: https://go.tryboks.com/@{esc(row['handle'])}")

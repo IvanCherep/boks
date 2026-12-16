@@ -20,7 +20,7 @@ export const zoomMax = 3;
  */
 export type Crop = { width: number; height: number; zoom: number; x: number; y: number };
 
-export type PhotoProblem = "badType" | "photoTooLarge" | null;
+export type PhotoProblem = "badType" | "photoTooLarge" | "badImage" | null;
 
 export function photoProblem(file: { type: string; size: number }): PhotoProblem {
   if (!(photoAcceptedTypes as readonly string[]).includes(file.type)) return "badType";
@@ -74,4 +74,32 @@ export function encodeCrop(image: CanvasImageSource, crop: Crop): string {
   const url = canvas.toDataURL("image/jpeg", 0.86);
   if (!url.startsWith("data:image/jpeg;base64,")) throw new Error("No JPEG encoder.");
   return url.slice("data:image/jpeg;base64,".length);
+}
+
+/**
+ * A photo the author sends to the editors for their page (the chat,
+ * `request_my_author_photo`): the whole picture, uncropped, re-encoded as a
+ * JPEG with no camera data (location included), its long side at most 2000
+ * pixels and the file under the database's 700 KB.
+ */
+export async function prepareRequestPhoto(photo: Blob): Promise<string> {
+  const bitmap = await createImageBitmap(photo);
+  try {
+    for (const [side, quality] of [[2000, 0.88], [1600, 0.85], [1280, 0.82], [1024, 0.8], [800, 0.78]] as const) {
+      const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("The photo could not be read.");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL("image/jpeg", quality).split(",")[1] ?? "";
+      if (data.length * 0.75 <= 680_000) return data;
+    }
+    throw new Error("The photo is too large.");
+  } finally {
+    bitmap.close();
+  }
 }

@@ -40,6 +40,21 @@ describe("a piece's takes", () => {
     expect((await store.readTakes(anna, id)).takes).toHaveLength(0);
   });
 
+  it("keep the reading a published piece was published with, and let a new take replace it", async () => {
+    const store = await import("@/lib/boks/author/voice/store");
+    const id = bok();
+    await store.addTake(anna, id, webm, meta());
+    await store.addTake(anna, id, wav, meta({ extension: "wav", source: "upload" }));
+    const published = { ...anna, published: true };
+    await expect(store.removeTake(published, id, "take-1.webm")).rejects.toMatchObject({ status: 409 });
+    let takes = await store.removeTake(published, id, "take-2.wav");
+    expect(takes.takes.map((take) => take.file)).toEqual(["take-1.webm"]);
+    takes = await store.addTake(published, id, webm, meta({ fingerprint: later }));
+    expect(takes.chosen).toBe("take-2.webm");
+    takes = await store.removeTake(published, id, "take-1.webm");
+    expect(takes.chosen).toBe("take-2.webm");
+  });
+
   it("choose the newest take of a new text, keep a chosen take of the same text, and fall back on delete", async () => {
     const store = await import("@/lib/boks/author/voice/store");
     const id = bok();

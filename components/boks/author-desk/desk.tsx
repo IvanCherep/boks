@@ -1,11 +1,14 @@
 "use client";
 
+import { piece, storageKey, useCabinet } from "@/components/boks/author-cabinet/cabinet-data";
+import { authorPath, bokPath, editorialPath, legacyBokPanel, sharePath } from "@/lib/boks/author/cabinet-route";
+
 import { AuthorLetterSwitch } from "../notifications/author-letter-switch";
-import { authorShareLabel } from "@/lib/boks/share-link";
 
 import "@/app/author-desk.css";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useShellSlots } from "@/components/boks/author-cabinet/author-shell";
 import {
   blankWork,
   canQueue,
@@ -33,31 +36,34 @@ import { maxBokCharacters } from "@/lib/boks/contracts";
 import { minutesOrDefault, minutesWord, textLimitSeconds, tooLongNote } from "@/lib/boks/author/length";
 import { durationProblem, fileProblem, useDesk, useTakes, type Desk, type DeskStatus } from "./store";
 import { Teleprompter } from "./teleprompter";
-import { ShareBlock, shareDeadline, shareMarker, useShareLinks } from "./share-links";
+import { shareDeadline, shareMarker, useShareLinks } from "./share-links";
 import { AgreementCard, useMyAgreement } from "@/components/boks/author-cabinet/agreement-card";
 import { OpenPage, StartPath } from "./start-path";
 import { chooseTake, uploadTake } from "@/components/boks/author-cabinet/voice-data";
-import { loadMyAuthorSpace, markMyMessagesSeen, sendMyMessage, type SpaceMessage } from "@/components/boks/author-spaces/data";
+import { loadMyAuthorSpace } from "@/components/boks/author-spaces/data";
+import { EditorialChat, ThreadLink } from "./publication";
 import { voiceFingerprint } from "@/lib/boks/author/voice/rules";
 import { MusicCreditField } from "@/components/boks/author-desk/music-credit";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { deskWords, historyCodes, historyLine, type DeskWords } from "./desk-messages";
+import { Icon } from "@/components/boks/author-cabinet/ui";
 import { ItalicText } from "@/components/boks/italic-text";
 import { stripItalic } from "@/lib/boks/italic";
 import { ItalicButton, useItalicField } from "@/components/boks/italic-editing";
 
 /* The Workshop's words live in `desk-messages.ts`, English and Russian side by side. */
 
-type Route = { work: null; studio?: boolean } | { work: string; step: Stage };
+type Route = { work: null; studio?: boolean; adding?: boolean } | { work: string; step: Stage };
 
 function readRoute(): Route {
   const hash = typeof window === "undefined" ? "" : window.location.hash;
-  const match = /^#w\/([^/]+)\/(\w+)$/.exec(hash);
+  const match = /^#w\/([^/]+)\/(\w+)(?:\/(?:about|thread))?$/.exec(hash);
   if (match) {
     // Older links named five rooms; the first two now live inside «Текст».
     const step = match[2] === "idea" || match[2] === "materials" ? "text" : match[2];
     if ((stages as readonly string[]).includes(step)) return { work: match[1], step: step as Stage };
   }
+  if (hash === "#add") return {work: null, adding: true};
   if (hash === "#studio") return { work: null, studio: true };
   return { work: null };
 }
@@ -148,8 +154,11 @@ function useStatus(work: Work, desk: Desk) {
 
 export function AuthorDesk() {
   const t = useMessages(deskWords);
+  const slots = useShellSlots();
+  // Covers and Series lengths of the author's pieces, read once for the whole Workshop.
+  useCabinet();
   const desk = useDesk();
-  const [route, setRoute] = useState<Route>({ work: null });
+  const [route, setRoute] = useState<Route>(readRoute);
   const [support, setSupport] = useState(false);
   const [welcome, setWelcome] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -169,14 +178,13 @@ export function AuthorDesk() {
   }, [loads, support]);
   useEffect(() => {
     const sync = () => {
-      // «Напишите редакции» from «Договор и оплаты»: /author/desk#support opens the messages.
       if (window.location.hash === "#support") {
-        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-        setRoute(readRoute());
-        setSupport(true);
+        window.location.replace(editorialPath());
         return;
       }
-      setRoute(readRoute());
+      const next = readRoute();
+      if (next.work !== null || next.adding) window.scrollTo({ top: 0, behavior: "instant" });
+      setRoute(next);
       // A link away closes whatever was open over the page.
       setSupport(false);
     };
@@ -184,17 +192,7 @@ export function AuthorDesk() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  // Read after hydration: the server has no localStorage.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        if (!window.localStorage.getItem(welcomeKey)) setWelcome(true);
-      } catch {
-        /* no storage: no welcome */
-      }
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
+  // The guide is always one click away and never obscures a manuscript.
   const go = (hash: string) => {
     window.location.hash = hash;
     window.scrollTo({ top: 0 });
@@ -202,18 +200,42 @@ export function AuthorDesk() {
 
   if (desk.status !== "ready" || !desk.state) return <DeskGate status={desk.status} problem={desk.problem} onRetry={() => void desk.refresh()} />;
   const work = route.work ? desk.state.works.find((item) => item.id === route.work) : null;
-
+  const adding = route.work === null && route.adding;
+  const from = new URLSearchParams(window.location.search).get("from");
+  const returnUrl = from === "library" || from === "manage" ? authorPath({tab:"library"},from === "manage" ? "my-page" : "library") : authorPath();
+  const backLabel = from === "library" ? t.toLibrary : from === "manage" ? t.toProfile : t.workshop;
+  const mailSlot = !adding && !route.work ? slots.mail : null;
   return (
     <main className="acab desk">
+      {mailSlot && createPortal(
+        <a href={editorialPath()} className="au-mail" title={t.writeEditors} aria-label={unread ? `${t.writeEditors} (${unread})` : t.writeEditors}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2.5" y="4.75" width="19" height="14.5" rx="2.5"/><path d="m3 6.2 8 6a1.7 1.7 0 0 0 2 0l8-6"/>
+          </svg>
+          {unread > 0 && <b>{unread}</b>}
+        </a>, mailSlot)}
       <header className="desk-top">
-        <a href="#" className="desk-brand" onClick={(event) => (event.preventDefault(), go(""))}>
-          boks <span>{t.workshop}</span>
-        </a>
+        {adding || work ? <a className="desk-back au-return" href={returnUrl}
+          onClick={async (event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            if (work) {
+              event.preventDefault();
+              try { await desk.flush(work.id); }
+              catch { return; }
+              window.location.assign(returnUrl);
+            }
+          }}><Icon name="back" />{backLabel}</a> :
+          <span className="desk-brand"><span>{t.workshop}</span></span>}
         <nav className="desk-top-links">
-          <a href="/author#my-page">{t.myPage}</a>
-          <a href="/author#card">{t.card}</a>
-          <a href="/author#books">{t.books}</a>
-          <button type="button" onClick={() => setSupport(true)}>
+          <button type="button" data-workshop-guide onClick={() => setWelcome(true)}>{t.howItWorks}</button>
+          <button type="button" onClick={async () => {
+            if (work) {
+              try { await desk.flush(work.id); }
+              catch { return; }
+            }
+            if (work) setSupport(true);
+            else window.location.assign(editorialPath());
+          }}>
             {t.writeEditors}{unread ? <b className="desk-badge">{unread}</b> : null}
           </button>
         </nav>
@@ -226,7 +248,9 @@ export function AuthorDesk() {
           </button>
         </div>
       ) : null}
-      {route.work && !work ? (
+      {adding ? (
+        <NewWork desk={desk} go={go} />
+      ) : route.work && !work ? (
         <div className="desk-work">
           <div className="desk-empty">
             <h3>{t.noText}</h3>
@@ -239,17 +263,10 @@ export function AuthorDesk() {
       ) : work && route.work ? (
         <WorkScreen key={work.id} work={work} step={(route as { step: Stage }).step} go={go} desk={desk} />
       ) : (
-        <Home desk={desk} go={go} onHelp={() => setWelcome(true)} />
+        <Home desk={desk} onHelp={() => setWelcome(true)} />
       )}
-      {support ? (
-        <SupportSheet
-          desk={desk}
-          onClose={() => {
-            setSupport(false);
-            setUnread(0);
-          }}
-        />
-      ) : null}
+      {support && work && <EditorialChat initialBok={work.id}
+        onChange={()=>void desk.refresh()} onClose={()=>{setSupport(false);void desk.refresh()}}/>}
       {welcome ? (
         <Welcome
           perYear={desk.state.plan.perYear}
@@ -257,7 +274,7 @@ export function AuthorDesk() {
           onClose={() => {
             setWelcome(false);
             try {
-              window.localStorage.setItem(welcomeKey, "1");
+              window.localStorage.setItem(storageKey(welcomeKey), "1");
             } catch {
               /* fine */
             }
@@ -275,7 +292,7 @@ function DeskGate({ status, problem, onRetry }: { status: DeskStatus; problem: s
     <main className="acab desk">
       <header className="desk-top">
         <a href="/author" className="desk-brand">
-          boks <span>{t.workshop}</span>
+          <span>{t.workshop}</span>
         </a>
       </header>
       <div className="desk-home">
@@ -323,22 +340,27 @@ function DeskGate({ status, problem, onRetry }: { status: DeskStatus; problem: s
 /* Home                                                               */
 /* ------------------------------------------------------------------ */
 
-function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; onHelp: () => void }) {
+// Mount only on the workshop landing page. The editable workspace keeps its full width.
+function DeskObjects({ work }: {work?: Work}) {
+  const container = useShellSlots().table;
+  if (!container) return null;
+  const artwork = work && piece(work.id)?.art;
+  return createPortal(<>
+    <div className="writer-prints">
+      {artwork && <div className="writer-landscape"><img alt="" src={artwork} /></div>}
+      <img className="writer-specs" alt="" src="/author/atelier/readers.webp" width="1024" height="512" decoding="async" />
+    </div>
+    <img alt="" className="writer-keys" src="/author/atelier/keyboard.webp" width="1983" height="793" decoding="async" />
+    <img alt="" className="writer-pages" src="/author/atelier/proofs.webp" width="1024" height="1536" decoding="async" />
+  </>, container);
+}
+
+function Home({ desk, onHelp }: { desk: Desk; onHelp: () => void }) {
   const t = useMessages(deskWords);
   const language = useUiLanguage();
   const works = desk.state!.works;
   const { ready } = useQueue(desk);
-  const [adding, setAdding] = useState(false);
   const [row, setRow] = useState<Work[] | null>(null);
-  // «Новый бок» on My page lands here with the sheet open.
-  useEffect(() => {
-    if (window.location.hash !== "#add") return;
-    const timer = window.setTimeout(() => {
-      setAdding(true);
-      window.history.replaceState(null, "", window.location.pathname);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
   const hour = new Date().getHours();
   const greeting = t.greeting(hour);
   const active = works.filter((work) => !work.shelved || work.editors.step);
@@ -360,67 +382,29 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
   const unshared = (shares.series ?? []).filter((item) => !item.links.length && item.publishedAt);
   const firstDue = unshared.map((item) => shareDeadline(item.publishedAt)).filter((date): date is Date => Boolean(date)).sort((a, b) => a.getTime() - b.getTime())[0];
   const unsharedDue = firstDue ? t.dayMonth(firstDue) : null;
-  const hasWaiting = ready.length || needVoice.length || recorded.length || replies.length || answered.length || teamReady.length || unshared.length;
+  const hasWaiting = ready.length || needVoice.length || recorded.length || replies.length || answered.length || teamReady.length || (shares.duty && unshared.length);
   // The online contract while it waits for its payment («Договор и оплата»).
   const contract = useMyAgreement();
   const contractWaiting = contract.agreement?.payState === "awaiting" || contract.agreement?.payState === "reported";
   const [payOpen, setPayOpen] = useState(false);
   const [sendingAll, setSendingAll] = useState(false);
 
-  const startDraft = async () => {
-    try {
-      const created = await desk.add(blankWork(""));
-      go(`w/${created.id}/text`);
-    } catch {
-      /* said in the strip */
-    }
-  };
-
   return (
     <div className="desk-home">
-      {adding ? (
-        <AddTextSheet
-          maxMinutes={desk.state?.author.maxMinutes}
-          onClose={() => setAdding(false)}
-          onCreate={async (work, later) => {
-            try {
-              const created = await desk.add(later ? { ...work, shelved: true } : work);
-              // Saved on the server: the sheet's kept copy is no longer needed.
-              try {
-                window.localStorage.removeItem(addDraftKey);
-              } catch {
-                /* nothing kept */
-              }
-              setAdding(false);
-              if (!later) go(`w/${created.id}/voice`);
-            } catch {
-              // The sheet stays open with the text; the strip above says what went wrong.
-            }
-          }}
-        />
-      ) : null}
+      <DeskObjects work={published[0]} />
       {row ? <RecordRow works={row} desk={desk} onClose={() => setRow(null)} /> : null}
 
       <section className="desk-hero">
-        <h1>
-          {greeting}
-          {authorName ? `, ${authorName}` : ""}
-        </h1>
-        {desk.state?.author.handle ? (
-          <p className="desk-address">
-            {authorShareLabel(desk.state.author.handle)} · <a href="/author?address=1#my-page">{t.changeAddress}</a>
-          </p>
-        ) : null}
+        <div className="au-greeting">
+          <time>{new Date().toLocaleDateString(language === "ru" ? "ru-RU" : "en-US",{weekday:"long",day:"numeric",month:"long"})}</time>
+          <h1>{greeting}{authorName && <>, {authorName}</>}<span className="au-period">.</span></h1>
+        </div>
         <div className="desk-hero-actions">
-          <button type="button" className="desk-btn desk-btn-red" onClick={() => setAdding(true)}>
-            {t.addText}
-          </button>
-          <button type="button" className="desk-quiet" onClick={() => void startDraft()}>
-            {t.orDraft}
-          </button>
+          <a className="desk-btn desk-btn-red" href="#add">
+            <Icon name="plus" />{t.addText}
+          </a>
         </div>
       </section>
-
       <StartPath
         desk={desk}
         agreement={contract.agreement}
@@ -445,9 +429,7 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
           <div className="desk-waiting">
             {ready.map((work) => (
               <article key={work.id} className="desk-ready">
-                <div className="desk-ready-cover" aria-hidden>
-                  <span>{work.title}</span>
-                </div>
+                <img className="desk-ready-cover" alt="" src={piece(work.id)?.art ?? undefined} />
                 <div className="desk-ready-body">
                   <p className="desk-ready-kicker">{t.seriesReady}</p>
                   <h3>{work.title}</h3>
@@ -459,8 +441,8 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
               </article>
             ))}
 
-            {unshared.length ? (
-              <a href={`#w/${unshared[0].bokId}/editors`} className="desk-nudge is-share">
+            {shares.duty && unshared.length ? (
+              <a href={sharePath(unshared[0].bokId, true)} className="desk-nudge is-share">
                 <span>
                   {unshared.length > 1 ? (
                     <>{t.shareMany}</>
@@ -623,34 +605,27 @@ function Home({ desk, go, onHelp }: { desk: Desk; go: (hash: string) => void; on
         </section>
       ) : null}
 
-      {published.length ? (
+      {published.length > 0 && (
         <section className="desk-section">
-          <h2 className="desk-h2">{t.published}</h2>
-          <div className="desk-shelf">
-            {published.map((work) => (
-              <a key={work.id} href={`#w/${work.id}/editors`} className="desk-book is-out">
-                <span className="desk-book-cover" aria-hidden />
-                <span className="desk-book-title">{work.title}</span>
-                <span className="desk-book-meta">{work.editors.publishedAt ? t.when(work.editors.publishedAt) : ""}</span>
-                {shareMarker(shares.series?.find((item) => item.bokId === work.id), shares.duty, language) ? (
-                  <span className="desk-book-meta desk-share-mark">{shareMarker(shares.series?.find((item) => item.bokId === work.id), shares.duty, language)}</span>
-                ) : null}
-              </a>
-            ))}
+          <div className="au-heading"><h2 className="desk-h2">{t.published}</h2><a href={authorPath({tab:"library"},"library")}>{t.myLibrary} <Icon name="arrow" /></a></div>
+          <div className="au-published">
+            {/* One responsive row of the latest publications, up to five on wide screens. */}
+            {published.slice(0, 5).map((work) => {
+              const art = piece(work.id);
+              const marker = shareMarker(shares.series?.find((item) => item.bokId === work.id), shares.duty, language);
+              return <a key={work.id} className="au-work-link" href={bokPath(work.id)}>
+                <span className="desk-book is-out">
+                  {art?.art && <img className="desk-book-cover" src={art.art} style={{objectPosition:art.focus}} alt="" loading="lazy" />}
+                  <span className="desk-book-title">{work.title}</span>
+                  {work.editors.publishedAt && <span className="desk-book-meta">{t.when(work.editors.publishedAt)}</span>}
+                </span>
+                {marker && <small className="desk-share-mark">{marker}</small>}
+              </a>;
+            })}
           </div>
         </section>
-      ) : null}
-
+      )}
       <AuthorLetterSwitch />
-
-      <footer className="desk-footer">
-        <button type="button" onClick={onHelp}>
-          {t.howItWorks}
-        </button>
-        {contract.agreement ? (
-          <a href="/author/billing">{contract.agreement.priceRub > 0 && contract.agreement.payState !== "waived" ? t.contractPayments : t.contractDocuments}</a>
-        ) : null}
-      </footer>
     </div>
   );
 }
@@ -754,21 +729,25 @@ type Update = (change: (work: Work) => Work) => void;
 
 function WorkScreen({ work, step, go, desk }: { work: Work; step: Stage; go: (hash: string) => void; desk: Desk }) {
   const t = useMessages(deskWords);
-  const reached = stages.indexOf(stageOf(work));
   const update: Update = (change) => desk.update(work.id, change);
   const status = useStatus(work, desk);
-  const out = work.editors.step === "published";
+  // Old bookmarks and a just-approved manuscript both lead to the same bok.
+  const published = work.editors.step === "published";
+  useEffect(() => {
+    if (published) window.location.replace(bokPath(work.id, legacyBokPanel(window.location.hash)));
+  }, [work.id, published, step]);
+  if (published) return null;
   return (
-    <div className="desk-work">
-      <a href="#" className="desk-back" onClick={(event) => (event.preventDefault(), go(""))}>
-        {t.backToWorkshop}
-      </a>
-      <TitleField
+    <div className="desk-work au-work">
+      <div className="au-compose-title">
+      {step === "text" ? <h1>{work.editors.step ? t.text : t.statusDraft}<span className="au-period">.</span></h1> : <TitleField
         value={work.title}
         // With the editors or published, the title is fixed like the text: saving it would take the bok back to drafts.
         readOnly={Boolean(work.editors.step && work.editors.step !== "queued")}
         onChange={(title) => update((current) => ({ ...current, title }))}
-      />
+      />}
+      <PublicationSteps work={work} step={step} />
+      </div>
       <div className="desk-status-row">
         <p className="desk-status">{status}</p>
         {work.editors.step ? null : work.shelved ? (
@@ -803,21 +782,11 @@ function WorkScreen({ work, step, go, desk }: { work: Work; step: Stage; go: (ha
         ) : null}
       </div>
 
-      <nav className="desk-steps" aria-label={t.stepsLabel}>
-        {stages.map((name, index) => (
-          <a
-            key={name}
-            href={`#w/${work.id}/${name}`}
-            className={`${name === step ? "is-on" : ""} ${index < reached || out ? "is-done" : ""}`}
-            aria-current={name === step ? "step" : undefined}
-          >
-            <span className="desk-step-n">{index < reached || out ? "✓" : index + 1}</span>
-            {t.steps[name]}
-          </a>
-        ))}
-      </nav>
-
-      {step === "text" ? <TextStep work={work} update={update} go={go} /> : null}
+      {step === "text" ? <TextStep work={work} update={update} onContinue={async () => {
+        try { await desk.flush(work.id); }
+        catch { return; }
+        go(`w/${work.id}/voice`);
+      }} /> : null}
       {step === "voice" ? <VoiceStep work={work} update={update} desk={desk} go={go} /> : null}
       {step === "editors" ? <SeriesStep work={work} desk={desk} go={go} /> : null}
     </div>
@@ -826,79 +795,170 @@ function WorkScreen({ work, step, go, desk }: { work: Work; step: Stage; go: (ha
 
 /* 1. Text ------------------------------------------------------------ */
 
-function TextStep({ work, update, go }: { work: Work; update: Update; go: (hash: string) => void }) {
+function PublicationSteps({work, step}: {work?: Work; step: Stage}) {
   const t = useMessages(deskWords);
-  const { attach: italicAttach, onPaste: italicPaste, onKeyDown: italicKeyDown, toggle: italicToggle } = useItalicField((next) => update((current) => ({ ...current, text: next })));
+  const reached = work ? stages.indexOf(stageOf(work)) : 0;
+  return <nav className="au-steps" aria-label={t.stepsLabel}>
+    {stages.map((name, index) => {
+      const done = work?.editors.step === "published" || index < reached;
+      const label = <><span aria-hidden="true">{done && step !== name ? <Icon name="check" /> : index + 1}</span>{name === "editors" && !work?.editors.step ? t.reviewStep : t.steps[name]}</>;
+      return <div key={name} className={step === name ? "is-on" : done ? "is-done" : ""}>
+        {work && name !== step ? <a href={`#w/${work.id}/${name}`} onClick={() => window.scrollTo(0,0)}>{label}</a>
+          : <span aria-current={name === step ? "step" : undefined}>{label}</span>}
+      </div>;
+    })}
+  </nav>;
+}
+
+const addDraftKey = "boks-desk-add-text-v1";
+
+function newManuscript(maxMinutes?: number) {
+  const work = {...blankWork(""), form: "poem" as Work["form"], maxMinutes: minutesOrDefault(maxMinutes)};
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(storageKey(addDraftKey)) || "null");
+    if (kept) {
+      work.title = kept.title ?? "";
+      work.form = kept.form === "prose" ? "prose" : "poem";
+      work.text = kept.text ?? "";
+      work.materials = kept.materials ?? [];
+      work.idea = kept.idea ?? work.idea;
+    }
+  } catch { /* The editor can also open without local storage. */ }
+  return work;
+}
+
+// An unfinished paste survives a refresh. Only an explicit save creates a library entry.
+function NewWork({desk, go}: {desk: Desk; go: (hash: string) => void}) {
+  const t = useMessages(deskWords);
+  const [work, setWork] = useState<Work>(() => newManuscript(desk.state?.author.maxMinutes));
+  const [saving, setSaving] = useState(false);
+  const [unsafe, setUnsafe] = useState(false);
+  const {title, form, text, materials, idea} = work;
+  const touched = !!(title.trim() || text.trim() || materials.length || idea.notes.length || idea.concept);
+  useEffect(() => {
+    let failed = false;
+    try {
+      if (touched) localStorage.setItem(storageKey(addDraftKey), JSON.stringify({title, form, text, materials, idea}));
+      else localStorage.removeItem(storageKey(addDraftKey));
+    } catch { failed = touched; }
+    const timer = window.setTimeout(() => setUnsafe(failed), 0);
+    return () => window.clearTimeout(timer);
+  }, [title, form, text, materials, idea, touched]);
+  const commit = async (asDraft: boolean) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const saved = await desk.add({...work, title: title.trim(), text: text.trim()});
+      try { localStorage.removeItem(storageKey(addDraftKey)); } catch { /* no storage */ }
+      if (asDraft) {
+        window.location.replace(authorPath({tab:"library",filter:"draft"},"library"));
+      } else {
+        // Back from voice reopens the saved piece, never a second blank one.
+        window.history.replaceState(null, "", `#w/${saved.id}/text`);
+        go(`w/${saved.id}/voice`);
+      }
+    } catch {
+      setSaving(false);
+      window.scrollTo(0,0);
+    }
+  };
+  const clear = () => {
+    if (window.confirm(t.confirmClear)) setWork({...blankWork(""), form: "poem", maxMinutes: work.maxMinutes});
+  };
+  return <div className="desk-work au-work au-new">
+    <div className="au-compose-title">
+      <h1>{t.untitledWork}<span className="au-period">.</span></h1>
+      <PublicationSteps step="text" />
+    </div>
+    {unsafe && <p className="desk-warn" role="alert">{t.storageError}</p>}
+    <TextStep work={work} update={setWork} saving={saving} onSave={() => commit(true)} onContinue={() => commit(false)} />
+    {touched && <div className="au-local">{!unsafe && <span><Icon name="check" />{t.kept}</span>}
+      <button type="button" onClick={clear} disabled={saving}>{t.clearCopy}</button></div>}
+  </div>;
+}
+
+function TextStep({ work, update, saving, onContinue, onSave }: {
+  work: Work; update: Update; saving?: boolean;
+  onContinue: () => Promise<void>; onSave?: () => Promise<void>;
+}) {
+  const t = useMessages(deskWords);
+  const { attach: italicAttach, onPaste: italicPaste, onKeyDown: italicKeyDown, toggle: italicToggle } = useItalicField((text) => update((current) => ({ ...current, text })));
   const language = useUiLanguage();
   const [notesOpen, setNotesOpen] = useState(false);
-  const locked = work.editors.step && work.editors.step !== "queued";
-  const seconds = readingSeconds(work.text, work.form);
-  const words = work.text.trim() ? work.text.trim().split(/\s+/).length : 0;
+  const [preview, setPreview] = useState(false);
+  const locked = Boolean(work.editors.step && work.editors.step !== "queued");
+  const text = stripItalic(work.text).trim();
+  const seconds = text ? readingSeconds(text, work.form) : 0;
+  const minutes = workMinutes(work);
+  const words = text ? text.split(/\s+/).length : 0;
+  const reason = work.text.trim().length > maxBokCharacters ? t.tooManyCharacters(maxBokCharacters)
+    : seconds > textLimitSeconds(minutes) ? tooLongNote(minutes, "text", language) : "";
   const pins = pinsByPart(work.materials);
   const planItems = work.idea.concept?.plan ?? [];
   const hasNotes = Boolean(work.idea.concept || work.idea.notes.length || work.materials.length);
-
+  const canSave = (work.title.trim() || text || hasNotes) && work.text.trim().length <= maxBokCharacters;
   return (
-    <div className={`desk-write ${hasNotes ? "has-notes" : ""}`}>
-      <section className="desk-paper">
-        <div className="desk-paper-top">
-          <div className="desk-switch" role="group" aria-label={t.formLabel}>
+    <div className={`desk-write au-writing ${hasNotes ? "has-notes" : ""}`}>
+      <section className="au-folio" aria-label={t.text}>
+        <div className="au-tools">
+          <div className="au-form" role="group" aria-label={t.formLabel}>
             {(["poem", "prose"] as const).map((form) => (
-              <button key={form} type="button" disabled={!!locked} className={work.form === form ? "is-on" : ""} onClick={() => update((current) => ({ ...current, form }))}>
+              <button key={form} type="button" disabled={locked || saving || preview} aria-pressed={work.form===form}
+                onClick={() => update((current) => ({ ...current, form }))}>
                 {form === "poem" ? t.poem : t.prose}
               </button>
             ))}
           </div>
-          <button type="button" className="desk-quiet" onClick={() => setNotesOpen(true)}>
-            {hasNotes ? t.notes : t.addNotes}
+          {!locked && !preview && <ItalicButton onToggle={italicToggle} />}
+          <button className="au-note-tool" type="button" disabled={saving} aria-label={t.notes} title={t.notes} onClick={() => setNotesOpen(true)}>
+            <Icon name="file" /><span>{t.notes}</span>
+          </button>
+          {!locked && <button type="button" className="au-preview-tool" disabled={saving || (!preview && !text)} aria-pressed={preview}
+            aria-label={preview ? t.writingView : t.readingView} title={preview ? t.writingView : t.readingView} onClick={() => setPreview(!preview)}>
+            <Icon name={preview ? "write" : "eye"} /><span>{preview ? t.writingView : t.readingView}</span>
+          </button>}
+        </div>
+        {locked && <p className="desk-calm">{t.lockedText}</p>}
+        {preview || locked ? <article className="au-read-proof">
+          <h2>{work.title || t.untitled}</h2>
+          <div className={`au-preview-body is-${work.form}`}><ItalicText text={work.text} /></div>
+        </article> : <div className="au-draft-fields">
+          <TitleField value={work.title} composing readOnly={saving} onChange={title => update(current => ({...current,title}))}/>
+          <textarea ref={italicAttach} onPaste={italicPaste} onKeyDown={italicKeyDown}
+            className={`desk-editor is-${work.form}`} rows={9} value={work.text} readOnly={saving}
+            placeholder={work.form === "poem" ? t.pastePoetry : t.pasteProse}
+            aria-label={t.text} onChange={event => {
+              const text = event.target.value;
+              update(current => ({ ...current, text }));
+            }} spellCheck />
+        </div>}
+        <div className="au-editor-foot">
+          {reason && <p className="desk-warn" role="alert">{reason}</p>}
+          <div className="au-writing-count">
+            <span>{t.wordTotal(words)}</span>
+            <span title={t.readTime} aria-label={`${t.readTime} ${duration(seconds)} / ${duration(minutes*60)}`}>
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>
+              {seconds ? `≈ ${duration(seconds)} / ${duration(minutes*60)}` : t.aloudLimit(minutesWord(minutes,language))}
+            </span>
+          </div>
+          {onSave && <button type="button" className="desk-btn au-save" disabled={!canSave || saving} onClick={() => void onSave()}>{t.savePiece}</button>}
+          <button type="button" className="desk-btn desk-btn-red" disabled={!!reason || text.length < textMinimum || saving} onClick={() => void onContinue()}>
+            {saving ? t.saving : t.toVoice}<Icon name="arrow" />
           </button>
         </div>
-        {locked ? <p className="desk-calm">{t.lockedText}</p> : null}
-        {locked ? null : <ItalicButton onToggle={italicToggle} />}
-        <textarea
-          ref={italicAttach}
-          onPaste={italicPaste}
-          onKeyDown={italicKeyDown}
-          className={`desk-editor is-${work.form}`}
-          value={work.text}
-          readOnly={!!locked}
-          placeholder={work.form === "poem" ? t.poemPlaceholder : t.prosePlaceholder}
-          aria-label={t.text}
-          onChange={(event) => update((current) => ({ ...current, text: event.target.value }))}
-          spellCheck
-        />
-        <MusicCreditField bokId={work.id} />
-        <div className="desk-paper-foot">
-          <span>
-            {t.wordsAloud(words, Math.max(1, Math.round(seconds / 60)))}
-            {seconds > textLimitSeconds(workMinutes(work)) ? <b className="desk-warn">{t.keepPassage(minutesWord(workMinutes(work), language))}</b> : null}
-          </span>
-          <button type="button" className="desk-btn desk-btn-red" disabled={work.text.trim().length < textMinimum || seconds > textLimitSeconds(workMinutes(work))} onClick={() => go(`w/${work.id}/voice`)}>
-            {t.nextReadAloud}
-          </button>
-        </div>
-        
       </section>
-
       {hasNotes ? (
         <aside className="desk-margin">
           {work.idea.concept?.about ? <p className="desk-margin-about">{work.idea.concept.about}</p> : null}
           {planItems.length ? <PlanList work={work} update={update} compact /> : null}
           {[...pins].map(([part, items]) => (
-            <div key={part} className="desk-pin">
-              <b>{part}</b>
-              {items.map((item) => (
-                <p key={item.id}>{item.text}</p>
-              ))}
-            </div>
+            <div key={part} className="desk-pin"><b>{part}</b>{items.map(item => <p key={item.id}>{item.text}</p>)}</div>
           ))}
-          <button type="button" className="desk-quiet" onClick={() => setNotesOpen(true)}>
-            {t.allNotes}
-          </button>
+          <button type="button" className="desk-quiet" onClick={() => setNotesOpen(true)}>{t.allNotes}</button>
         </aside>
       ) : null}
-
       {notesOpen ? <NotesSheet work={work} update={update} onClose={() => setNotesOpen(false)} /> : null}
+      {!onSave && <div className="au-music"><MusicCreditField bokId={work.id} /></div>}
     </div>
   );
 }
@@ -1356,21 +1416,16 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
   // Before the page opens: the first Series ready to go out with it, and those still with the editors.
   const firstReady = pageOpen ? [] : (desk.state?.works ?? []).filter((item) => item.editors.step === "approval");
   const firstInWork = pageOpen ? [] : (desk.state?.works ?? []).filter((item) => item.editors.step === "production");
-  const [message, setMessage] = useState("");
-  const [fixing, setFixing] = useState(false);
+  const [chat,setChat]=useState<"thread"|"request"|null>(null);
   const check = canQueue(work);
   const step = work.editors.step;
-  const shares = useShareLinks(step === "published");
   const { queue, planned, pace } = useQueue(desk);
   const position = queue.findIndex((item) => item.id === work.id);
   const toQueue = () => {
     go("");
     window.setTimeout(() => document.getElementById("queue")?.scrollIntoView({ behavior: "smooth" }), 60);
   };
-  const askFix = () => {
-    setFixing(true);
-    window.setTimeout(() => document.getElementById("desk-write")?.focus(), 30);
-  };
+  const askFix = () => setChat("request");
 
   let main: ReactNode;
   const outcome = !step ? work.outcome : undefined;
@@ -1481,15 +1536,13 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
   } else if (step === "approval") {
     main = (
       <div className="desk-state is-ready">
-        <div className="desk-ready-cover is-small" aria-hidden>
-          <span>{work.title}</span>
-        </div>
+        <img className="desk-ready-cover is-small" alt="" src={piece(work.id)?.art ?? undefined} />
         <div>
           <h3>{t.readyTitle}</h3>
           <p>{t.readyBody}</p>
           <div className="desk-state-actions">
             {seriesPiece ? (
-              <a className="desk-btn desk-btn-ink" href={`/l/${seriesPiece}`} target="_blank" rel="noreferrer">
+              <a className="desk-btn desk-btn-ink" href={`/#watch/${seriesPiece}`} target="_blank" rel="noreferrer">
                 {t.watchSeries}
               </a>
             ) : null}
@@ -1523,71 +1576,18 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
       </div>
     );
   } else {
-    main = (
-      <div className="desk-state">
-        <span className="desk-state-big">✓</span>
-        <div>
-          <h3>{t.published}</h3>
-          <p>
-            {work.editors.publishedAt ? t.publishedOn(t.when(work.editors.publishedAt)) : ""}
-            {t.publishedBody}
-            <a href="/series">{t.openShelf}</a>
-          </p>
-          <ShareBlock bokId={work.id} shares={shares} />
-          <MusicCreditField bokId={work.id} compact />
-        </div>
-      </div>
-    );
+    main = null;
   }
 
-  const asking = fixing && step === "approval";
   return (
     <div className="desk-series">
       <section className="desk-series-main">
         {main}
         <History work={work} />
       </section>
-      <aside className="desk-thread" aria-label={t.thread}>
-        <h3 className="desk-thread-title">{t.thread}</h3>
-        <div className="desk-thread-list">
-          {work.editors.notes.length === 0 ? <p className="desk-calm">{t.threadEmpty}</p> : null}
-          {work.editors.notes.map((item, index) => (
-            <div key={index} className={`desk-msg ${item.from === "author" ? "is-me" : ""}`}>
-              <small>
-                {item.from === "author" ? t.you : t.editors} · {t.when(item.at)}
-              </small>
-              <p>{item.text}</p>
-            </div>
-          ))}
-        </div>
-        <form
-          className={`desk-compose ${asking ? "is-fix" : ""}`}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!message.trim()) return;
-            if (asking) {
-              void desk.requestFix(work.id, message.trim());
-              setFixing(false);
-            } else void desk.say(work.id, "author", message.trim());
-            setMessage("");
-          }}
-        >
-          {asking ? <p className="desk-compose-hint">{t.fixHint}</p> : null}
-          <textarea id="desk-write" rows={3} value={message} placeholder={asking ? t.whatToFix : t.writeEditors} aria-label={asking ? t.whatToFix : t.writeEditors} onChange={(event) => setMessage(event.target.value)} />
-          <div className="desk-compose-row">
-            {asking ? (
-              <button type="button" className="desk-quiet" onClick={() => setFixing(false)}>
-                {t.cancel}
-              </button>
-            ) : (
-              <span />
-            )}
-            <button type="submit" className="desk-btn desk-btn-ink" disabled={!message.trim()}>
-              {asking ? t.askFix : t.send}
-            </button>
-          </div>
-        </form>
-      </aside>
+      <ThreadLink id={work.id} onClick={()=>setChat("thread")}/>
+      {chat && <EditorialChat initialBok={work.id} request={chat==="request"}
+        onChange={()=>void desk.refresh()} onClose={()=>{setChat(null);void desk.refresh()}}/>}
     </div>
   );
 }
@@ -1634,7 +1634,7 @@ async function storeTake(desk: Desk, work: Work, blob: Blob, seconds: number, t:
 }
 
 /** The title: one line to type, wrapping when it is long; Enter leaves it, no line breaks. */
-function TitleField({ value, onChange, readOnly }: { value: string; onChange: (value: string) => void; readOnly?: boolean }) {
+function TitleField({ value, onChange, readOnly, composing }: { value: string; onChange: (value: string) => void; readOnly?: boolean; composing?: boolean }) {
   const t = useMessages(deskWords);
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -1655,13 +1655,14 @@ function TitleField({ value, onChange, readOnly }: { value: string; onChange: (v
       rows={1}
       readOnly={readOnly}
       value={value}
-      placeholder={t.title}
+      placeholder={composing ? t.composeTitle : t.title}
       maxLength={120}
       aria-label={t.title}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          event.currentTarget.blur();
+          if (composing) event.currentTarget.closest(".au-folio")?.querySelector<HTMLTextAreaElement>(".desk-editor")?.focus();
+          else event.currentTarget.blur();
         }
       }}
       onChange={(event) => onChange(event.target.value.replace(/\s*\n+\s*/g, " "))}
@@ -1719,96 +1720,6 @@ function Welcome({ onClose, perYear, partner = false }: { onClose: () => void; p
         <button type="button" className="desk-btn desk-btn-red desk-wide" onClick={onClose}>
           {t.gotIt}
         </button>
-      </div>
-    </div>
-  );
-}
-
-const addDraftKey = "boks-desk-add-text-v1";
-
-/** Most authors arrive with finished texts: paste one and go straight to the voice. */
-function AddTextSheet({ onClose, onCreate, maxMinutes }: { onClose: () => void; onCreate: (work: Work, later?: boolean) => Promise<void>; maxMinutes?: number }) {
-  const t = useMessages(deskWords);
-  const language = useUiLanguage();
-  const minutes = minutesOrDefault(maxMinutes);
-  useEscape(onClose);
-  // What is typed or pasted here survives a tap outside, Esc or a reload, until it is saved.
-  const [kept] = useState<{ title?: string; form?: Work["form"]; text?: string }>(() => {
-    try {
-      return JSON.parse(window.localStorage.getItem(addDraftKey) ?? "{}") ?? {};
-    } catch {
-      return {};
-    }
-  });
-  const [title, setTitle] = useState(kept.title ?? "");
-  const [form, setForm] = useState<Work["form"]>(kept.form === "prose" ? "prose" : "poem");
-  const [text, setText] = useState(kept.text ?? "");
-  const { attach: italicAttach, onPaste: italicPaste, onKeyDown: italicKeyDown, toggle: italicToggle } = useItalicField(setText);
-  const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    try {
-      if (title.trim() || text.trim()) window.localStorage.setItem(addDraftKey, JSON.stringify({ title, form, text }));
-      else window.localStorage.removeItem(addDraftKey);
-    } catch {
-      /* storage may be unavailable: the sheet still works */
-    }
-  }, [title, form, text]);
-  const seconds = readingSeconds(text, form);
-  const create = async (later: boolean) => {
-    if (saving) return;
-    const work = blankWork(title.trim());
-    work.form = form;
-    work.text = text.trim();
-    work.maxMinutes = minutes;
-    setSaving(true);
-    try {
-      await onCreate(work, later);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const reason = !text.trim()
-    ? ""
-    : text.trim().length > maxBokCharacters
-      ? t.tooManyCharacters(maxBokCharacters)
-      : seconds > textLimitSeconds(minutes) ? tooLongNote(minutes, "text", language) : "";
-  return (
-    <div className="desk-sheet-back" onClick={onClose}>
-      <div className="desk-sheet" role="dialog" aria-label={t.addText} onClick={(event) => event.stopPropagation()}>
-        <div className="desk-sheet-head">
-          <h3>{t.addText}</h3>
-          <button type="button" className="desk-x" onClick={onClose} aria-label={t.close}>
-            ×
-          </button>
-        </div>
-        <input className="desk-sheet-title" value={title} placeholder={t.title} maxLength={120} aria-label={t.title} onChange={(event) => setTitle(event.target.value)} />
-        <div className="desk-switch" role="group" aria-label={t.formLabel}>
-          {(["poem", "prose"] as const).map((item) => (
-            <button key={item} type="button" className={form === item ? "is-on" : ""} onClick={() => setForm(item)}>
-              {item === "poem" ? t.poem : t.prose}
-            </button>
-          ))}
-        </div>
-        <ItalicButton onToggle={italicToggle} />
-        <textarea ref={italicAttach} onPaste={italicPaste} onKeyDown={italicKeyDown} className="desk-paste" rows={12} value={text} aria-label={t.text} placeholder={t.pastePlaceholder} onChange={(event) => setText(event.target.value)} />
-        <p className="desk-calm">{reason || (text.trim() ? t.aboutMinutes(Math.max(1, Math.round(seconds / 60))) : t.upTo(minutesWord(minutes, language)))}</p>
-        <button
-          type="button"
-          className="desk-btn desk-btn-red"
-          disabled={!!reason || !text.trim() || saving}
-          onClick={() => void create(false)}
-        >
-          {saving ? t.saving : t.nextReadAloud}
-        </button>
-        <button
-          type="button"
-          className="desk-quiet desk-center"
-          disabled={!text.trim() || saving || text.trim().length > maxBokCharacters}
-          onClick={() => void create(true)}
-        >
-          {t.saveForLater}
-        </button>
-        <p className="desk-calm">{t.addFoot}</p>
       </div>
     </div>
   );
@@ -1916,92 +1827,5 @@ function RecordRow({ works, desk, onClose }: { works: Work[]; desk: Desk; onClos
       </div>
     </div>,
     document.body
-  );
-}
-
-function SupportSheet({ desk, onClose }: { desk: Desk; onClose: () => void }) {
-  useEscape(onClose);
-  const t = useMessages(deskWords);
-  const [kind, setKind] = useState<keyof DeskWords["supportKinds"]>("question");
-  const [text, setText] = useState("");
-  const [messages, setMessages] = useState<SpaceMessage[] | null>(null);
-  const [sending, setSending] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    loadMyAuthorSpace()
-      .then((page) => {
-        if (!alive) return;
-        setMessages(page.messages ?? []);
-        if (page.unread) void markMyMessagesSeen().catch(() => undefined);
-      })
-      .catch(() => {
-        if (alive) setMessages([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const send = async () => {
-    const body = text.trim();
-    if (!body || sending) return;
-    setSending(true);
-    try {
-      const page = await sendMyMessage(`${t.supportKinds[kind]}: ${body}`);
-      setMessages(page.messages ?? []);
-      setText("");
-    } catch (error) {
-      desk.fail(error, t.messageFailed);
-    } finally {
-      setSending(false);
-    }
-  };
-  const shown = [...(messages ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-40);
-  return (
-    <div className="desk-sheet-back" onClick={onClose}>
-      <div className="desk-sheet" role="dialog" aria-label={t.writeEditors} onClick={(event) => event.stopPropagation()}>
-        <div className="desk-sheet-head">
-          <h3>{t.writeEditors}</h3>
-          <button type="button" className="desk-x" onClick={onClose} aria-label={t.close}>
-            ×
-          </button>
-        </div>
-        <p className="desk-calm">{t.supportLead}</p>
-        {messages === null ? <p className="desk-calm">{t.loadingThread}</p> : null}
-        {messages?.length === 0 ? <p className="desk-calm">{t.noMessages}</p> : null}
-        <div className="desk-thread-list">
-          {shown.map((item) => (
-            <div key={item.id} className={`desk-msg ${item.fromAuthor ? "is-me" : ""}`}>
-              <small>
-                {item.fromAuthor ? t.you : t.editors} · {t.when(item.createdAt)}
-                {item.workTitle ? ` · ${t.quote(item.workTitle)}` : ""}
-              </small>
-              <p>{item.body}</p>
-            </div>
-          ))}
-        </div>
-        <div className="desk-chips">
-          {(Object.keys(t.supportKinds) as (keyof DeskWords["supportKinds"])[]).map((item) => (
-            <button key={item} type="button" className={kind === item ? "is-on" : ""} onClick={() => setKind(item)}>
-              {t.supportKinds[item]}
-            </button>
-          ))}
-        </div>
-        <form
-          className="desk-compose"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send();
-          }}
-        >
-          <textarea rows={3} value={text} maxLength={4000} aria-label={t.message} onChange={(event) => setText(event.target.value)} placeholder={t.messagePlaceholder} />
-          <div className="desk-compose-row">
-            <span className="desk-calm">{text.length > 3500 ? t.ofTotal(text.length, 4000) : ""}</span>
-            <button type="submit" className="desk-btn desk-btn-ink" disabled={!text.trim() || sending}>
-              {sending ? t.sending : t.send}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
   );
 }

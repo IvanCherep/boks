@@ -301,12 +301,24 @@ export function useDesk() {
     setBusy(busyRef.current);
   };
 
-  /** Saves title and text now, if a save is waiting. */
+  /** Saves title, text, form and notes now, before leaving the editor. */
   const flush = useCallback(async (id: string) => {
     window.clearTimeout(timers.current[`text:${id}`]);
     const save = pendingText.current[id];
     if (save) await save();
-  }, []);
+    const patch = pendingMeta[id];
+    if (patch) {
+      window.clearTimeout(timers.current[`meta:${id}`]);
+      delete pendingMeta[id];
+      try {
+        await saveMeta(id, patch);
+      } catch (error) {
+        pendingMeta[id] = { ...patch, ...pendingMeta[id] };
+        fail(error);
+        throw error;
+      }
+    }
+  }, [fail]);
 
   /**
    * One change to a piece, as the page makes it: the page shows it at once;
@@ -414,6 +426,7 @@ export function useDesk() {
         const meta: Record<string, unknown> = {};
         if (work.form !== "poem") meta.form = work.form;
         if (work.shelved) meta.shelved = true;
+        if (work.materials.length || work.idea.notes.length || work.idea.concept) meta.notes = notesOf(work);
         if (Object.keys(meta).length) await saveMeta(id, meta);
       } catch (error) {
         fail(error, said.current.t.addFailed);
@@ -759,7 +772,10 @@ export function useTakes(desk: Desk, work: Work) {
         if (!alive) return;
         await apply(loaded);
         const pairs = await Promise.all(loaded.takes.map(async (take) => [take.file, await takeUrl(work.id, take.file).catch(() => "")] as const));
-        if (!alive) return;
+        if (!alive) {
+          pairs.forEach(([, url]) => url && URL.revokeObjectURL(url));
+          return;
+        }
         const next: Record<string, string> = {};
         for (const [file, url] of pairs) {
           if (!url) continue;

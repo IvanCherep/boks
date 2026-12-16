@@ -39,7 +39,7 @@ const words = defineMessages(
       ru: "Российских соцсетей",
       ruHint: "ВКонтакте, ОК, Дзен",
       world: "Международных соцсетей",
-      worldHint: "Telegram и все остальные",
+      worldHint: "Telegram и другие",
       copied: "Скопировано",
       copyOne: "Скопировать ссылку",
       sendOne: "Отправить ссылку",
@@ -57,6 +57,7 @@ export function ShareLinkPair({
   onCopy,
   className,
   caption = true,
+  compact = false,
   share,
   language,
 }: {
@@ -66,6 +67,7 @@ export function ShareLinkPair({
   onCopy?: (link: string, audience: ShareAudience) => boolean | void | Promise<boolean | void>;
   className?: string;
   caption?: boolean;
+  compact?: boolean;
   /**
    * Where the phone has a share sheet, each button opens it with its own link
    * (there is no third, neutral "Share": the two links differ); elsewhere it copies.
@@ -115,8 +117,8 @@ export function ShareLinkPair({
       {share
         ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 19 8-19 8 4-8zm4 8h15" /></svg>
         : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3h12v14h-4M3 7h14v14H3z" /></svg>}
-      <strong>{done === audience ? t.copied : single ? (share ? t.sendOne : t.copyOne) : audience === "ru" ? t.ru : t.world}</strong>
-      <small>{single ? t.oneHint : audience === "ru" ? t.ruHint : t.worldHint}</small>
+      <strong>{done === audience ? t.copied : single ? (share ? t.sendOne : t.copyOne) : compact ? (audience === "ru" ? t.ruHint : t.worldHint) : audience === "ru" ? t.ru : t.world}</strong>
+      {!compact && <small>{single ? t.oneHint : audience === "ru" ? t.ruHint : t.worldHint}</small>}
     </button>
   );
 

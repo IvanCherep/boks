@@ -1,5 +1,7 @@
 "use client";
 
+import { storageKey } from "@/components/boks/author-cabinet/cabinet-data";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@/app/author-composer.css";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
@@ -154,7 +156,7 @@ type LocalDraft = { bokId: string; title: string; text: string; at: number };
 
 function readLocal(): LocalDraft | null {
   try {
-    const raw = window.localStorage.getItem(localKey);
+    const raw = window.localStorage.getItem(storageKey(localKey));
     const value = raw ? (JSON.parse(raw) as LocalDraft) : null;
     return value && typeof value.bokId === "string" && typeof value.text === "string" ? value : null;
   } catch {
@@ -164,8 +166,8 @@ function readLocal(): LocalDraft | null {
 
 function writeLocal(value: LocalDraft | null) {
   try {
-    if (value) window.localStorage.setItem(localKey, JSON.stringify(value));
-    else window.localStorage.removeItem(localKey);
+    if (value) window.localStorage.setItem(storageKey(localKey), JSON.stringify(value));
+    else window.localStorage.removeItem(storageKey(localKey));
   } catch {
     // Private mode: the text holds while the tab is open.
   }
@@ -365,7 +367,7 @@ export function Composer({ go, toast }: { go: (view: "my-page") => void; toast: 
             <p>{waiting ? w.teamDoneBody : w.doneBody}</p>
             {!waiting && <p className="acomp-video"><span aria-hidden="true">◷</span> {w.doneVideo}</p>}
             <div className="sheet-buttons acomp-done__buttons">
-              {!waiting && <a className="btn btn-red" href={`/b/${done.id}`}>{w.openBok} <Icon name="arrow" /></a>}
+              {!waiting && <a className="btn btn-red" href={`/#work/${done.id}`}>{w.openBok} <Icon name="arrow" /></a>}
               <button type="button" className="btn btn-secondary" onClick={() => go("my-page")}>{w.toPage}</button>
               <button type="button" className="btn btn-secondary" onClick={() => { openInComposer(null); window.location.reload(); }}>{w.another}</button>
             </div>
@@ -468,7 +470,7 @@ export function Composer({ go, toast }: { go: (view: "my-page") => void; toast: 
               )}
             </div>
           </footer>}
-          <small className="acomp-rights">{w.rights} <a href="/terms#author-content" target="_blank" rel="noreferrer">{w.terms}</a>{isNew ? <span className="acomp-keys"> · {w.keepHint}</span> : null}</small>
+          <small className="acomp-rights">{w.rights} <a href="https://tryboks.com/terms#author-content" target="_blank" rel="noreferrer">{w.terms}</a>{isNew ? <span className="acomp-keys"> · {w.keepHint}</span> : null}</small>
         </div>
       )}
     </main>

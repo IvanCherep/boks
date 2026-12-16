@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { defineMessages } from "@/lib/i18n/messages";
 import { uiLanguageFromRequest } from "@/lib/i18n/ui-language";
 import { BoksErrorBoundary } from "@/components/boks/error-boundary";
-import { AuthorBilling } from "../../boks-client";
+import { AuthorShell, AuthorBilling } from "../../author-client";
 
 const titles = defineMessages({ title: "Contract and payments · boks" }, { ru: { title: "Договор и оплаты · boks" } });
 
@@ -20,7 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function AuthorBillingRoute() {
   return (
     <BoksErrorBoundary>
-      <AuthorBilling />
+      <AuthorShell section="billing">
+        <AuthorBilling />
+      </AuthorShell>
     </BoksErrorBoundary>
   );
 }

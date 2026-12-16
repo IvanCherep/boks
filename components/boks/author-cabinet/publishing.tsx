@@ -1,5 +1,7 @@
 "use client";
 
+import { storageKey } from "@/components/boks/author-cabinet/cabinet-data";
+
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ItalicText } from "@/components/boks/italic-text";
 import { randomBoksId } from "@/lib/boks/browser-id";
@@ -55,7 +57,7 @@ const draftKey = "boks-author-draft";
 
 function readDraft(): Draft | null {
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(draftKey) ?? "null") as Partial<Draft> | null;
+    const parsed = JSON.parse(window.localStorage.getItem(storageKey(draftKey)) ?? "null") as Partial<Draft> | null;
     if (!parsed || (!parsed.title && !parsed.body)) return null;
     return { title: parsed.title ?? "", body: parsed.body ?? "", authorName: parsed.authorName ?? "" };
   } catch {
@@ -65,8 +67,8 @@ function readDraft(): Draft | null {
 
 function writeDraft(draft: Draft) {
   try {
-    if (!draft.title.trim() && !draft.body.trim()) window.localStorage.removeItem(draftKey);
-    else window.localStorage.setItem(draftKey, JSON.stringify(draft));
+    if (!draft.title.trim() && !draft.body.trim()) window.localStorage.removeItem(storageKey(draftKey));
+    else window.localStorage.setItem(storageKey(draftKey), JSON.stringify(draft));
   } catch {
     // Storage unavailable: the draft is simply not kept.
   }
@@ -541,7 +543,7 @@ export function usePublishing({
             <p>
               {w.rightsWhy} {w.licence}
             </p>
-            <a href="/terms#author-content" target="_blank" rel="noreferrer">
+            <a href="https://tryboks.com/terms#author-content" target="_blank" rel="noreferrer">
               {w.terms}
               <Icon name="arrow" />
             </a>

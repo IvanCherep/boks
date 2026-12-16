@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { supabase } from "@/lib/boks/supabase-client";
+import { loadMusic, saveMusic } from "@/components/boks/author-cabinet/cabinet-data";
 import { readableBoksError } from "@/lib/boks/errors";
 import { maxMusicCredit, musicCreditNames } from "@/lib/boks/music-credit";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
@@ -53,8 +53,7 @@ export function MusicCreditField({ bokId, compact = false }: { bokId: string; co
 
   useEffect(() => {
     let active = true;
-    if (!supabase) return;
-    supabase.rpc("get_my_bok_music", { p_bok_id: bokId }).then(({ data }) => {
+    loadMusic(bokId).then((data) => {
       if (!active) return;
       const music = typeof data === "string" ? data : "";
       saved.current = music;
@@ -66,11 +65,12 @@ export function MusicCreditField({ bokId, compact = false }: { bokId: string; co
 
   const save = async () => {
     const music = value.replace(/\s+/g, " ").trim();
-    if (!supabase || music === saved.current) return;
+    if (music === saved.current) return;
     setSaving("saving");
     setProblem("");
-    const { error } = await supabase.rpc("set_my_bok_music", { p_bok_id: bokId, p_music: music });
-    if (error) {
+    try {
+      await saveMusic(bokId, music);
+    } catch (error) {
       setSaving("failed");
       setProblem(readableBoksError(error, t.failed, language));
       return;

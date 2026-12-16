@@ -308,7 +308,7 @@ export function OpenPage({ desk, ready }: { desk: Desk; ready: Work[] }) {
                 <span>{work.title || t.untitled}</span>
               </label>
               {piece ? (
-                <a href={`/l/${piece}`} target="_blank" rel="noreferrer">
+                <a href={`/#watch/${piece}`} target="_blank" rel="noreferrer">
                   {t.watch}
                 </a>
               ) : null}

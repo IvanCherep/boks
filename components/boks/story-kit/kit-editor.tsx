@@ -204,17 +204,18 @@ export function KitPreview({ kit }: { kit: KitState }) {
 }
 
 /** The choices that change the picture. `onNotice` hears what the sheet should say (a full card), and "" to clear it. */
-export function KitOptions({ kit, onNotice }: { kit: KitState; onNotice: (text: string) => void }) {
+/** `format`: false where the page already switches between story and post itself (the cabinet's kit page). */
+export function KitOptions({ kit, onNotice, format = true }: { kit: KitState; onNotice: (text: string) => void; format?: boolean }) {
   const w = useMessages(kitWords);
   return (
     <>
-      <div className="kit-segment" role="radiogroup" aria-label={w.format}>
+      {format && <div className="kit-segment" role="radiogroup" aria-label={w.format}>
         {(["story", "post"] as const).map((value) => (
           <button key={value} type="button" role="radio" aria-checked={kit.format === value} className={kit.format === value ? "is-on" : ""} onClick={() => kit.setFormat(value)}>
             {value === "story" ? w.story : w.post}
           </button>
         ))}
-      </div>
+      </div>}
       {kit.styles.length > 1 && (
         <div className="kit-styles">
           {kit.styles.map((value) => (

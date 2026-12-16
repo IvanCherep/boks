@@ -1,48 +1,46 @@
 "use client";
 
-import { readPendingEmailCode } from "@/components/boks/pending-email-code";
-import { SeriesRecorder } from "@/components/boks/admin/series-recorder/series-recorder";
 import { SeriesEntry } from "./series-entry";
 import { seriesRecorderOpenTo } from "@/lib/boks/series-recorder/switch";
 import { getBokArtwork } from "@/components/boks/reader/bok-artwork";
+import { piece, refreshCabinet, setCabinetAuthor, submissionOf, useCabinet } from "@/components/boks/author-cabinet/cabinet-data";
+import { readPendingEmailCode } from "@/components/boks/pending-email-code";
+import { SeriesRecorder } from "@/components/boks/admin/series-recorder/series-recorder";
+import { UserAuthPanel } from "@/components/boks/user-auth-panel";
+import { InviteSignIn } from "./invite";
+import { AuthorShell } from "./author-shell";
+import { loadSpacePreview, type PreviewItem } from "@/components/boks/author-spaces/data";
+import { WorkPreview, previewWords } from "@/components/boks/author-spaces/space-preview";
 import { linkOnlyCover } from "@/lib/boks/link-only";
 import { AuthorLanding } from "@/components/boks/author-landing/author-landing";
 import { dropUnclaimedLandingFrame } from "@/components/boks/author-landing/early-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthorBokSubmission, AuthorProfile, BoksUserContext } from "@/components/boks/client-types";
-import {
-  deleteMyBok,
-  loadMyAuthorAccess,
-  loadMySeriesAccess,
-  type SeriesAccess,
-  type AuthorAccess,
-  loadBoksAuthor,
-  loadBoksUserContext,
-  loadMyDefaultAuthorName,
-  restoreMyBok,
-  withdrawMyBok,
-} from "@/components/boks/supabase-browser-data";
-import { UserAuthPanel } from "@/components/boks/user-auth-panel";
+import { deleteMyBok, loadMyAuthorAccess, loadMySeriesAccess, type SeriesAccess, type AuthorAccess, loadBoksAuthor, loadBoksUserContext, loadMyDefaultAuthorName, restoreMyBok, withdrawMyBok } from "@/components/boks/supabase-browser-data";
+import { unpublishSpaceWork } from "@/components/boks/author-spaces/data";
 import { AuthorPortraitPage } from "@/components/boks/author-portrait-page";
-import { authorInitials } from "@/components/boks/author-rings";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { authorShareUrl } from "@/lib/boks/share-link";
 import { readableBoksError } from "@/lib/boks/errors";
 import { cabinetMessages, type CabinetWords } from "./messages";
-import { Library, StatsView, statusClass, statusLabel } from "./library";
+import { Library, statusClass, statusLabel } from "./library";
+import { BokRecordings, Mp3Download } from "./bok-recordings";
+import { publicationFor, context as authorContext } from "@/components/boks/author-cabinet/cabinet-data";
+import { loadTakes } from "./voice-data";
+import { BokDetail } from "./bok-detail";
+import { authorPath, bokPath, manuscriptPath, workPath, type BokPanel } from "@/lib/boks/author/cabinet-route";
 import { usePublishing, type PublishingView } from "./publishing";
 import { useProfileEditor, type ProfileView } from "./profile-editor";
 import { Icon, Sheet, SheetAction, Thumb, useLatest, useToast } from "./ui";
-import { MyPage, myPageViews, type MyPageView } from "./my-page";
-import { Books, BooksEntry, booksViews, type BooksView } from "./books";
-import { AuthorCardEditor, CardEntry, cardViews, type CardView } from "./card";
+import { MyPage, isMyPageView, type MyPageView } from "./my-page";
+import { Books, isBooksView, type BooksView } from "./books";
+import { AuthorCardEditor, cardViews, type CardView } from "./card";
 import { openInComposer } from "./composer";
 import { loadPublishing } from "./composer-data";
-import { InviteScreen, InviteSignIn } from "./invite";
+import { InviteScreen } from "./invite";
 import { workshopEnabled } from "@/lib/boks/author-desk/switch";
 import { loadMyAuthorSpace, loadMyInvites, type InviteOffer, type MyAuthorSpace } from "@/components/boks/author-spaces/data";
 import { inviteTokenFromHash, pendingInviteKey } from "@/lib/boks/author/invite-link";
-import { signOutBoksUser } from "@/lib/boks/supabase-client";
 
 /**
  * The author cabinet, `/author` (design v51, 2026-11-09).
@@ -53,45 +51,42 @@ import { signOutBoksUser } from "@/lib/boks/supabase-client";
  * library after a reload.
  */
 
-type View = "library" | `stats/${string}` | PublishingView | ProfileView | MyPageView | BooksView | CardView | "invite" | "series";
+type View = "library" | `stats/${string}` | `bok/${string}` | PublishingView | ProfileView | MyPageView | BooksView | CardView | "invite" | "series";
 
 const publishingViews = new Set<string>(["write", "preview", "review", "upload", "queue", "split", "sending", "result"]);
-const profileViews = new Set<string>(["profile-edit", "profile-photo", "profile-preview"]);
+const profileViews = new Set<string>(["my-page", "profile-preview"]);
 
 function viewFromHash(): View {
   const hash = typeof window === "undefined" ? "" : decodeURIComponent(window.location.hash.slice(1));
-  if (hash.startsWith("stats/") && hash.length > 6) return hash as View;
-  if (publishingViews.has(hash) || profileViews.has(hash) || myPageViews.has(hash)) return hash as View;
+  if (hash === "profile-edit") return "my-page";
+  const oldShare = /^bok\/([^/]+)\/(share|post)$/.exec(hash);
+  if (oldShare) return `my-page-kit/book/${oldShare[1]}${oldShare[2]==="post"?"/post":""}`;
+  if (/^(stats|bok)\/.+/.test(hash)) return hash as View;
+  if (publishingViews.has(hash) || profileViews.has(hash) || isMyPageView(hash)) return hash as View;
   if (hash === "invite" || hash.startsWith("invite=")) return "invite";
   if (hash === "series") return "series";
-  if (booksViews.has(hash)) return hash as View;
+  if (isBooksView(hash)) return hash as View;
   if (cardViews.has(hash)) return hash as View;
   return "library";
 }
 
+type BokAction = "withdraw" | "restore" | "delete" | "removeSeries";
 type SheetState =
   | { kind: "new" }
   | { kind: "menu"; item: AuthorBokSubmission }
-  | { kind: "confirm"; action: "withdraw" | "restore" | "delete"; item: AuthorBokSubmission }
+  | { kind: "confirm"; action: BokAction; item: AuthorBokSubmission }
   | { kind: "info"; title: string; body: string };
-
-/** The line under "My page" in the library: what waits for the author. */
-function myPageHint(page: MyAuthorSpace, w: CabinetWords) {
-  if (page.unread) return w.myPageReply(page.unread);
-  const ready = page.items.filter((item) => item.work?.status === "ready").length;
-  const preparing = page.items.filter((item) => item.work && ["preparing", "changes_requested"].includes(item.work.status)).length;
-  if (ready) return w.myPageReady(ready);
-  if (preparing) return w.myPagePreparing(preparing);
-  return w.myPageOrder;
-}
 
 export function AuthorCabinet() {
   const w = useMessages(cabinetMessages);
+  const previewText = useMessages(previewWords);
+  const [reading, setReading] = useState<PreviewItem | null>(null);
   const language = useUiLanguage();
   const toast = useToast();
   const [user, setUser] = useState<BoksUserContext | null>(null);
   const [userLoaded, setUserLoaded] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const chooseAccount = () => setAuthOpen(true);
   const [defaultByline, setDefaultByline] = useState("");
   const [view, setView] = useState<View>("library");
   const [selected, setSelected] = useState<AuthorBokSubmission | null>(null);
@@ -120,8 +115,20 @@ export function AuthorCabinet() {
   /** An author with an open page publishes from My page, straight away (`docs/author-publishing.md`). */
   const [direct, setDirect] = useState(false);
   const libraryScroll = useRef(0);
+  const bookLeave = useRef<(() => void) | null>(null);
+  const setBookLeave = useCallback((leave: (() => void) | null) => { bookLeave.current = leave; }, []);
 
   const author = user && !user.isAnonymous ? user : null;
+  const suspended = Boolean(author?.bannedAt);
+  // Covers, totals and Series lengths for every screen of the cabinet (`get_my_cabinet`), read again after each change.
+  useCabinet();
+  useEffect(() => {
+    if (!author) return;
+    if (refreshKey > 0) void refreshCabinet();
+  }, [author, refreshKey]);
+  /** Whether a bok has takes of the author's voice, asked when its menu opens. */
+  const [takes, setTakes] = useState<{ id: string; count: number } | null>(null);
+
   // Back from the mail app to a reloaded tab: straight to the code again (pending-email-code.ts).
   useEffect(() => {
     if (!userLoaded || author) return;
@@ -130,7 +137,6 @@ export function AuthorCabinet() {
     const timer = window.setTimeout(() => setAuthOpen(true), 0);
     return () => window.clearTimeout(timer);
   }, [userLoaded, author]);
-  const suspended = Boolean(author?.bannedAt);
 
   const refreshUser = useCallback(async () => {
     const context = await loadBoksUserContext();
@@ -154,12 +160,27 @@ export function AuthorCabinet() {
 
   const show = useCallback((next: View, mode: "push" | "replace" | "none" = "push") => {
     if (viewRef.current === "library") libraryScroll.current = window.scrollY;
-    const hash = next === "library" ? window.location.pathname + window.location.search : `#${next}`;
-    if (mode === "push") window.history.pushState(null, "", hash);
+    const [section, id, panel] = next.split("/");
+    const hash = section === "bok" ? bokPath(id, panel as BokPanel | "read")
+      : next === "library" ? window.location.pathname + window.location.search + "#library" : `#${next}`;
+    const sameBok = /^(bok|stats)$/.test(section) && /^(bok|stats)\//.test(viewRef.current)
+      && id === viewRef.current.split("/")[1] && panel !== "read" && panel !== "voice"
+      && !/\/(read|voice)$/.test(viewRef.current);
+    if (mode === "push") {
+      const entry = viewRef.current === "books" && section === "book-edit" ? { fromBooks: true }
+        : viewRef.current === "my-page" && (section === "bok" || section === "profile-preview") ? { fromProfile: true }
+        : next.startsWith("my-page-kit/") ? { fromAuthor: true, fromBok: viewRef.current.startsWith("bok/") || viewRef.current.startsWith("stats/") }
+        : next.startsWith("bok/") && next.endsWith("/read") ? { readingFrom: viewRef.current }
+        : section === "bok" && panel === "voice" ? { voiceFrom: viewRef.current }
+        : sameBok && panel ? { panelFrom: viewRef.current }
+        : null;
+      window.history.pushState(entry, "", hash);
+    }
     else if (mode === "replace") window.history.replaceState(null, "", hash);
     setView(next);
+    window.dispatchEvent(new Event("author-view"));
     setSheet(null);
-    window.requestAnimationFrame(() => window.scrollTo(0, next === "library" ? libraryScroll.current : 0));
+    if (!sameBok) window.requestAnimationFrame(() => window.scrollTo(0, next === "library" ? libraryScroll.current : 0));
   }, []);
 
   const publishing = usePublishing({
@@ -167,26 +188,34 @@ export function AuthorCabinet() {
     language,
     defaultByline,
     canSend: Boolean(author) && !suspended,
-    onNeedAccount: () => setAuthOpen(true),
+    onNeedAccount: chooseAccount,
     onSent: () => setRefreshKey((key) => key + 1),
     go: (next) => go(next),
     toast: toast.show,
   });
 
-  /** Where the page editor's Back leads: My page when it was opened from there. */
-  const profileBack = useRef<View>("library");
   const profile = useProfileEditor({
     w,
     language,
     enabled: Boolean(author),
-    go: (next) => go(next === "library" ? profileBack.current : next),
+    go,
     toast: toast.show,
   });
 
   const profileRef = useLatest(profile);
 
+  // Who the cabinet speaks as (a comment's "you", the MP3's name, the account button): the saved page.
+  useEffect(() => {
+    if (!author) return;
+    setCabinetAuthor({ handle: profile.saved?.handle ?? author.handle, name: profile.saved?.name || defaultByline || null, photoVersion: profile.saved?.photoVersion ?? null });
+  }, [author, profile.saved, defaultByline]);
+
   /** Every move between views; leaving the page editor with changes asks first. */
   function go(next: View) {
+    if (next === "my-page" && window.history.state?.fromProfile) {
+      window.history.back();
+      return;
+    }
     if (profileViews.has(view) && !profileViews.has(next) && !profile.requestLeave(() => show(next))) return;
     show(next);
   }
@@ -196,6 +225,11 @@ export function AuthorCabinet() {
     const onPop = () => {
       const next = viewFromHash();
       const current = viewRef.current;
+      if (bookLeave.current && current !== next) {
+        window.history.pushState({ fromBooks: next === "books" }, "", `#${current}`);
+        bookLeave.current();
+        return;
+      }
       if (profileViews.has(current) && !profileViews.has(next)) {
         const allowed = profileRef.current.requestLeave(() => show(next, "replace"));
         if (!allowed) {
@@ -206,6 +240,9 @@ export function AuthorCabinet() {
       if (current === "library") libraryScroll.current = window.scrollY;
       setView(next);
       setSheet(null);
+      if (next === "library" && current.endsWith("/voice")) {
+        window.requestAnimationFrame(() => window.scrollTo(0, libraryScroll.current));
+      }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -323,7 +360,7 @@ export function AuthorCabinet() {
   // A view that needs what a reload lost goes back to the library.
   const shown: View =
     publishingViews.has(view) ||
-    (profileViews.has(view) && (!profile.canShow(view as ProfileView) || !author)) ||
+    (profileViews.has(view) && !author) ||
     (view === "invite" && !inviteToken && !offer) ||
     (view !== "library" && !author)
       ? "library"
@@ -345,14 +382,29 @@ export function AuthorCabinet() {
 
   function openItem(item: AuthorBokSubmission) {
     setSelected(item);
-    if (item.status === "published") go(`stats/${item.id}`);
-    else setSheet({ kind: "menu", item });
+    const manuscript = manuscriptPath(piece(item.id));
+    if (manuscript) window.location.assign(manuscript);
+    else if (item.status === "published") go(`bok/${item.id}`);
+    else openMenu(item);
   }
 
-  async function act(item: AuthorBokSubmission, action: "withdraw" | "restore" | "delete") {
+  /** A bok's menu; "Recordings" shows once its takes are known to exist. */
+  function openMenu(item: AuthorBokSubmission) {
+    setSheet({ kind: "menu", item });
+    if (item.status !== "published" || takes?.id === item.id) return;
+    setTakes(null);
+    loadTakes(item.id).then(voice => setTakes({ id: item.id, count: voice.takes.length })).catch(() => undefined);
+  }
+
+  async function act(item: AuthorBokSubmission, action: BokAction) {
     setBusy(true);
     try {
-      if (action === "withdraw") {
+      if (action === "removeSeries") {
+        const workId = piece(item.id)?.series?.workId;
+        if (!workId) throw new Error(w.actionFailed);
+        await unpublishSpaceWork(workId);
+        toast.show(w.seriesRemoved);
+      } else if (action === "withdraw") {
         await withdrawMyBok(item.id);
         toast.show(w.withdrawnDone(item.title));
       } else if (action === "restore") {
@@ -366,7 +418,7 @@ export function AuthorCabinet() {
       setSheet(null);
       setConfirmTitle("");
       setRefreshKey((key) => key + 1);
-      if (view.startsWith("stats/")) go("library");
+      if (view.startsWith("stats/") || view.startsWith("bok/")) go("library");
     } catch (error) {
       toast.show(readableBoksError(error, w.actionFailed, language));
     } finally {
@@ -380,9 +432,13 @@ export function AuthorCabinet() {
   }
 
   function menuBody(item: AuthorBokSubmission) {
-    const read = <SheetAction icon="book" label={w.view} onClick={() => (window.location.href = `/b/${item.id}`)} />;
+    const read = <SheetAction icon="book" label={w.view} onClick={() => go(`bok/${item.id}/read`)} />;
+    const audioUrl = publicationFor(item.id)?.mp3;
+    const recordings = takes?.id === item.id && takes.count > 0 && (
+      <SheetAction icon="microphone" label={w.voiceRecordings} onClick={() => go(`bok/${item.id}/voice`)} />
+    );
     const stats = <SheetAction icon="stats" label={w.stats} onClick={() => go(`stats/${item.id}`)} />;
-    const confirm = (action: "withdraw" | "restore" | "delete") => () => {
+    const confirm = (action: BokAction) => () => {
       setConfirmTitle("");
       setSheet({ kind: "confirm", action, item });
     };
@@ -398,16 +454,25 @@ export function AuthorCabinet() {
       );
     }
     switch (item.status) {
+      case "draft":
+        return <SheetAction icon="write" label={w.continue} onClick={() => openItem(item)} />;
       case "published":
         return (
           <>
             {read}
+            <SheetAction icon="share" label={w.social} onClick={() => go(`my-page-kit/book/${item.id}`)} />
             {stats}
-            <SheetAction icon="undo" label={w.withdraw} onClick={confirm("withdraw")} />
+            {recordings}
+            {audioUrl && <Mp3Download url={audioUrl} author={item.authorName || authorContext().profile.name} title={item.title}/>}
+            {piece(item.id)?.series && <SheetAction icon="playback" label={w.musicCredit} onClick={() => go(`bok/${item.id}/music`)} />}
+            {piece(item.id)?.series?.workStatus === "published" && !piece(item.id)?.seriesRemoved &&
+              <SheetAction icon="undo" danger label={w.removeSeries} onClick={confirm("removeSeries")} />}
+            <SheetAction icon="undo" danger label={w.withdraw} onClick={confirm("withdraw")} />
           </>
         );
       case "pending_review":
-        return <SheetAction icon="undo" label={w.withdrawReview} onClick={confirm("withdraw")} />;
+        if (piece(item.id)?.series) return <SheetAction icon="book" label={w.openSeries} onClick={() => openItem(item)} />;
+        return <SheetAction icon="undo" danger label={w.withdrawReview} onClick={confirm("withdraw")} />;
       case "rejected":
         return (
           <>
@@ -417,8 +482,8 @@ export function AuthorCabinet() {
                 <p>{item.reviewNote}</p>
               </div>
             )}
-            {item.body && <SheetAction icon="write" label={w.revise} onClick={() => revise(item)} />}
-            <SheetAction icon="undo" label={w.withdrawRejected} onClick={confirm("withdraw")} />
+            {item.body && <SheetAction icon="write" label={w.revise} onClick={() => window.location.assign(workPath(item.id, "text"))} />}
+            <SheetAction icon="undo" danger label={w.withdrawRejected} onClick={confirm("withdraw")} />
           </>
         );
       case "withdrawn":
@@ -444,7 +509,8 @@ export function AuthorCabinet() {
     }
   }
 
-  function confirmCopy(action: "withdraw" | "restore" | "delete", item: AuthorBokSubmission, words: CabinetWords) {
+  function confirmCopy(action: BokAction, item: AuthorBokSubmission, words: CabinetWords) {
+    if (action === "removeSeries") return { title: words.removeSeriesTitle, body: words.removeSeriesBody, button: words.removeSeries };
     if (action === "delete") return { title: words.deleteTitle, body: words.deleteBody, button: words.erase };
     if (action === "restore") {
       const from = item.withdrawnFromStatus;
@@ -479,7 +545,7 @@ export function AuthorCabinet() {
         title={item.title}
         closeLabel={w.close}
         onClose={() => setSheet(null)}
-        head={{ thumb: <Thumb id={item.id} title={item.title} />, byline: item.authorName || `@${author?.handle ?? ""}` }}
+        head={{ thumb: <Thumb id={item.id} title={item.title} image={getBokArtwork({id:item.id})} />, byline: item.authorName || `@${author?.handle ?? ""}` }}
       >
         <span className={`status ${statusClass(item.status)}`}>{statusLabel(item.status, w)}</span>
         <div style={{ height: 10 }} />
@@ -598,38 +664,40 @@ export function AuthorCabinet() {
     );
   }
 
-  const savedIdentity = profile.saved ? profile.identity(false) : null;
-  // Printed books: any author with a page or a published bok (`books.tsx`).
-  const booksOpen = Boolean(access.value && (access.value.published > 0 || access.value.hasPage)) || Boolean(myPage?.space);
   // A bok's cover as the page shows it: its own Series' first picture (a link-only
   // piece known from My page), else the catalogue's artwork (`getBokArtwork`).
   const pieces = new Map((myPage?.items ?? []).filter((item) => item.bokId && item.work?.seriesPiece).map((item) => [item.bokId!, item.work!.seriesPiece!]));
   // A published bok's own picture (`bok_covers`), served once it is published.
   const ownCovers = new Map((myPage?.items ?? []).filter((item) => item.bokId && item.published && item.coverVersion).map((item) => [item.bokId!, item.coverVersion!]));
   const bokCover = (bokId: string) => (pieces.has(bokId) ? linkOnlyCover(pieces.get(bokId)!) : getBokArtwork({ id: bokId, coverVersion: ownCovers.get(bokId) }));
-  const libraryIdentity = {
-    handle: author.handle || "",
-    initials: savedIdentity?.initials || Array.from(authorInitials("", author.handle)).slice(0, 1).join("") || "b",
-    photo: savedIdentity?.photo ?? null,
-  };
 
   let content: React.ReactNode = null;
-  if (shown.startsWith("stats/")) {
-    const id = shown.slice(6);
-    const item = selected?.id === id ? selected : null;
-    content = (
-      <StatsView
+  if (shown.startsWith("stats/") || shown.startsWith("bok/")) {
+    const [route, id, mode] = shown.split("/");
+    const known = piece(id);
+    const item = selected?.id === id ? selected : known ? submissionOf(known) : null;
+    content = mode === "voice" && piece(id)?.status === "published" ? (
+      <BokRecordings key={id} id={id} title={item?.title || w.untitled} cover={bokCover(id)} w={w}
+        fromLibrary={window.history.state?.voiceFrom === "library"}
+        onBack={() => window.history.state?.voiceFrom ? window.history.back() : show(`bok/${id}`, "replace")} />
+    ) : (
+      <BokDetail
+        focusStats={route === "stats"}
+        panel={mode === "voice" || mode === "thread" || mode === "music" ? mode : "stats"}
+        onPanel={(panel) => go(panel === "stats" ? `bok/${id}` : `bok/${id}/${panel}`)}
+        onDismiss={() => window.history.state?.panelFrom ? window.history.back() : show(`bok/${id}`, "replace")}
+        reading={mode === "read"}
+        onRead={() => go(`bok/${id}/read`)}
+        closeReader={() => window.history.state?.readingFrom ? window.history.back() : show(`bok/${id}`, "replace")}
+        shareArt={() => go(`my-page-kit/book/${id}`)}
         coverOf={bokCover}
         key={id}
         bokId={id}
         item={item}
         w={w}
         language={language}
-        onBack={() => go("library")}
-        onMenu={() => item && setSheet({ kind: "menu", item })}
-        onInfo={(kind) =>
-          setSheet(kind === "readers" ? { kind: "info", title: w.readers, body: w.readerHint } : { kind: "info", title: w.statHelp, body: w.statHint })
-        }
+        onBack={() => go(window.history.state?.fromProfile ? "my-page" : "library")}
+        onMenu={() => item && openMenu(item)}
       />
     );
   } else if (shown === "invite" && (inviteToken || offer)) {
@@ -650,12 +718,7 @@ export function AuthorCabinet() {
           if (workshopEnabled) window.location.assign("/author/desk");
           else show("my-page", "replace");
         }}
-        onSwitchAccount={() => {
-          void signOutBoksUser().finally(() => {
-            setUser(null);
-            setAuthOpen(true);
-          });
-        }}
+        onSwitchAccount={chooseAccount}
         onDismiss={() => {
           setInviteToken(null);
           setOffer(null);
@@ -663,7 +726,7 @@ export function AuthorCabinet() {
         }}
       />
     );
-  } else if (myPageViews.has(shown)) {
+  } else if (isMyPageView(shown)) {
     content = (
       <MyPage
         key={`${shown}-${refreshKey}`}
@@ -671,24 +734,25 @@ export function AuthorCabinet() {
         // What was published or hidden on My page shows in the library at once.
         go={(next) => { if (next === "library") setRefreshKey((key) => key + 1); go(next); }}
         toast={toast.show}
-        onEditProfile={() => {
-          profileBack.current = "my-page";
-          go("profile-edit");
-        }}
+        profile={profile}
+        onOpenBok={id => go(`bok/${id}`)}
         onIdentityChanged={() => {
-          void refreshUser();
-          profileRef.current.reload();
+          setDefaultByline(authorContext().profile.name);
+          setUser(current => current && { ...current, handle: authorContext().profile.handle });
         }}
       />
     );
-  } else if (booksViews.has(shown)) {
-    content = <Books view={shown as BooksView} go={(next) => go(next)} toast={toast.show} />;
+  } else if (isBooksView(shown)) {
+    content = <Books view={shown} leaveGuard={setBookLeave} toast={toast.show} go={next => {
+      if (next !== "books") return go(next);
+      bookLeave.current = null;
+      if (window.history.state?.fromBooks) window.history.back();
+      else show("books", "replace");
+    }} />;
   } else if (cardViews.has(shown)) {
     content = <AuthorCardEditor view={shown as CardView} go={(next) => go(next)} toast={toast.show} />;
   } else if (publishingViews.has(shown)) {
     content = publishing.render(shown as PublishingView);
-  } else if (shown === "profile-edit" || shown === "profile-photo") {
-    content = profile.render(shown);
   } else if (shown === "profile-preview") {
     const draft = profile.identity(true);
     content = (
@@ -700,10 +764,14 @@ export function AuthorCabinet() {
           following={false}
           busy={false}
           onToggleFollow={() => undefined}
-          onOpenBok={() => undefined}
-          onClose={() => go("profile-edit")}
+          onOpenBok={async (id) => {
+            const preview = await loadSpacePreview(null);
+            setReading(preview.items.find(item=>item.bokId===id) ?? null);
+          }}
+          onClose={() => go("my-page")}
         />
-        <div className="acab-preview-label" role="status">
+        {reading && <WorkPreview item={reading} t={previewText} onClose={()=>setReading(null)} />}
+        <div className="au-preview-label" role="status">
           {profile.unsaved ? w.previewDraft : w.previewSaved}
         </div>
       </>
@@ -711,27 +779,20 @@ export function AuthorCabinet() {
   }
 
   return (
+    <AuthorShell section="hash" signedIn>
     <div className="acab">
       <div hidden={shown !== "library"}>
         <Library
           w={w}
-          identity={libraryIdentity}
           suspended={suspended}
           suspendedReason={author.banReason ?? null}
           refreshKey={refreshKey}
-          hasDraft={false}
           onNew={() => {
             if (!direct) { setSheet({ kind: "new" }); return; }
-            openInComposer(null);
-            go("my-page-new");
-          }}
-          onContinueDraft={() => publishing.startWriting(false)}
-          onEditPage={() => {
-            profileBack.current = "library";
-            go("profile-edit");
+            window.location.assign(authorPath({from:"library"},"add"));
           }}
           coverOf={bokCover}
-          pageEntry={offers.length > 0 || seriesOpen || booksOpen || (myPage && (myPage.space || myPage.items.length > 1)) ? (
+          invitations={offers.length > 0 || seriesOpen ? (
             <>
             {seriesOpen && series && <SeriesEntry access={series} onOpen={() => go("series")} />}
             {offers.map((item) => (
@@ -749,29 +810,12 @@ export function AuthorCabinet() {
                 </span>
               </button>
             ))}
-            {myPage && (myPage.space || myPage.items.length > 1) && (
-            <button type="button" className={`draft-strip amp-strip${myPage.unread || myPage.items.some((item) => item.work?.status === "ready") ? " amp-strip--attention" : ""}`} onClick={() => go("my-page")}>
-              <span className="draft-icon">
-                <Icon name="book" />
-              </span>
-              <span>
-                <strong>{w.myPage}</strong>
-                <small>{myPageHint(myPage, w)}</small>
-              </span>
-              <span className="draft-continue">
-                {w.open}
-                <Icon name="arrow" />
-              </span>
-            </button>
-            )}
-            {booksOpen && <CardEntry onOpen={() => go("card")} />}
-            {booksOpen && <BooksEntry onOpen={() => go("books")} />}
             </>
           ) : null}
           onOpen={openItem}
           onMenu={(item) => {
             setSelected(item);
-            setSheet({ kind: "menu", item });
+            openMenu(item);
           }}
         />
       </div>
@@ -780,5 +824,6 @@ export function AuthorCabinet() {
       {profile.sheet}
       {toast.node}
     </div>
+    </AuthorShell>
   );
 }

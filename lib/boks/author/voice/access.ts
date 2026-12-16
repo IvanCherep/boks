@@ -11,7 +11,8 @@ import type { VoiceTake } from "@/lib/boks/author/voice/rules";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseApiKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 
-export type VoiceAccess = { userId: string; admin: boolean; direct: boolean; ownerId: string | null };
+/** `published`: readers hear the chosen take now, so it stays (20261218100000_boks_author_cabinet.sql). */
+export type VoiceAccess = { userId: string; admin: boolean; direct: boolean; ownerId: string | null; published?: boolean };
 
 const restBase = () => globalThis.process?.env?.BOKS_INTERNAL_REST_URL || `${supabaseUrl}/rest/v1`;
 

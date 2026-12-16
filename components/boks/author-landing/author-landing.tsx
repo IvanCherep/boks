@@ -62,7 +62,8 @@ export function AuthorLanding({ access, signedIn, onSignIn }: {
       slot.current?.appendChild(node);
     }
     node.dataset.claimed = "true";
-    const ready = () => node?.contentWindow?.dispatchEvent(new Event("boks:host"));
+    // A frame that did not load our page (blocked, offline) is another origin: leave it be.
+    const ready = () => { try { node?.contentWindow?.dispatchEvent(new Event("boks:host")); } catch { /* not our page */ } };
     node.addEventListener("load", ready);
     frame.current = node;
     return () => {
@@ -97,7 +98,7 @@ export function AuthorLanding({ access, signedIn, onSignIn }: {
         if (next === "ru" || next === "en") setUiLanguagePreference(next);
       },
     };
-    frame.current?.contentWindow?.dispatchEvent(new Event("boks:host"));
+    try { frame.current?.contentWindow?.dispatchEvent(new Event("boks:host")); } catch { /* not our page */ }
   }, [signedIn, application, onSignIn, t.failed, language]);
 
   return <div ref={slot} />;

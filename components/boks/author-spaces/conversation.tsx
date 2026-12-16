@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import type { SpaceMessage } from "./data";
+import { useEffect, useState } from "react";
+import { loadSpaceMessagePhoto, type SpaceMessage } from "./data";
 
 /** "14 нояб., 20:35": when a message or an event happened, in the interface language. */
 export function shortDateTime(iso: string, language: string) {
@@ -13,6 +13,23 @@ export function shortDateTime(iso: string, language: string) {
  * (on the design, the page, a work) and the team's answers, including the
  * automatic "the changes are made". `mine` says which side is reading.
  */
+/** The photo sent for the page, read when shown; a click saves it. */
+function MessagePhoto({ id, label = "Photo" }: { id: string; label?: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadSpaceMessagePhoto(id).then((src) => { if (live) setUrl(src); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [id]);
+  if (!url) return null;
+  return (
+    <a className="conv-photo" href={url} download="author-photo.jpg" title={label}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a data URL read from the database */}
+      <img src={url} alt={label} loading="lazy" />
+    </a>
+  );
+}
+
 export function Conversation({
   messages,
   mine,
@@ -25,7 +42,7 @@ export function Conversation({
   mine: "author" | "team";
   busy: boolean;
   onSend: (body: string) => Promise<boolean>;
-  labels: { author: string; team: string; about: (title: string) => string; placeholder: string; send: string; empty: string };
+  labels: { author: string; team: string; about: (title: string) => string; placeholder: string; send: string; empty: string; photo?: string };
   language: string;
 }) {
   const [draft, setDraft] = useState("");
@@ -44,6 +61,7 @@ export function Conversation({
                   {message.workTitle && <> · {labels.about(message.workTitle)}</>}
                 </span>
                 <span className="conv-body">{message.body}</span>
+                {message.photo && <MessagePhoto id={message.id} label={labels.photo} />}
               </li>
             );
           })}

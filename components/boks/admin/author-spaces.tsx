@@ -192,6 +192,7 @@ const words = defineMessages(
     replyToAuthor: "Answer the author…",
     send: "Send",
     noMessages: "No messages yet.",
+    messagePhoto: "Photo for the page: click to download",
     shareHint: "The card messengers show for the page's link: 1200x630, a -share.jpg in a link-only folder. It belongs to the page, so it stays when the author changes the address; old addresses lead to the page too. Without one, the preview is the page's photo.",
     shareLabel: "Card link",
     shareSave: "Save card",
@@ -363,6 +364,7 @@ const words = defineMessages(
       replyToAuthor: "Ответить автору…",
       send: "Отправить",
       noMessages: "Сообщений пока нет.",
+      messagePhoto: "Фото для страницы: нажмите, чтобы скачать",
       shareHint: "Карточка, которую мессенджеры покажут по ссылке на страницу: 1200×630, файл -share.jpg в link-only папке. Она принадлежит странице, поэтому остаётся, если автор поменяет адрес; старые адреса тоже ведут на страницу. Без неё превью — фото страницы.",
       shareLabel: "Ссылка на карточку",
       shareSave: "Сохранить карточку",
@@ -1349,7 +1351,7 @@ function MessagesPanel({ t, space, busy, run }: { t: Words; space: StudioSpace; 
         mine="team"
         busy={busy}
         language={language}
-        labels={{ author: t.fromAuthor, team: t.fromTeam, about: t.aboutWork, placeholder: t.replyToAuthor, send: t.send, empty: t.noMessages }}
+        labels={{ author: t.fromAuthor, team: t.fromTeam, about: t.aboutWork, placeholder: t.replyToAuthor, send: t.send, empty: t.noMessages, photo: t.messagePhoto }}
         onSend={async (body) => {
           let sent = false;
           await run(async () => { const next = await studioSendMessage(space.id, body); sent = true; return next; });

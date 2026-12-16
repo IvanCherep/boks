@@ -574,6 +574,9 @@ export type AuthorBokSubmission = {
   /** Where a withdrawn piece was when its author took it down. */
   withdrawnFromStatus?: BokReviewStatus | null;
   withdrawnAt?: string | null;
+  /** A draft's first lines (`get_my_bok_submissions_page`, 2026-12-18); absent for the rest. */
+  excerpt?: string | null;
+  updatedAt?: string;
 };
 
 /** What readers did with one of the author's own pieces (`get_my_bok_stats`). */
@@ -622,7 +625,7 @@ export type AdminUserRow = {
 };
 
 /** The cabinet's history filter: one status, or every piece. */
-export type AuthorBokStatusFilter = "all" | "pending_review" | "published" | "rejected" | "withdrawn" | "archived";
+export type AuthorBokStatusFilter = "all" | "draft" | "pending_review" | "published" | "rejected" | "withdrawn" | "archived";
 
 export type AuthorBokSubmissionsPage = {
   items: AuthorBokSubmission[];

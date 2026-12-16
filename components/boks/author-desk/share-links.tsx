@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
-import { bokShareUrl } from "@/lib/boks/share-link";
+import { Icon } from "../author-cabinet/ui";
 import { loadMyAgreement } from "@/components/boks/author-spaces/data";
 import { loadShareLinks, shareLinkDays, submitShareLink, WorkshopError, type ShareLinkSeries } from "@/lib/boks/author-desk/server";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
@@ -11,7 +10,7 @@ import { intlLocale } from "@/lib/i18n/locale";
 import type { UiLanguage } from "@/lib/i18n/ui-language";
 
 /*
- * «Поделились выпуском?» (`docs/workshop-server.md`, "Links to the author's
+ * «Отправить ссылку на пост» (`docs/workshop-server.md`, "Links to the author's
  * posts"). The author contract asks the author to post a link to each
  * published Series in an open social account within 30 days and to send the
  * team the link to that post through the cabinet: this is that channel.
@@ -27,12 +26,13 @@ const words = defineMessages(
     markerBy: (date: string) => `waiting for the post link by ${date}`,
     markerWaiting: "waiting for the post link",
     failed: "That didn’t work. Try again.",
-    title: "Shared the Series?",
+    title: "Send your post to the editors",
+    previous: "Posts sent to the editors",
     dutyBefore: "Tell people about the Series in your public social media account and send us the link to the post",
     dutyBy: " by ",
     dutyAfter: ". That way the editors see the plan’s condition is met.",
-    free: "Tell people about the Series on your social media so your readers find it. If you shared it, send us the link to the post: that way we see where readers come from.",
-    seriesLink: "Link to the Series for your post",
+
+
     postLink: "Link to your post",
     placeholder: "https://…",
     sending: "Sending…",
@@ -47,12 +47,13 @@ const words = defineMessages(
       markerBy: (date: string) => `ждём ссылку на пост до ${date}`,
       markerWaiting: "ждём ссылку на пост",
       failed: "Не получилось. Попробуйте ещё раз.",
-      title: "Поделились выпуском?",
+      title: "Отправить ссылку на пост в редакцию",
+      previous: "Посты, отправленные в редакцию",
       dutyBefore: "Расскажите о серии в своём открытом аккаунте в соцсети и пришлите нам ссылку на пост",
       dutyBy: " до ",
       dutyAfter: ". Так редакция видит, что условие тарифа выполнено.",
-      free: "Расскажите о серии в своей соцсети, чтобы её нашли ваши читатели. Если поделились, пришлите нам ссылку на пост: так мы увидим, откуда приходят читатели.",
-      seriesLink: "Ссылка на серию для вашего поста",
+
+
       postLink: "Ссылка на ваш пост",
       placeholder: "https://t.me/ваш_канал/123",
       sending: "Отправляем…",
@@ -107,7 +108,7 @@ export function shareMarker(entry: ShareLinkSeries | undefined, duty: boolean, l
   return deadline.getTime() >= Date.now() ? t.markerBy(day(deadline, language, "2-digit")) : t.markerWaiting;
 }
 
-export function ShareBlock({ bokId, shares }: { bokId: string; shares: ReturnType<typeof useShareLinks> }) {
+export function ShareBlock({ bokId, shares, expanded }: { bokId: string; shares: ReturnType<typeof useShareLinks>; expanded?: boolean }) {
   const t = useMessages(words);
   const language = useUiLanguage();
   const entry = shares.series?.find((item) => item.bokId === bokId);
@@ -118,7 +119,6 @@ export function ShareBlock({ bokId, shares }: { bokId: string; shares: ReturnTyp
   if (!entry) return null;
 
   const deadline = shares.duty ? shareDeadline(entry.publishedAt) : null;
-  const seriesUrl = bokShareUrl({ id: entry.bokId, slug: entry.slug }, typeof window === "undefined" ? "https://tryboks.com" : window.location.origin);
 
   async function send() {
     if (!url.trim() || busy) return;
@@ -126,7 +126,8 @@ export function ShareBlock({ bokId, shares }: { bokId: string; shares: ReturnTyp
     setProblem(null);
     setSent(false);
     try {
-      await shares.submit(bokId, url.trim());
+      const link = url.trim();
+      await shares.submit(bokId, /^[\w.-]+\.[\w-]+\//.test(link) ? `https://${link}` : link);
       setUrl("");
       setSent(true);
     } catch (error) {
@@ -137,22 +138,17 @@ export function ShareBlock({ bokId, shares }: { bokId: string; shares: ReturnTyp
   }
 
   return (
-    <div className="desk-share">
-      <h3>{t.title}</h3>
-      {shares.duty ? (
+    <details className="au-how au-link-send" open={expanded || (shares.duty && !entry.links.length) || undefined}>
+      <summary>{entry.links.length ? t.previous : t.title}<Icon name="plus" /></summary>
+      {shares.duty && !entry.links.length && (
         <p className="desk-calm">
           {t.dutyBefore}
           {deadline ? <>{t.dutyBy}<b>{day(deadline, language)}</b></> : null}
           {t.dutyAfter}
         </p>
-      ) : (
-        <p className="desk-calm">{t.free}</p>
       )}
-      <span className="desk-label">{t.seriesLink}</span>
-      <ShareLinkPair url={seriesUrl} language={language} />
       <form
         className="desk-share-form"
-        // The browser's own url check refuses «vk.com/wall…» without https://; the server adds it.
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -182,7 +178,7 @@ export function ShareBlock({ bokId, shares }: { bokId: string; shares: ReturnTyp
           </button>
         </div>
         {problem ? <p className="desk-warn">{problem}</p> : null}
-        {sent ? <p className="desk-calm">{t.sent}</p> : null}
+        {sent ? <p role="status" className="desk-calm">{t.sent}</p> : null}
         {shares.duty ? <p className="desk-calm">{t.dutyNote}</p> : null}
       </form>
       {entry.links.length ? (
@@ -197,6 +193,6 @@ export function ShareBlock({ bokId, shares }: { bokId: string; shares: ReturnTyp
           ))}
         </ul>
       ) : null}
-    </div>
+    </details>
   );
 }

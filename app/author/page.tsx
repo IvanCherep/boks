@@ -1,6 +1,6 @@
 import { BoksErrorBoundary } from "@/components/boks/error-boundary";
 import { earlyLandingFrameScript, landingFrameSlotId } from "@/components/boks/author-landing/early-frame";
-import { AuthorCabinet } from "../boks-client";
+import { AuthorCabinet } from "../author-client";
 
 export default function AuthorPage() {
   return (

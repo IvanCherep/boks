@@ -1,22 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { LayoutGrid, List } from "lucide-react";
 import type {
-  AuthorBokStats,
   AuthorBokStatusFilter,
   AuthorBokSubmission,
   AuthorBokSubmissionsPage,
   BokReviewStatus,
 } from "@/components/boks/client-types";
-import { loadMyBokStats, loadMyBokSubmissionsPage } from "@/components/boks/supabase-browser-data";
+import { audience, piece, useCabinet } from "@/components/boks/author-cabinet/cabinet-data";
+import { loadMyBokSubmissionsPage } from "@/components/boks/supabase-browser-data";
+import { useUiLanguage } from "@/components/boks/ui-language";
+import { ItalicText } from "../italic-text";
 import type { UiLanguage } from "@/lib/i18n/ui-language";
 import type { CabinetWords } from "./messages";
-import { Icon, LanguageSwitch, Thumb, Topbar, useLatest } from "./ui";
+import { Icon, Thumb, useLatest } from "./ui";
 
 const pageSize = 20;
 
 export const emptyCounts: AuthorBokSubmissionsPage["counts"] = {
   all: 0,
+  draft: 0,
   pending_review: 0,
   published: 0,
   rejected: 0,
@@ -40,9 +44,15 @@ export function statusLabel(status: BokReviewStatus, w: CabinetWords) {
 
 export function formatDate(value: string | null | undefined, language: UiLanguage) {
   if (!value) return "";
-  const date = new Date(value);
+  const date = new Date(value.length === 10 ? value + "T12:00:00" : value);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString(language === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function shortDate(value:string, language:UiLanguage) {
+  const format = new Intl.DateTimeFormat(language==="ru" ? "ru-RU" : "en-GB", {day:"numeric",month:"short",year:"numeric"});
+  return format.formatToParts(new Date(value.length===10 ? value+"T12:00:00" : value))
+    .filter(part=>part.type!=="literal").map(part=>part.value).join(" ");
 }
 
 function WorkRow({
@@ -56,25 +66,32 @@ function WorkRow({
   w: CabinetWords;
   coverOf?: (bokId: string) => string | null;
   onOpen: (item: AuthorBokSubmission) => void;
-  onMenu: (item: AuthorBokSubmission) => void;
+  onMenu?: (item: AuthorBokSubmission) => void;
 }) {
   const status = statusClass(item.status);
+  const title = item.title.trim() || w.untitled;
+  const language = useUiLanguage();
+  const bok = piece(item.id);
+  const progress = bok?.series?.workStatus;
+  const duration = Math.round(bok?.duration || 0);
+  const published = bok?.series?.publishedAt || bok?.publishedAt || item.publishedAt || null;
+  const date = formatDate(published, language);
+  const pending = progress === "ready" ? w.seriesReady : progress === "changes_requested" ? w.seriesChanges : progress === "preparing" ? w.seriesInWork : w.upcoming;
   let meta: ReactNode;
   if (item.status === "published") {
     meta = (
-      <div className="work-meta">
-        <span aria-label={w.readersLabel(item.readers ?? 0)}>
-          <Icon name="eye" />
-          {item.readers ?? 0}
-        </span>
-        <span aria-label={w.likesLabel(item.likes)}>
-          <Icon name="heart" />
-          {item.likes}
-        </span>
-        <span aria-label={w.commentsLabel(item.comments)}>
-          <Icon name="comment" />
-          {item.comments}
-        </span>
+      <div className="work-meta au-meter">
+        {date && published && <time dateTime={published} aria-label={date}>
+          <span className="au-full-date">{date}</span>
+          <span className="au-short-date">{shortDate(published,language)}</span>
+        </time>}
+        {item.readers != null && (
+          <span className="au-metrics" role="group" aria-label={w.stats}>
+            <span><Icon name="eye" /><span className="sr-only">{w.readers} </span>{item.readers}</span>
+            <span><Icon name="heart" /><span className="sr-only">{w.likes} </span>{item.likes}</span>
+            <span><Icon name="comment" /><span className="sr-only">{w.comments} </span>{item.comments}</span>
+          </span>
+        )}
       </div>
     );
   } else if (item.status === "rejected") {
@@ -86,29 +103,35 @@ function WorkRow({
   } else {
     meta = (
       <div className="work-meta work-meta-text">
-        {item.status === "pending_review" ? w.upcoming : item.status === "archived" ? w.support : item.status === "withdrawn" ? w.restore : ""}
+        {item.status === "draft" ? formatDate(bok?.updatedAt ?? item.updatedAt, language) : item.status === "pending_review" ? pending : item.status === "archived" ? w.support : item.status === "withdrawn" ? w.restore : ""}
       </div>
     );
   }
   return (
     <article className={`work-row status-${status}`}>
-      <button type="button" className="thumb-link" aria-label={item.title} onClick={() => onOpen(item)}>
-        <Thumb id={item.id} title={item.title} image={coverOf?.(item.id)} />
+      <button type="button" className="thumb-link" aria-label={title} onClick={() => onOpen(item)}>
+        {status === "draft" ? <span className="au-fragment" aria-hidden="true"><ItalicText text={(bok?.text || item.excerpt || "").slice(0,320)} /></span> : <Thumb id={item.id} title={title} image={bok?.art ?? coverOf?.(item.id) ?? undefined} />}
+        {duration > 0 && <span className="au-length">{Math.floor(duration / 60)}:{String(duration % 60).padStart(2, "0")}</span>}
       </button>
-      <button type="button" className="work-info" onClick={() => onOpen(item)}>
-        <span className={`status ${status}`}>{statusLabel(item.status, w)}</span>
-        <h3>{item.title}</h3>
+      <div className="work-info">
+        <button type="button" className="au-work-title" onClick={() => onOpen(item)}>
+          <span className={`status ${status}`}>{statusLabel(item.status, w)}</span>
+          <h3>{title}</h3>
+        </button>
         {meta}
-      </button>
-      <button type="button" className="icon-btn work-menu-trigger" aria-label={`${w.actions}: ${item.title}`} onClick={() => onMenu(item)}>
-        <Icon name="more" />
-      </button>
+      </div>
+      {onMenu && (
+        <button type="button" className="icon-btn work-menu-trigger" aria-label={`${w.actions}: ${title}`} onClick={() => onMenu(item)}>
+          <Icon name="more" />
+        </button>
+      )}
     </article>
   );
 }
 
-const filters: { id: AuthorBokStatusFilter; key: "all" | "published" | "review" | "rejected" | "withdrawn" | "archived" }[] = [
+const filters: { id: AuthorBokStatusFilter; key: "all" | "drafts" | "published" | "review" | "rejected" | "withdrawn" | "archived" }[] = [
   { id: "all", key: "all" },
+  { id: "draft", key: "drafts" },
   { id: "published", key: "published" },
   { id: "pending_review", key: "review" },
   { id: "rejected", key: "rejected" },
@@ -116,49 +139,66 @@ const filters: { id: AuthorBokStatusFilter; key: "all" | "published" | "review" 
   { id: "archived", key: "archived" },
 ];
 
-export type LibraryIdentity = { handle: string; initials: string; photo: string | null };
+function Readership({w}: {w: CabinetWords}) {
+  useCabinet();
+  const data = audience();
+  if (!data) return null;
+  const {summary, followers} = data;
+  return (
+    <section className="au-overview" aria-label={w.stats}>
+      <dl className="au-readers">
+        <div><dt>{w.readerDetail}</dt><dd>{summary.readers}</dd></div>
+        <div><dt>{w.weekReaders}</dt><dd>{summary.readersWeek}</dd></div>
+      </dl>
+      <dl className="au-reactions">
+        <div><dt>{w.followers}</dt><dd>{followers}</dd></div>
+        <div><dt>{w.likes}</dt><dd>{summary.likes}</dd></div>
+        <div><dt>{w.comments}</dt><dd>{summary.comments}</dd></div>
+      </dl>
+    </section>
+  );
+}
 
-/**
- * The cabinet's first screen (design v51): the dark head with the author's
- * page, the unfinished text, and every bok they sent - filtered, searched and
- * loaded twenty at a time by the database (`get_my_bok_submissions`).
- */
 export function Library({
   w,
-  identity,
   suspended,
   suspendedReason,
   refreshKey,
-  hasDraft,
   onNew,
-  onContinueDraft,
-  onEditPage,
   onOpen,
   onMenu,
   onCounts,
-  pageEntry,
+  invitations,
   coverOf,
 }: {
   w: CabinetWords;
-  identity: LibraryIdentity;
   suspended: boolean;
   suspendedReason: string | null;
   refreshKey: number;
-  hasDraft: boolean;
   onNew: () => void;
-  onContinueDraft: () => void;
-  onEditPage: () => void;
   onOpen: (item: AuthorBokSubmission) => void;
   onMenu: (item: AuthorBokSubmission) => void;
   onCounts?: (counts: AuthorBokSubmissionsPage["counts"]) => void;
-  /** "My page": prepared works and the page's order (`my-page.tsx`). */
-  pageEntry?: ReactNode;
+  invitations?: ReactNode;
   /** A bok's cover as readers see it: its Series' first picture, or its artwork (`author-cabinet.tsx`). */
   coverOf?: (bokId: string) => string | null;
 }) {
+  // Covers, Series lengths and the five totals come from one read (`cabinet-data.ts`).
+  useCabinet();
   const [page, setPage] = useState<AuthorBokSubmissionsPage | null>(null);
-  const [filter, setFilter] = useState<AuthorBokStatusFilter>("all");
+  const [filter, setFilter] = useState<AuthorBokStatusFilter>(() => {
+    const status = new URLSearchParams(window.location.search).get("filter");
+    return filters.find(({id}) => id === status)?.id ?? "all";
+  });
   const [query, setQuery] = useState("");
+  const [layout, setLayout] = useState(() => {
+    try { return localStorage.getItem("boks-library-layout") === "list" ? "list" : "grid"; }
+    catch { return "grid"; }
+  });
+  const changeLayout = (value: "list" | "grid") => {
+    setLayout(value);
+    try { localStorage.setItem("boks-library-layout", value); } catch { /* optional preference */ }
+  };
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const request = useRef(0);
@@ -203,14 +243,22 @@ export function Library({
     return () => window.clearTimeout(handle);
   }, [query, load, filterRef]);
 
-  function choose(next: AuthorBokStatusFilter) {
+  function changeFilter(next: AuthorBokStatusFilter) {
+    const url = new URL(window.location.href);
+    if (next === "all") url.searchParams.delete("filter");
+    else url.searchParams.set("filter", next);
+    window.history.replaceState(window.history.state, "", url.href);
     setFilter(next);
+  }
+
+  function choose(next: AuthorBokStatusFilter) {
+    changeFilter(next);
     void load({ filter: next, query: query.trim() });
   }
 
   function clearAll() {
     setQuery("");
-    setFilter("all");
+    changeFilter("all");
     void load({ filter: "all", query: "" });
   }
 
@@ -222,14 +270,6 @@ export function Library({
   return (
     <main className="page library-page">
       <section className="cabinet-hero">
-        <header className="topbar cabinet-bar">
-          <a className="brand" href="/" aria-label="boks">
-            boks
-          </a>
-          <span className="workspace-label">{w.workspace}</span>
-          <span className="account-handle">@{identity.handle}</span>
-          <LanguageSwitch label={w.languageSwitch} />
-        </header>
         <div className="page-head">
           <div>
             <p className="eyebrow">{w.author}</p>
@@ -243,46 +283,17 @@ export function Library({
             <span className="desktop-label">{w.newShort}</span>
           </button>
         </div>
-        <div className="profile-shortcut">
-          <button type="button" className="profile-edit-entry" onClick={onEditPage} disabled={suspended}>
-            <span className="mini-ex" aria-hidden="true">
-              {identity.photo ? <img src={identity.photo} alt="" /> : identity.initials}
-            </span>
-            <div>
-              <strong>{w.publicPage}</strong>
-              <small>{w.profileManage}</small>
-            </div>
-            <Icon name="write" />
-          </button>
-          <a className="icon-btn profile-view-link" href={`/@${identity.handle}`} aria-label={w.openPage} title={w.openPage}>
-            <Icon name="arrow" />
-          </a>
-        </div>
       </section>
-      <section className="library-body">
+      <Readership w={w} />
+      <section className="library-body" data-layout={layout}>
         {suspended && (
           <aside className="notice">
             <strong>{w.noticeTitle}</strong>
             <p>{suspendedReason || w.noticeBody}</p>
           </aside>
         )}
-        {!suspended && pageEntry}
-        {hasDraft && !suspended && (
-          <button type="button" className="draft-strip" onClick={onContinueDraft}>
-            <span className="draft-icon">
-              <Icon name="write" />
-            </span>
-            <span>
-              <strong>{w.draftTitle}</strong>
-              <small>{w.draftHint}</small>
-            </span>
-            <span className="draft-continue">
-              {w.continue}
-              <Icon name="arrow" />
-            </span>
-          </button>
-        )}
-        {empty && pageEntry ? null : empty ? (
+        {!suspended && invitations}
+        {empty && invitations ? null : empty ? (
           <section className="empty">
             <div className="empty-letter">b.</div>
             <h2>{w.emptyTitle}</h2>
@@ -296,8 +307,11 @@ export function Library({
           </section>
         ) : (
           <>
+            <div className="au-library-tools">
             <nav className="filter-strip" aria-label={w.cabinet}>
-              {filters
+              {counts.all && counts.published === counts.all && (filter === "all" || filter === "published")
+                ? <span className="au-total">{w.published}<em>{counts.published}</em></span>
+                : filters
                 .filter((option) => option.id === "all" || counts[option.id] > 0 || filter === option.id)
                 .map((option) => (
                   <button key={option.id} type="button" aria-pressed={filter === option.id} onClick={() => choose(option.id)}>
@@ -319,8 +333,16 @@ export function Library({
               <button type="button" className="icon-btn clear-search" aria-label={w.clearSearch} hidden={!query} onClick={() => setQuery("")}>
                 <Icon name="x" />
               </button>
-              <span className="search-count">{page?.total ?? ""}</span>
+              {query && <span className="search-count" aria-live="polite">{page?.total ?? ""}</span>}
             </div>
+            <div className="au-layout" role="group" aria-label={w.cabinet}>
+              <button type="button" title={w.libraryGrid} aria-label={w.libraryGrid} aria-pressed={layout==="grid"} onClick={() => changeLayout("grid")}>
+                <LayoutGrid aria-hidden="true" strokeWidth={1.7} />
+              </button>
+              <button type="button" title={w.libraryList} aria-label={w.libraryList} aria-pressed={layout==="list"} onClick={() => changeLayout("list")}>
+                <List aria-hidden="true" strokeWidth={1.7} />
+              </button>
+            </div></div>
             <div id="work-list" aria-busy={loading}>
               {failed ? (
                 <div className="empty">
@@ -337,7 +359,7 @@ export function Library({
                   <div className="skeleton" />
                 </>
               ) : items.length ? (
-                items.map((item) => <WorkRow key={item.id} item={item} w={w} coverOf={coverOf} onOpen={onOpen} onMenu={onMenu} />)
+                items.map((item) => <WorkRow key={item.id} item={item} w={w} coverOf={coverOf} onOpen={onOpen} onMenu={layout === "list" ? onMenu : undefined} />)
               ) : loading ? (
                 <p className="desk-note">{w.loading}</p>
               ) : (
@@ -364,174 +386,7 @@ export function Library({
             </div>
           </>
         )}
-        <footer className="desk-foot">
-          <span className="brand">boks</span>
-          <a href="/">
-            {w.toReading}
-            <Icon name="arrow" />
-          </a>
-        </footer>
       </section>
-    </main>
-  );
-}
-
-/**
- * What readers did with one bok (`get_my_bok_stats`): the same definitions
- * as the admin inspector, minus the author's own reading. Every number is a
- * measurement; a rate with no denominator is a dash, never a false 0%.
- */
-export function StatsView({
-  bokId,
-  item,
-  w,
-  language,
-  onBack,
-  onMenu,
-  onInfo,
-  coverOf,
-}: {
-  bokId: string;
-  item: AuthorBokSubmission | null;
-  coverOf?: (bokId: string) => string | null;
-  w: CabinetWords;
-  language: UiLanguage;
-  onBack: () => void;
-  onMenu: () => void;
-  onInfo: (kind: "readers" | "numbers") => void;
-}) {
-  const [stats, setStats] = useState<AuthorBokStats | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    loadMyBokStats(bokId)
-      .then((result) => active && setStats(result))
-      .catch(() => active && setFailed(true));
-    return () => {
-      active = false;
-    };
-  }, [bokId]);
-
-  const title = item?.title ?? stats?.title ?? "";
-  const status = item?.status ?? stats?.status ?? "published";
-  const m = stats?.metrics;
-  const rate = m?.finishRate == null ? "—" : `${m.finishRate}%`;
-
-  return (
-    <main className="page detail-page stats-page">
-      <Topbar title={w.bookStats} backLabel={w.back} languageLabel={w.languageSwitch} onBack={onBack} />
-      <section className="detail-title">
-        <Thumb id={bokId} title={title || "b"} image={coverOf?.(bokId)} />
-        <div>
-          <span className={`status ${statusClass(status)}`}>{statusLabel(status, w)}</span>
-          <h1>{title}</h1>
-          {item?.authorName && <small>{item.authorName}</small>}
-        </div>
-        <button type="button" className="icon-btn" aria-label={w.actions} onClick={onMenu} disabled={!item}>
-          <Icon name="more" />
-        </button>
-      </section>
-      {failed ? (
-        <p className="desk-note">{w.statsFailed}</p>
-      ) : !m ? (
-        <p className="desk-note">{w.loading}</p>
-      ) : (
-        <>
-          <div className="stats-period">
-            <span>{w.lifetime}</span>
-            <small>{m.lastReadAt ? w.lastRead(formatDate(m.lastReadAt, language)) : w.neverRead}</small>
-          </div>
-          <section className="readers-feature">
-            <div className="row between">
-              <span>{w.readers}</span>
-              <button type="button" className="icon-btn" aria-label={w.metricTitle} onClick={() => onInfo("readers")}>
-                ?
-              </button>
-            </div>
-            <strong className="big-number">{m.readers}</strong>
-            <small>{w.readerDetail}</small>
-            <div className="week-number">
-              <strong>{m.readersWeek}</strong>
-              {w.week}
-            </div>
-          </section>
-          <section className="stats-grid">
-            <div className="stat">
-              <label>{w.impressions}</label>
-              <strong>{m.impressions}</strong>
-            </div>
-            <div className="stat">
-              <label>{w.starts}</label>
-              <strong>{m.starts}</strong>
-            </div>
-            <div className="stat">
-              <label>{w.completes}</label>
-              <strong>
-                {m.completes}
-                <span className="finish-rate">{rate}</span>
-              </strong>
-              <div className="meter">
-                <i style={{ width: `${Math.min(100, m.finishRate ?? 0)}%` }} />
-              </div>
-              <small>{w.ratio(m.completes, m.starts)}</small>
-            </div>
-            <div className="stat">
-              <label>{w.minutes}</label>
-              <strong>{m.minutes}</strong>
-              <small>{w.minutesHint}</small>
-            </div>
-          </section>
-          <div className="metric-social">
-            <span>
-              <Icon name="heart" />
-              <strong>{m.likes}</strong>
-              {w.likes}
-            </span>
-            <span>
-              <Icon name="comment" />
-              <strong>{m.comments}</strong>
-              {w.comments}
-            </span>
-            <span>
-              <Icon name="share" />
-              <strong>{m.shares}</strong>
-              {w.shares}
-            </span>
-          </div>
-          <button type="button" className="btn btn-quiet metric-help" onClick={() => onInfo("numbers")}>
-            {w.statHelp} <Icon name="arrow" />
-          </button>
-          <div className="comment-heading">
-            <h2>{w.latestComments}</h2>
-            <span>{w.last50}</span>
-          </div>
-          {stats.comments.length ? (
-            stats.comments.map((comment) => (
-              <article key={comment.id} className="comment-item">
-                <span className="comment-letter">{(comment.handle || "r").slice(0, 1)}</span>
-                <div>
-                  <div className="comment-byline">
-                    <strong>@{comment.handle || "reader"}</strong>
-                    <small>
-                      {comment.isReply ? `${w.reply} · ` : ""}
-                      {formatDate(comment.createdAt, language)}
-                    </small>
-                  </div>
-                  <p>{comment.body}</p>
-                  {comment.likes > 0 && (
-                    <small>
-                      <Icon name="heart" /> {comment.likes}
-                    </small>
-                  )}
-                </div>
-              </article>
-            ))
-          ) : (
-            <p className="desk-note">{w.noComments}</p>
-          )}
-        </>
-      )}
     </main>
   );
 }

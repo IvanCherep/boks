@@ -1,11 +1,13 @@
 "use client";
 
 import "@/app/author-desk.css";
+import { editorialPath } from "@/lib/boks/author/cabinet-route";
 import "@/app/author-agreement.css";
 import "@/app/author-billing.css";
 import { useCallback, useEffect, useState } from "react";
-import { AgreementCard, awaitingPayment } from "@/components/boks/author-cabinet/agreement-card";
+
 import { loadMyBilling } from "@/components/boks/author-spaces/data";
+import { AgreementCard, awaitingPayment } from "@/components/boks/author-cabinet/agreement-card";
 import { readableBoksError } from "@/lib/boks/errors";
 import {
   agreementDocKind,
@@ -65,21 +67,19 @@ const words = defineMessages(
     noDocsBody: "If a contract or documents appear, they will be here.",
     toWorkshop: "To the Workshop",
     contract: "Contract",
-    contractPayments: "Contract and payments",
-    leadFree: "Here are your contract and the documents you accepted.",
-    leadPaid: "Your plan, payments with receipts, and documents. The Workshop will remind you only if something is needed from you.",
-    payments: "Payments",
+    terms: "Accepted documents",
+    weeklyNote: "No more than one Series a week, in your queue's order. The number per year is written in your contract and does not change until it ends.",
     receiptNote: (email: string) => `The receipt from «Мой налог» (the Russian tax service) comes to ${email} once we receive the payment, and appears here.`,
+    viewReceipt: "View receipt",
+    payments: "Payments",
     documents: "Documents",
-    documentsNote: (date: string) => `The editions you accepted on ${date}. They apply to your contract even if new ones appear on the site.`,
-    edition: (label: string) => `edition of ${label}`,
+
     pastContracts: (n: number) => `Past contracts (${n})`,
-    number: (number: string) => `No. ${number}`,
-    pastLine: (plan: string, date: string) => ` · “${plan}” · dated ${date}`,
-    terminated: " · terminated",
+
+
+    terminated: (date: string) => `Terminated on ${date}`,
     helpBefore: "A question about the contract or payment? ",
     helpLink: "Write to the editors",
-    helpAfter: "; we usually reply within a business day.",
     validUntil: (date: string) => `Valid until ${date}`,
     paidChip: "Paid",
     checking: "Checking the payment",
@@ -98,12 +98,10 @@ const words = defineMessages(
     seriesOfYear: (used: number, per: number) => `${used} of ${per} this year`,
     seriesNoLimit: (used: number) => `${used} Series, no yearly limit`,
     noLimit: "no yearly limit",
-    meter: (used: number, per: number) => `${used} of ${per} Series this year`,
-    weeklyNote: "No more than one Series a week, in your queue's order. The number per year is written in your contract and does not change until it ends.",
+
     reportedOn: (date: string) => `reported ${date}`,
     dueBy: (date: string) => `by ${date}`,
     paymentLine: (plan: string, number: string) => `“${plan}” · contract No. ${number}`,
-    receipt: "Receipt ↗",
     receiptLater: "the receipt will come by email",
   },
   {
@@ -132,21 +130,19 @@ const words = defineMessages(
       noDocsBody: "Если появятся договор или документы, они будут здесь.",
       toWorkshop: "В мастерскую",
       contract: "Договор",
-      contractPayments: "Договор и оплаты",
-      leadFree: "Здесь ваш договор и документы, которые вы приняли.",
-      leadPaid: "Ваш тариф, оплаты с чеками и документы. В мастерской мы напомним об этом, только если что-то понадобится от вас.",
-      payments: "Оплаты",
+      terms: "Принятые документы",
+      weeklyNote: "Не чаще одной серии в неделю, в порядке вашей очереди. Число в год записано в вашем договоре и не меняется до его конца.",
       receiptNote: (email: string) => `Чек из «Мой налог» приходит на почту ${email}, когда мы получаем оплату, и появляется здесь.`,
+      viewReceipt: "Открыть чек",
+      payments: "Оплаты",
       documents: "Документы",
-      documentsNote: (date: string) => `Редакции, которые вы приняли ${date}. Они действуют для вашего договора, даже если на сайте появятся новые.`,
-      edition: (label: string) => `редакция от ${label}`,
-      pastContracts: (n: number) => `Прошлые договоры (${n})`,
-      number: (number: string) => `№ ${number}`,
-      pastLine: (plan: string, date: string) => ` · «${plan}» · от ${date}`,
-      terminated: " · расторгнут",
+
+      pastContracts: (n: number) => `Предыдущие договоры (${n})`,
+
+
+      terminated: (date: string) => `Расторгнут ${date}`,
       helpBefore: "Вопрос по договору или оплате? ",
       helpLink: "Напишите редакции",
-      helpAfter: ", обычно отвечаем в течение рабочего дня.",
       validUntil: (date: string) => `Действует до ${date}`,
       paidChip: "Оплачен",
       checking: "Проверяем оплату",
@@ -165,12 +161,10 @@ const words = defineMessages(
       seriesOfYear: (used: number, per: number) => `${used} из ${per} за год`,
       seriesNoLimit: (used: number) => `${used} ${ruSeriesWord(used)}, без годового лимита`,
       noLimit: "без годового лимита",
-      meter: (used: number, per: number) => `${used} из ${per} серий за год`,
-      weeklyNote: "Не чаще одной серии в неделю, в порядке вашей очереди. Число в год записано в вашем договоре и не меняется до его конца.",
+
       reportedOn: (date: string) => `сообщили ${date}`,
       dueBy: (date: string) => `до ${date}`,
       paymentLine: (plan: string, number: string) => `«${plan}» · договор № ${number}`,
-      receipt: "Чек ↗",
       receiptLater: "чек придёт на почту",
     },
   }
@@ -208,16 +202,11 @@ export function AuthorBilling() {
 
   return (
     <main className="acab desk bil">
-      <header className="desk-top">
-        <a href="/author/desk" className="desk-brand">
-          boks <span>{t.workshop}</span>
-        </a>
-        <nav className="desk-top-links">
-          <a href="/author/desk">{t.toWorkshopBack}</a>
-        </nav>
-      </header>
 
       <div className="bil-body">
+        <header className="bil-heading">
+          <h1 className="bil-title">{t.documents}<span className="au-period">.</span></h1>
+        </header>
         {status === "loading" ? (
           <div className="desk-loading" aria-busy="true" aria-label={t.loading}>
             <span />
@@ -243,9 +232,7 @@ export function AuthorBilling() {
           </div>
         ) : (
           <>
-            <h1 className="bil-title">{partner || current.priceRub === 0 ? t.contract : t.contractPayments}</h1>
-            <p className="bil-lead">{partner || current.priceRub === 0 ? t.leadFree : t.leadPaid}</p>
-
+            {/* The SBP payment, as on the live page since 2026-11-24: QR, «I have paid», then the check. */}
             {awaitingPayment(current) ? (
               <div className="bil-pay">
                 <AgreementCard agreement={current} onChange={() => void load()} compact pageOpen />
@@ -266,46 +253,51 @@ export function AuthorBilling() {
               </section>
             )}
 
-            <section className="bil-section" aria-label={t.documents}>
-              <h2>{t.documents}</h2>
-              <p className="bil-note">{t.documentsNote(ruDate(current.acceptedAt, language))}</p>
-              <ul className="bil-docs">
-                {legalKinds.map((kind) => (
-                  <li key={kind}>
-                    <a href={legalHref(agreementDocKind(kind, current.plan), current.documents[kind])} target="_blank" rel="noreferrer noopener">
-                      <span>{t.docs[kind]}</span>
-                      <small>{t.edition(legalVersionLabel(current.documents[kind], language))}</small>
-                    </a>
-                  </li>
-                ))}
-              </ul>
+            <section className="bil-section" aria-label={t.terms}>
+              <h2>{t.terms}</h2>
+              <LegalDocuments agreement={current} />
             </section>
 
             {past.length > 0 && (
               <details className="bil-section bil-past">
                 <summary>{t.pastContracts(past.length)}</summary>
-                <ul>
-                  {past.map((agreement) => (
-                    <li key={agreement.id}>
-                      <b>{t.number(agreement.number)}</b>
-                      {t.pastLine(planLabel(agreement.plan, language), ruDate(agreement.acceptedAt, language))}
-                      {agreement.periodStart && agreement.periodEnd ? ` · ${ruDate(agreement.periodStart, language)} — ${ruDate(agreement.periodEnd, language)}` : ""}
-                      {agreement.payState === "cancelled" ? t.terminated : ""}
-                    </li>
-                  ))}
-                </ul>
+                {past.map((agreement) => (
+                  <section key={agreement.id} className="bil-prior">
+                    <h3>{t.quotedPlan(planLabel(agreement.plan, language))}</h3>
+                    <p>{t.contractNo(agreement.number, ruDate(agreement.acceptedAt, language))}</p>
+                    {agreement.cancelledAt && <p>{t.terminated(ruDate(agreement.cancelledAt, language))}</p>}
+                    <LegalDocuments agreement={agreement} />
+                  </section>
+                ))}
               </details>
             )}
 
             <p className="bil-help">
               {t.helpBefore}
-              <a href="/author/desk#support">{t.helpLink}</a>
-              {t.helpAfter}
+              <a href={editorialPath()}>{t.helpLink}</a>
             </p>
           </>
         )}
       </div>
     </main>
+  );
+}
+
+function LegalDocuments({ agreement }: { agreement: BillingAgreement }) {
+  const t = useMessages(words);
+  const language = useUiLanguage();
+  return (
+    <ul className="bil-docs">
+      {legalKinds.map((kind) => (
+        <li key={kind}>
+          <a href={legalHref(agreementDocKind(kind, agreement.plan), agreement.documents[kind])} target="_blank" rel="noreferrer noopener">
+            <span>{t.docs[kind]}</span>
+            {agreement.documents[kind] && <small>{legalVersionLabel(agreement.documents[kind], language)}</small>}
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19 18 6M6 6h12v12"/></svg>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -356,14 +348,16 @@ function Contract({ agreement, partner }: { agreement: BillingAgreement; partner
         </div>
         <div>
           <dt>{t.series}</dt>
-          <dd>{per ? t.seriesOfYear(used, per) : used ? t.seriesNoLimit(used) : t.noLimit}</dd>
+          <dd>
+            {per ? t.seriesOfYear(used, per) : used ? t.seriesNoLimit(used) : t.noLimit}
+            {per && agreement.payState === "paid" ? (
+              <div className="bil-meter" aria-hidden="true">
+                <span style={{ width: Math.min(100, used / per * 100) + "%" }} />
+              </div>
+            ) : null}
+          </dd>
         </div>
       </dl>
-      {per ? (
-        <div className="bil-meter" role="img" aria-label={t.meter(used, per)}>
-          <span style={{ width: `${Math.min(100, Math.round((used / per) * 100))}%` }} />
-        </div>
-      ) : null}
       {per ? <p className="bil-note">{t.weeklyNote}</p> : null}
     </section>
   );
@@ -385,8 +379,7 @@ function Payment({ payment, agreement }: { payment: AuthorPayment; agreement: Au
       <div className="bil-payment__what">
         <strong>{paymentKindLabel(payment.kind, language)}</strong>
         <small>
-          {t.paymentLine(planLabel(agreement.plan, language), agreement.number)}
-          {when ? ` · ${when}` : ""}
+          {when || t.paymentLine(planLabel(agreement.plan, language), agreement.number)}
         </small>
       </div>
       <div className="bil-payment__sum">
@@ -395,7 +388,7 @@ function Payment({ payment, agreement }: { payment: AuthorPayment; agreement: Au
       </div>
       {payment.state === "paid" ? (
         payment.receiptUrl ? (
-          <a className="bil-receipt" href={payment.receiptUrl} target="_blank" rel="noreferrer noopener">{t.receipt}</a>
+          <a className="bil-receipt" href={payment.receiptUrl} target="_blank" rel="noreferrer noopener">{t.viewReceipt}</a>
         ) : (
           <span className="bil-receipt is-later">{t.receiptLater}</span>
         )
@@ -403,3 +396,4 @@ function Payment({ payment, agreement }: { payment: AuthorPayment; agreement: Au
     </li>
   );
 }
+

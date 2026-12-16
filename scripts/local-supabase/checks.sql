@@ -7852,3 +7852,193 @@ begin
     'the card is reachable only through its functions');
 end $$;
 rollback;
+
+-- The author cabinet (20261218100000_boks_author_cabinet.sql): the totals count
+-- other people only, drafts are listed with their opening lines, comments and
+-- texts are the author's own boks only, the chat is the author's own page's,
+-- an author takes back only their own messages, a photo request carries a real
+-- JPEG, the address check answers while typing, and a published bok's voice
+-- access says it is published.
+begin;
+insert into auth.users (id, email, is_anonymous) values
+  ('0cab0000-0000-4000-8000-000000000001', 'cab-author@boks.test', false),
+  ('0cab0000-0000-4000-8000-000000000002', 'cab-rival@boks.test', false),
+  ('0cab0000-0000-4000-8000-000000000003', 'cab-reader@boks.test', false);
+insert into public.user_profiles (user_id, handle, terms_accepted_at, terms_version) values
+  ('0cab0000-0000-4000-8000-000000000001', 'cab_author', now(), '2026-09-11'),
+  ('0cab0000-0000-4000-8000-000000000002', 'cab_rival', now(), '2026-09-11'),
+  ('0cab0000-0000-4000-8000-000000000003', 'cab_reader', now(), '2026-09-11')
+on conflict (user_id) do update set handle = excluded.handle;
+insert into public.reels (id, title, text, status, author_user_id, author_name) values
+  ('0cabb000-0000-4000-8000-000000000001', 'опубликован', 'Текст опубликованного', 'published', '0cab0000-0000-4000-8000-000000000001', 'Автор Кабинета'),
+  ('0cabb000-0000-4000-8000-000000000002', 'черновик', repeat('строка ', 100), 'draft', '0cab0000-0000-4000-8000-000000000001', 'Автор Кабинета'),
+  ('0cabb000-0000-4000-8000-000000000003', 'чужой', 'Текст соперника', 'published', '0cab0000-0000-4000-8000-000000000002', 'Соперник');
+do $$
+declare
+  author constant uuid := '0cab0000-0000-4000-8000-000000000001';
+  rival constant uuid := '0cab0000-0000-4000-8000-000000000002';
+  reader constant uuid := '0cab0000-0000-4000-8000-000000000003';
+  published constant uuid := '0cabb000-0000-4000-8000-000000000001';
+  draft constant uuid := '0cabb000-0000-4000-8000-000000000002';
+  theirs constant uuid := '0cabb000-0000-4000-8000-000000000003';
+  v_jpeg text := encode(decode('ffd8ffe0' || repeat('00', 300), 'hex'), 'base64');
+  v jsonb;
+  v_space uuid;
+  v_comment bigint;
+  v_mine uuid;
+  v_editors uuid;
+  v_error text;
+begin
+  insert into public.likes (user_id, reel_id) values (reader, published), (author, published);
+  insert into public.comments (user_id, reel_id, body) values (reader, published, 'Хорошо.') returning id into v_comment;
+  insert into public.comments (user_id, reel_id, body, parent_comment_id) values (author, published, 'Спасибо.', v_comment);
+  insert into public.author_follows (follower_user_id, author_user_id) values (reader, author);
+
+  perform public.boks_test_login(author);
+  v := public.get_my_cabinet();
+  perform public.boks_assert((v -> 'summary' ->> 'likes')::integer = 1 and (v -> 'summary' ->> 'followers')::integer = 1
+      and (v -> 'summary' ->> 'comments')::integer = 2,
+    'the cabinet totals count other people''s likes and follows, and every comment');
+
+  v := public.get_my_bok_submissions_page('draft', '', 20, 0);
+  perform public.boks_assert((v ->> 'total')::integer = 1 and (v -> 'counts' ->> 'draft')::integer = 1
+      and v -> 'items' -> 0 ->> 'id' = draft::text
+      and char_length(v -> 'items' -> 0 ->> 'excerpt') = 320 and v -> 'items' -> 0 ? 'updatedAt',
+    'drafts are listed and counted, with their opening lines');
+  v := public.get_my_bok_submissions_page('published', '', 20, 0);
+  perform public.boks_assert(v -> 'items' -> 0 -> 'excerpt' = 'null'::jsonb, 'a published bok carries no draft excerpt');
+  v_error := null;
+  begin
+    perform public.get_my_bok_submissions_page('nonsense', '', 20, 0);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%Unknown status%', 'an unknown filter is refused');
+
+  v := public.get_my_bok_comments(published, 200);
+  perform public.boks_assert((v ->> 'total')::integer = 2
+      and (select count(*) from jsonb_array_elements(v -> 'items') c where c ->> 'parentId' = v_comment::text and (c ->> 'mine')::boolean) = 1,
+    'the author reads the comments of their bok, the reply under its comment');
+  perform public.boks_assert((public.get_my_bok_text(draft) ->> 'text') like 'строка %', 'the author reads the whole text of their own draft');
+
+  foreach v_error in array array['comments', 'text'] loop
+    begin
+      if v_error = 'comments' then perform public.get_my_bok_comments(theirs, 10); else perform public.get_my_bok_text(theirs); end if;
+      raise exception 'allowed %', v_error;
+    exception when others then
+      perform public.boks_assert(sqlerrm like '%not available%', 'another author''s ' || v_error || ' stay closed');
+    end;
+  end loop;
+
+  v := public.get_my_editorial_chat();
+  perform public.boks_assert(not (v ->> 'open')::boolean and jsonb_array_length(v -> 'messages') = 0, 'without a page the chat is closed');
+  v_error := null;
+  begin
+    perform public.send_my_editorial_message('Здравствуйте', null);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%no page to write about%', 'and nothing can be sent into it');
+  perform public.boks_test_logout();
+
+  insert into public.author_spaces (kind, status, name, owner_user_id, verified, published_at)
+  values ('author', 'published', 'Автор Кабинета', author, true, now()) returning id into v_space;
+  insert into public.author_spaces (kind, status, name, owner_user_id, verified, published_at)
+  values ('author', 'published', 'Соперник', rival, true, now());
+
+  perform public.boks_test_login(author);
+  v := public.send_my_editorial_message('  О странице  ', null);
+  v := public.send_my_editorial_message('О боке', published);
+  perform public.boks_assert((v ->> 'open')::boolean and jsonb_array_length(v -> 'messages') = 2
+      and v -> 'messages' -> 1 ->> 'bokId' = published::text and v -> 'messages' -> 0 ->> 'body' = 'О странице',
+    'the author writes to the editors about the page and about one bok');
+  v_mine := (v -> 'messages' -> 0 ->> 'id')::uuid;
+  foreach v_error in array array['', repeat('я', 2001)] loop
+    begin
+      perform public.send_my_editorial_message(v_error, null);
+      raise exception 'accepted a message of % characters', char_length(v_error);
+    exception when others then
+      perform public.boks_assert(sqlerrm like '%up to 2000%', 'an empty or too long message is refused');
+    end;
+  end loop;
+  v_error := null;
+  begin
+    perform public.send_my_editorial_message('Чужой бок', theirs);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%not available%', 'no message is filed under another author''s bok');
+
+  perform public.boks_assert(public.request_my_author_photo(v_jpeg, 'Новое фото') -> 'messages' -> 2 ->> 'photo' = 'true',
+    'a photo for the page goes to the editors with its note');
+  perform public.boks_assert(public.get_space_message_photo((select id from public.author_space_messages where space_id = v_space and photo is not null)) = v_jpeg,
+    'the author sees the photo they sent');
+  foreach v_error in array array[encode(decode('89504e47' || repeat('00', 300), 'hex'), 'base64'), 'не base64', encode(decode('ffd8ff', 'hex'), 'base64')] loop
+    begin
+      perform public.request_my_author_photo(v_error, 'Фото');
+      raise exception 'accepted a photo';
+    exception when others then
+      perform public.boks_assert(sqlerrm like '%could not be read%', 'only a JPEG of a sane size is taken');
+    end;
+  end loop;
+  perform public.boks_test_logout();
+
+  insert into public.author_space_messages (space_id, from_author, body) values (v_space, false, 'Ответ редакции') returning id into v_editors;
+
+  perform public.boks_test_login(rival);
+  foreach v_error in array array['delete', 'photo'] loop
+    begin
+      if v_error = 'delete' then
+        perform public.delete_my_editorial_message(v_mine);
+      else
+        perform public.get_space_message_photo((select id from public.author_space_messages where space_id = v_space and photo is not null));
+      end if;
+      raise exception 'allowed %', v_error;
+    exception when others then
+      perform public.boks_assert(sqlerrm like '%not available%', 'another author can not ' || v_error || ' in this chat');
+    end;
+  end loop;
+  perform public.boks_assert(jsonb_array_length(public.get_my_editorial_chat() -> 'messages') = 0, 'and reads only their own chat');
+  perform public.boks_test_logout();
+
+  perform public.boks_test_login(author);
+  v := public.get_my_editorial_chat();
+  perform public.boks_assert((v ->> 'unread')::integer = 1, 'the editors'' answer is unread');
+  v_error := null;
+  begin
+    perform public.delete_my_editorial_message(v_editors);
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%not available%', 'the editors'' messages stay');
+  v := public.delete_my_editorial_message(v_mine);
+  perform public.boks_assert(not exists (select 1 from public.author_space_messages where id = v_mine)
+      and jsonb_array_length(v -> 'messages') = 3,
+    'the author takes back their own message');
+
+  perform public.boks_assert(public.check_my_handle('cab_author') = 'mine' and public.check_my_handle('@Cab_Author ') = 'mine',
+    'the author''s own address is theirs, however typed');
+  perform public.boks_assert(public.check_my_handle('cab_rival') <> 'free', 'another person''s address is not free');
+  perform public.boks_assert(public.check_my_handle('cab_free_address') = 'free', 'an unused address is free');
+  perform public.boks_assert(public.check_my_handle('admin') <> 'free', 'a reserved address is not free');
+
+  perform public.boks_assert((public.get_my_bok_voice_access(published) ->> 'published')::boolean
+      and not (public.get_my_bok_voice_access(draft) ->> 'published')::boolean,
+    'voice access says whether the bok is published');
+  perform public.boks_test_logout();
+
+  foreach v_error in array array['cabinet', 'chat', 'handle'] loop
+    begin
+      if v_error = 'cabinet' then perform public.get_my_cabinet();
+      elsif v_error = 'chat' then perform public.get_my_editorial_chat();
+      else perform public.check_my_handle('anything'); end if;
+      raise exception 'allowed %', v_error;
+    exception when others then
+      perform public.boks_assert(sqlerrm like '%Sign in required%', 'a guest gets no ' || v_error);
+    end;
+  end loop;
+
+  perform public.boks_assert(not has_function_privilege('anon', 'public.get_my_cabinet()', 'execute')
+      and not has_function_privilege('anon', 'public.send_my_editorial_message(text, uuid)', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_my_open_space()', 'execute')
+      and not has_function_privilege('authenticated', 'public.boks_space_messages_json(uuid)', 'execute')
+      and has_function_privilege('authenticated', 'public.get_space_message_photo(uuid)', 'execute'),
+    'the cabinet is reachable only through its functions, by people signed in');
+end $$;
+rollback;

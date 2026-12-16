@@ -5,6 +5,8 @@ import { setUiLanguagePreference, useUiLanguage } from "@/components/boks/ui-lan
 
 /** Line icons of design v51, drawn at 24px with a 1.65 stroke. */
 const paths = {
+  microphone: "M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6",
+  playback: "M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4",
   arrow: "M4 12h15m-6-6 6 6-6 6",
   back: "M20 12H5m6-6-6 6 6 6",
   write: "m4 16-1 5 5-1L21 7l-4-4L4 16Zm11-11 4 4",
@@ -219,23 +221,40 @@ export function SheetAction({
   );
 }
 
-/** A short line at the bottom of the screen, gone after three seconds. */
+export type ToastAction = { label: string; href: string; target?: "_blank"; closeLabel: string };
+
+/** Leave more time for a link, and keep it available while someone is using it. */
 export function useToast() {
-  const [text, setText] = useState("");
+  const [notice, setNotice] = useState<{ text: string; action?: ToastAction }>({ text: "" });
   const [visible, setVisible] = useState(false);
-  const timer = useRef<number | null>(null);
-  useEffect(() => () => {
-    if (timer.current) window.clearTimeout(timer.current);
-  }, []);
-  function show(next: string) {
-    setText(next);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const { text, action } = notice;
+  const paused = action && (hovered || focused);
+  useEffect(() => {
+    if (!visible || paused) return;
+    const timer = window.setTimeout(() => setVisible(false), notice.action ? 7000 : 3100);
+    return () => window.clearTimeout(timer);
+  }, [notice, visible, paused]);
+
+  function show(text: string, action?: ToastAction) {
+    setNotice({ text, action });
+    setHovered(false);
+    setFocused(false);
     setVisible(true);
-    if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setVisible(false), 3100);
   }
+  const dismiss = () => setVisible(false);
   const node = (
-    <div id="toast" className={visible ? "visible" : ""} role="status" aria-live="polite">
-      {text}
+    <div id="toast" className={[visible && "visible", action && "with-action"].filter(Boolean).join(" ")}
+      onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+      onKeyDown={event => { if (event.key === "Escape") dismiss(); }}>
+      <span role="status" aria-live="polite"><span aria-hidden={!visible}>{text}</span></span>
+      {action && <>
+        <a href={action.href} target={action.target} rel="noopener" inert={!visible} onClick={dismiss}>{action.label}</a>
+        <button type="button" aria-label={action.closeLabel} inert={!visible} onClick={dismiss}><Icon name="x" /></button>
+      </>}
     </div>
   );
   return { show, node };

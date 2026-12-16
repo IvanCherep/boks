@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { defineMessages } from "@/lib/i18n/messages";
 import { uiLanguageFromRequest } from "@/lib/i18n/ui-language";
 import { BoksErrorBoundary } from "@/components/boks/error-boundary";
-import { AuthorDesk } from "../../boks-client";
+import { AuthorShell, AuthorDesk } from "../../author-client";
 
 const titles = defineMessages({ title: "Workshop · boks" }, { ru: { title: "Мастерская · boks" } });
 
@@ -20,7 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function AuthorDeskRoute() {
   return (
     <BoksErrorBoundary>
-      <AuthorDesk />
+      <AuthorShell section="workshop">
+        <AuthorDesk />
+      </AuthorShell>
     </BoksErrorBoundary>
   );
 }

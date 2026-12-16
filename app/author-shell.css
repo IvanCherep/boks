@@ -1,0 +1,107 @@
+/*
+ * The cabinet's palette and the parts of its frame that are ours
+ * (components/boks/author-cabinet/author-shell.tsx). The palette is the
+ * design's (Boks-Author-Desk 2026-12-16, style.css): --ink is the ground,
+ * --paper the text, as in the reader's design. It is set only while <html>
+ * carries `has-author`, and it follows the site's light and dark theme.
+ */
+html.has-author {
+  color-scheme: light;
+  --focus: #585858;
+  --ink: #fbf9f4; --panel: #fffdf9; --raised: #efe8df; --paper: #272421;
+  --muted: #6a6159; --line: #d6cfc3;
+  --gold: #bd361e; --red: #fa785e;
+  --vermilion: #e84b31;
+  --serif: "Source Serif 4 Variable", "Source Serif 4", "Boks Literary", Georgia, serif;
+  --corner-factor: 1;
+  background: var(--ink);
+  color: var(--paper);
+}
+html.has-author[data-theme="dark"] {
+  color-scheme: dark;
+  --focus: #c6c6c6;
+  --ink: #191b18; --panel: #242620; --raised: #31332b; --paper: #fff4e3;
+  --muted: #bdbbb0; --line: #3c3d35;
+  --gold: #ed9474; --red: #fa785e;
+}
+@supports (corner-shape: squircle) {
+  html.has-author { --corner-factor: 1.841; }
+}
+html.has-author body {
+  min-height: 100vh;
+  margin: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+
+.au-office a { color: inherit; text-decoration: none; }
+.au-office .ow-side nav a, .au-office .ow-bottom a { text-decoration: none; }
+.au-office .ow-side svg, .au-office .ow-bottom svg, .au-office .ow-phone svg { width: 20px; height: 20px; }
+.au-office .ow-brand svg, .au-office .ow-return svg { width: 82px; height: auto; fill: var(--vermilion); }
+.au-office .ws-role { padding: 0 13px 6px; font: 600 .74rem/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.au-office .pd-switch { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; text-align: left; color: var(--paper); background: none; border: 0; cursor: pointer; font: inherit; }
+.au-office .ow-phone .pd-switch { width: auto; }
+.au-office .pn-avatar { font-family: var(--serif); }
+
+/* The account menu: above the account at the foot of the side column, under the top bar on a phone. */
+.au-office .ow-foot, .au-office .ow-phone { position: relative; }
+.au-office .au-account {
+  position: absolute; z-index: 40; left: 0; right: 0; bottom: calc(100% + 6px);
+  display: grid; gap: 2px; padding: 8px; border-radius: 16px;
+  background: var(--panel); color: var(--paper);
+  box-shadow: 0 12px 32px #25180b1c, 0 2px 6px #25180b0d, 0 0 0 1px var(--line);
+}
+.au-office .ow-phone .au-account { left: auto; right: var(--edge, 14px); bottom: auto; top: calc(100% + 6px); width: min(280px, calc(100vw - 28px)); }
+.au-office .au-account :is(a, button) {
+  display: flex; align-items: center; min-height: 46px; padding: 8px 12px; border-radius: 10px;
+  font: 550 .95rem/1.2 system-ui, sans-serif; color: inherit; background: none; border: 0; text-align: left; cursor: pointer;
+}
+.au-office .au-account :is(a, button):is(:hover, :focus-visible) { background: var(--raised); outline: none; }
+html:not([data-theme="dark"]) .au-office .au-theme--to-light,
+html[data-theme="dark"] .au-office .au-theme--to-dark { display: none; }
+
+/* The визитка editor (2026-12-17) drew in fixed light colours: here it takes the cabinet's, in both themes. */
+#manuscript .acab .cde-count { background: var(--raised); color: var(--au-muted); }
+#manuscript .acab .cde-add { background: var(--raised); color: var(--au-fg); }
+#manuscript .acab :is(.cde-quiet, .cde-row .icon-btn) { color: var(--au-muted); }
+#manuscript .acab :is(.cde-search, .cde-cover__pick, .cde-link input, .cde-check, .cde-pasted__main input, .cde-kind) { background: var(--au-panel); border-color: var(--au-line); color: var(--au-fg); }
+#manuscript .acab .cde-thumb { background: var(--raised); color: var(--au-muted); }
+#manuscript .acab :is(.cde-check input, .cde-pasted__row > input[type=checkbox]) { accent-color: var(--au-fg); }
+#manuscript .acab .cde-row.is-picked { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 14%, transparent) 60%, transparent); }
+
+/* «Изменить порядок» on the author's page (kept on the owner's ask, 2026-12-17), in the cabinet's palette. */
+#manuscript .pf-order { margin-left: auto; min-height: 40px; padding: 8px 14px; border-radius: 12px; background: var(--raised); color: var(--au-fg); font: 600 .9rem/1.2 system-ui, sans-serif; }
+#manuscript .pf-order:hover { color: var(--gold); }
+#manuscript .amp-order-page { max-width: 1180px; padding: 0; }
+#manuscript .amp-order-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; align-items: start; }
+#manuscript .amp-order { list-style: none; margin: 18px 0; padding: 0; display: grid; gap: 10px; }
+#manuscript .amp-order__row { display: grid; grid-template-columns: 26px 22px auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--au-line); border-radius: 12px; background: var(--au-panel); cursor: grab; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+#manuscript .amp-order__row:active { cursor: grabbing; }
+#manuscript .amp-order__row.is-over { border-color: var(--au-fg); box-shadow: 0 0 0 1px var(--au-fg) inset; transform: translateY(-1px); }
+#manuscript .amp-order__row .work-thumb { width: 64px; height: 64px; font-size: 64px; border-radius: 8px; }
+#manuscript .amp-order__num { font: italic 400 20px/1 var(--serif); color: var(--au-muted); min-width: 26px; }
+#manuscript .amp-order__handle { cursor: grab; font-size: 18px; letter-spacing: -3px; color: var(--au-muted); text-align: center; user-select: none; }
+#manuscript .amp-order .amp-row__title { display: grid; gap: 4px; min-width: 0; }
+#manuscript .amp-order .amp-row__title strong { font: 500 1.15rem/1.2 var(--serif); overflow-wrap: anywhere; }
+#manuscript .amp-order .amp-row__title small { color: var(--au-muted); font-size: .82rem; }
+#manuscript .amp-order__buttons { display: grid; gap: 6px; }
+#manuscript .amp-order__buttons .icon-btn { width: 44px; height: 44px; border: 1px solid var(--au-line); border-radius: 10px; font-size: 18px; background: var(--au-bg); color: var(--au-fg); }
+#manuscript .amp-order__buttons .icon-btn:disabled { opacity: .35; }
+#manuscript .amp-order-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+#manuscript .amp-order-actions .amp-save { flex: 1; }
+#manuscript .amp-order-preview { position: sticky; top: 24px; display: grid; gap: 12px; justify-items: center; }
+#manuscript .amp-order-preview__label { margin: 0; font: 600 11px/1.3 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--au-muted); }
+#manuscript .amp-order-phone { width: 340px; height: 700px; overflow: hidden; border: 10px solid #151815; border-radius: 40px; background: #192321; }
+#manuscript .amp-order-phone iframe { display: block; width: 390px; height: 808px; border: 0; transform: scale(.8205); transform-origin: 0 0; }
+@media (max-width: 980px) {
+  #manuscript .amp-order-layout { grid-template-columns: minmax(0, 1fr); }
+  #manuscript .amp-order-preview { position: static; }
+}
+@media (max-width: 520px) {
+  #manuscript .amp-order__row { grid-template-columns: 22px auto minmax(0, 1fr) auto; gap: 9px; }
+  #manuscript .amp-order__handle { display: none; }
+  #manuscript .amp-order__row .work-thumb { width: 52px; height: 52px; }
+  #manuscript .amp-order-phone { width: 300px; height: 620px; }
+  #manuscript .amp-order-phone iframe { transform: scale(.7179); }
+}

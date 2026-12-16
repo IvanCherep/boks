@@ -58,7 +58,10 @@ async function readStored(bokId: string): Promise<VoiceTakes | null> {
  * which also covers a text the team prepared with a recording before the
  * author had it (its folder was started in the page's name).
  */
-export type VoiceCaller = { userId: string; admin: boolean; owns?: boolean };
+export type VoiceCaller = { userId: string; admin: boolean; owns?: boolean; published?: boolean };
+
+/** A published piece keeps the reading it was published with; a new take can still replace it. */
+const publishedStays = () => new VoiceStoreError("The published recording stays. Record a new take to replace it.", 409);
 
 function owned(stored: VoiceTakes | null, caller: VoiceCaller, write: boolean) {
   if (!stored) return null;
@@ -116,6 +119,7 @@ export async function chooseTake(caller: VoiceCaller, bokId: string, file: unkno
 export async function removeTake(caller: VoiceCaller, bokId: string, file: string, fingerprint?: string): Promise<VoiceTakes> {
   const stored = owned(await readStored(bokId), caller, true);
   if (!stored || !stored.takes.some((take) => take.file === file)) throw new VoiceStoreError("No such take.", 404);
+  if (caller.published && file === stored.chosen) throw publishedStays();
   const next = { ...stored, takes: stored.takes.filter((take) => take.file !== file), chosen: chosenAfterRemoving(stored.takes, stored.chosen, file, isFingerprint(fingerprint) ? fingerprint : undefined) };
   await writeJson(join(folder(bokId), "voice.json"), next);
   await rm(join(folder(bokId), file), { force: true });
