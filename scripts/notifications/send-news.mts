@@ -11,11 +11,11 @@
  *   ... | node send-news.mjs reader-cabinet-2026-12
  */
 import { createInterface } from "node:readline";
-import { sendLetter } from "@/lib/boks/notifications/resend";
+import { sendLetter, type InlinePicture } from "@/lib/boks/notifications/resend";
 import { readerCabinetLetter } from "./letters/reader-cabinet-2026-12.mjs";
 import { zebraePromoLetter } from "./letters/zebrae-promo-2026-12.mjs";
 
-type Build = (token: string) => ReturnType<typeof readerCabinetLetter>;
+type Build = (token: string) => { subject: string; html: string; text: string; unsubscribeUrl: string; inline?: InlinePicture[] };
 
 const letters: Record<string, Partial<Record<"ru" | "en", Build>>> = {
   "reader-cabinet-2026-12": { ru: readerCabinetLetter },
@@ -38,7 +38,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   }
   const letter = build(token);
   try {
-    const id = await sendLetter(key, { to: email, subject: letter.subject, html: letter.html, text: letter.text, unsubscribeUrl: letter.unsubscribeUrl });
+    const id = await sendLetter(key, { to: email, subject: letter.subject, html: letter.html, text: letter.text, unsubscribeUrl: letter.unsubscribeUrl, inline: letter.inline });
     console.log(JSON.stringify({ userId, ok: true, id }));
   } catch (error) {
     console.log(JSON.stringify({ userId, ok: false, error: String((error as Error).message).slice(0, 300) }));

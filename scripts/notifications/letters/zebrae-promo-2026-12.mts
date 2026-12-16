@@ -4,22 +4,46 @@
  * 2027, and the books shelf on boks with Алексей Прохоров's five books.
  *
  * The letter is the designer's own HTML (dark night, «Зебра Е» × boks), sent as
- * drawn: its pictures moved from data URIs to the link-only store
- * (/m/2026-12-zebrae-*.png, uploaded 2026-12-16), its links tagged, its mock
- * unsubscribe note replaced by the reader's own link.
+ * drawn: its links tagged, its mock unsubscribe note replaced by the reader's
+ * own link.
  *
- *   npx tsx scripts/notifications/letters/zebrae-promo-2026-12.mts <out.html> [--send <address>]
+ * Its 14 pictures (1.4 MB, the designer's PNGs, already as small as lossless
+ * gets) travel inside the letter: with links to /m/, Gmail's proxy left two of
+ * them unloaded in the first test, waiting 50 s on the server in Russia
+ * (2026-12-16). `LETTER_PICTURES` names a folder holding the /m/ files
+ * (`/opt/boks/link-only/site/mail/2026-12-zebrae-*.png`); without it the
+ * letter links to /m/, for a preview in a browser.
+ *
+ *   LETTER_PICTURES=<dir> npx tsx scripts/notifications/letters/zebrae-promo-2026-12.mts <out.html> [--send <address>]
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { notificationLinks } from "@/lib/boks/notifications/links";
 import { escapeHtml } from "@/lib/boks/notifications/email-layout";
-import { sendLetter } from "@/lib/boks/notifications/resend";
+import { sendLetter, type InlinePicture } from "@/lib/boks/notifications/resend";
 
 const site = "https://tryboks.com";
 const boksTag = "utm_source=email&utm_medium=platform_news&utm_campaign=zebrae-boks2027";
 const shopTag = "utm_source=tryboks&utm_medium=email&utm_campaign=boks2027";
 const onBoks = (path: string) => `${site}${path}?${boksTag}`;
 const shop = `https://zebrae.net/?${shopTag}`;
+
+const pictureNames = [
+  "ground", "paper", "garland", "boks", "zebrae", "hero", "code", "prokhorov",
+  "book-nevzroslye", "book-veroslov", "book-metanoia", "book-rai", "book-monologi", "finale",
+];
+const pictureFile = (name: string) => `2026-12-zebrae-${name}.png`;
+
+let carried: InlinePicture[] | null | undefined;
+/** The pictures to carry inside the letter, read once; null without `LETTER_PICTURES`. A missing file stops the send. */
+function inlinePictures() {
+  if (carried !== undefined) return carried;
+  const dir = process.env.LETTER_PICTURES;
+  carried = dir
+    ? pictureNames.map((name) => ({ contentId: `zebrae-${name}`, filename: pictureFile(name), content: readFileSync(join(dir, pictureFile(name)), { encoding: "base64" }) }))
+    : null;
+  return carried;
+}
 
 const subject = "Книги под ёлку — дарим 100 ₽ на заказ в «Зебре Е»";
 
@@ -62,12 +86,10 @@ function plainText(unsubscribeUrl: string) {
 
 export function zebraePromoLetter(token: string) {
   const unsubscribeUrl = notificationLinks(site, token).unsubscribeUrl("platform_news");
-  return {
-    subject,
-    html: drawn.replace("{{UNSUBSCRIBE}}", escapeHtml(unsubscribeUrl)),
-    text: plainText(unsubscribeUrl),
-    unsubscribeUrl,
-  };
+  const inline = inlinePictures();
+  let html = drawn.replace("{{UNSUBSCRIBE}}", escapeHtml(unsubscribeUrl));
+  if (inline) for (const name of pictureNames) html = html.replaceAll(`${site}/m/${pictureFile(name)}`, `cid:zebrae-${name}`);
+  return { subject, html, text: plainText(unsubscribeUrl), unsubscribeUrl, ...(inline ? { inline } : {}) };
 }
 
 if (process.argv[1]?.includes("zebrae-promo-2026-12")) {
@@ -79,6 +101,6 @@ if (process.argv[1]?.includes("zebrae-promo-2026-12")) {
   if (sendTo) {
     const key = process.env.RESEND_API_KEY;
     if (!key) throw new Error("RESEND_API_KEY is not set");
-    console.log("sent", await sendLetter(key, { to: sendTo, subject: `[тест] ${letter.subject}`, html: letter.html, text: letter.text, unsubscribeUrl: letter.unsubscribeUrl }));
+    console.log("sent", await sendLetter(key, { to: sendTo, subject: `[тест] ${letter.subject}`, html: letter.html, text: letter.text, unsubscribeUrl: letter.unsubscribeUrl, inline: letter.inline }));
   }
 }

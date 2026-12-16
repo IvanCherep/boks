@@ -8,7 +8,15 @@
 export const letterSenders = ["boks <hello@tryboks.com>", "boks <hello@tryboks.ru>"] as const;
 export const letterReplyTo = "support@tryboks.com";
 
-export type OutgoingLetter = { to: string; subject: string; html: string; text: string; unsubscribeUrl: string };
+/**
+ * A picture carried inside the letter, shown by `<img src="cid:<contentId>">`.
+ * Mail clients that fetch linked pictures through their own proxies abroad
+ * (Gmail, Apple Mail) reach the server in Russia only now and then; a picture
+ * inside the letter needs no fetch at all (2026-12-16).
+ */
+export type InlinePicture = { contentId: string; filename: string; content: string };
+
+export type OutgoingLetter = { to: string; subject: string; html: string; text: string; unsubscribeUrl: string; inline?: InlinePicture[] };
 
 async function sendOnce(apiKey: string, from: string, letter: OutgoingLetter) {
   const response = await fetch("https://api.resend.com/emails", {
@@ -21,6 +29,9 @@ async function sendOnce(apiKey: string, from: string, letter: OutgoingLetter) {
       subject: letter.subject,
       html: letter.html,
       text: letter.text,
+      ...(letter.inline?.length
+        ? { attachments: letter.inline.map((picture) => ({ filename: picture.filename, content: picture.content, content_id: picture.contentId })) }
+        : {}),
       headers: {
         "List-Unsubscribe": `<${letter.unsubscribeUrl}>`,
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
