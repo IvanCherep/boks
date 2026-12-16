@@ -15,6 +15,27 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**The author cabinet in its new frame (2026-12-17, release
+20261217-014901-6d5678f).** From the designers' Author Desk kit
+(2026-12-16). One frame around the cabinet: a side column on wide screens, a
+bottom bar on phones, with Мастерская, Боки, Страница, Чат, Визитка, Книги,
+Документы and the account menu (open my page, read boks, language, theme,
+sign out). Боки: drafts and published boks with paging and search, a bok's
+page with comments, recordings, the music line, the story kit (link, story
+9:16, post 4:5) and its own thread with the editors. Чат (`/author/chat`):
+messages about the page or about one bok; authors delete their own; a new
+page photo goes to the editors as a message (JPEG, shown grayscale), which
+Studio shows and the team bot announces. Страница: the address is checked
+while typing; «Изменить порядок» kept. Книги link to the public book pages
+and show the shop button's words. Документы keep the live СБП payment and the
+receipt and weekly notes; the kit's sample receipt and example actions were
+left out. Readers and guests never see the frame; `/author/chat` sends them to
+`/author`. The cabinet's scripts and styles come from `app/author-client.tsx`
+and load on /author pages only (reader pages' CSS did not grow). Migration
+20261218100000 (additive: two nullable columns on author_space_messages,
+new get_my_*/check_my_handle functions) with schema checks; the published
+voice take can no longer be deleted.
+
 **Визитка, the author's business card (2026-12-17, release
 20261216-235826-22d46bb).** `/@handle/card`: the printed card on a dark stage,
 the author's links, up to three chosen materials, «Все материалы автора»
