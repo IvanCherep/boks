@@ -89,6 +89,46 @@ html:has(.bk), html:has(.bk) body { background: #faf9f6; color-scheme: light }
 .bk-buy svg, .bk-share svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
 @media (hover: hover) { .bk-buy:hover { filter: brightness(.94) } .bk-share:hover { background: #ebe8e1 } }
 .bk-prose { margin: clamp(26px, 6.9cqw, 40px) 0 0 }
+
+/* A shop's promo code under the buy button (promo.ts; designer's mock-up book.html, 2026-12-16).
+   The copy button's ::after covers the whole block, so a tap anywhere on it copies. */
+.bk-gift {
+  --bk-green: #175039;
+  position: relative; display: grid; grid-template-columns: max(206px, 36%) minmax(0, 1fr); align-items: center; gap: 12px 4cqw;
+  margin: clamp(24px, 5.5cqw, 32px) 0; padding: clamp(18px, 3.8cqw, 23px) 0; border-block: 1px solid var(--bk-rule);
+}
+.bk-gift + .bk-prose { margin-top: 0 }
+.bk-gift__info { align-self: end }
+.bk-gift__control { align-self: start }
+.bk-gift__art { display: block; grid-column: 2; grid-row: 1 / 3; min-width: 0; width: 100%; filter: drop-shadow(1px 3px 2px #1b321812); pointer-events: none; user-select: none; -webkit-user-select: none }
+.bk-gift__art img { width: 100%; height: auto; aspect-ratio: 3 / 1; object-fit: contain }
+.bk .bk-gift__heading { font: 470 clamp(1.4rem, 4.85cqw, 1.83rem)/1.12 var(--bk-serif); letter-spacing: -.041em; color: var(--bk-ink); margin: 0 }
+.bk-gift__terms { margin: 5px 0 0; font: 400 .895rem/1.42 var(--bk-sans); color: var(--bk-muted); letter-spacing: -.008em; text-wrap: pretty }
+.bk .bk-copy { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--bk-green); font: 560 .95rem/1.35 var(--bk-sans); letter-spacing: -.012em; text-align: left }
+.bk-copy::after { content: ""; position: absolute; inset: 0 }
+.bk .bk-copy:focus-visible { outline: none }
+.bk-copy:focus-visible::after { outline: 2px solid var(--bk-green); outline-offset: 4px; border-radius: 6px }
+.bk-copy svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+.bk-gift--manual .bk-copy::after { display: none }
+.bk-gift__code { margin: 10px 0 0; font: 600 1rem/1.4 var(--bk-sans); color: var(--bk-green); user-select: all; -webkit-user-select: all }
+.bk-gift__code:focus-visible { outline: 2px solid var(--bk-green); outline-offset: 3px; border-radius: 4px }
+@media (hover: hover) { .bk-copy:hover span { text-decoration: underline; text-underline-offset: 4px } }
+@container (max-width: 520px) {
+  .bk-gift { grid-template-columns: 190px minmax(0, 1fr); gap: 10px 16px }
+  .bk .bk-gift__heading { font-size: 1.35rem }
+  .bk-gift__terms { font-size: .81rem }
+  .bk .bk-copy { font-size: .88rem }
+}
+/* A phone: one column, centred, the button as wide as the block. */
+@container (max-width: 430px) {
+  .bk-gift { display: flex; flex-direction: column; gap: 0; padding: 16px 0 8px; margin: 20px 0; text-align: center }
+  .bk-gift__info { align-self: center }
+  .bk-gift__control { align-self: stretch }
+  .bk-gift__art { width: min(90%, 320px); margin-top: 10px }
+  .bk .bk-gift__heading { font-size: 1.48rem }
+  .bk-gift__terms { font-size: .875rem; margin-top: 4px }
+  .bk .bk-copy { width: 100%; justify-content: center; min-height: 44px; font-size: .94rem }
+}
 .bk-prose p, .bk-prose blockquote { margin: 0; font: 405 clamp(1.15rem, 3.9cqw, 1.4rem)/1.46 var(--bk-serif); letter-spacing: -.007em; text-wrap: pretty; color: #33352f; overflow-wrap: break-word }
 .bk-prose p + p { margin-top: .85em }
 .bk-quote { margin: 1.3em 0 0; padding-left: 1.1em; border-left: 2px solid #97452c40 }
@@ -172,6 +212,8 @@ html:has(.bk-zoom[open]) { overflow: hidden }
   .bk-enlarge { width: min(56%, 25svh) }
   .bk-description { padding-top: 22px }
   .bk-purchase { margin-top: 18px }
+  .bk-gift { margin: 18px 0; padding: 14px 0 7px }
+  .bk-gift__art { width: min(89%, 296px) }
 }
 @media (prefers-reduced-motion: reduce) { .bk-binding { transition: none } .bk-edition:hover .bk-binding { transform: none } }
 

@@ -23,6 +23,10 @@ export const booksWords = defineMessages(
     notFoundAuthor: "This page is not here.",
     toBoks: "To boks",
     opensShop: "opens the shop in a new tab",
+    copyPromo: "Copy promo code",
+    copyPromoNamed: (code: string) => `Copy promo code ${code}`,
+    promoCopied: "Promo code copied",
+    selectPromo: "Select the code to copy it",
   },
   {
     ru: {
@@ -46,6 +50,10 @@ export const booksWords = defineMessages(
       notFoundAuthor: "Такой страницы нет.",
       toBoks: "На boks",
       opensShop: "магазин откроется в новой вкладке",
+      copyPromo: "Скопировать промокод",
+      copyPromoNamed: (code: string) => `Скопировать промокод ${code}`,
+      promoCopied: "Промокод скопирован",
+      selectPromo: "Выделите код для копирования",
     },
   }
 );

@@ -13,11 +13,13 @@
 import { createInterface } from "node:readline";
 import { sendLetter } from "@/lib/boks/notifications/resend";
 import { readerCabinetLetter } from "./letters/reader-cabinet-2026-12.mjs";
+import { zebraePromoLetter } from "./letters/zebrae-promo-2026-12.mjs";
 
 type Build = (token: string) => ReturnType<typeof readerCabinetLetter>;
 
 const letters: Record<string, Partial<Record<"ru" | "en", Build>>> = {
   "reader-cabinet-2026-12": { ru: readerCabinetLetter },
+  "zebrae-promo-2026-12": { ru: zebraePromoLetter },
 };
 
 const versions = letters[process.argv[2] ?? ""];

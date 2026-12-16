@@ -21,6 +21,7 @@ import {
   type BookCard,
   type BookWork,
 } from "@/lib/boks/author-books/model";
+import { promoArt, promoFor, type BookPromo } from "@/lib/boks/author-books/promo";
 import { forgetStageOpen, rememberStageOpen } from "@/lib/boks/author-books/stage-return";
 import { booksShareUrl, russianShareUrl } from "@/lib/boks/share-link";
 import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
@@ -245,6 +246,93 @@ function Cover({ book, title, w, eager = false, shown = "shelf" }: { book: BookC
 
 // ------------------------------------------------------------------ one book
 
+/** The clipboard, else the old copy command (an http page, an older Safari). False when neither worked. */
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const focused = document.activeElement as HTMLElement | null;
+    const field = document.createElement("textarea");
+    field.readOnly = true;
+    // 16px: iOS zooms into a smaller field.
+    field.style.cssText = "font-size:16px;position:fixed;left:0;top:0;opacity:0";
+    field.value = text;
+    document.body.appendChild(field);
+    field.select();
+    field.setSelectionRange(0, text.length);
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+      focused?.focus({ preventScroll: true });
+    }
+  }
+}
+
+/**
+ * The shop's promo code under the buy button (`promo.ts`): the discount, its
+ * terms, the code in a garland and one button to copy it. The whole block is
+ * the button's target. Where nothing can be copied, the code is shown
+ * selected, to copy by hand.
+ */
+function BookGift({ promo, language, w }: { promo: BookPromo; language: "ru" | "en"; w: BooksWords }) {
+  const [state, setState] = useState<"copy" | "copied" | "manual">("copy");
+  const manual = useRef<HTMLParagraphElement>(null);
+  const request = useRef(0);
+  const reset = useRef<number | undefined>(undefined);
+  const words = promo.words[language];
+  const art = promoArt(promo);
+
+  useEffect(() => () => window.clearTimeout(reset.current), []);
+  useEffect(() => {
+    const code = manual.current;
+    if (state !== "manual" || !code) return;
+    code.focus({ preventScroll: true });
+    window.getSelection()?.selectAllChildren(code);
+  }, [state]);
+
+  async function copy() {
+    const mine = ++request.current;
+    window.clearTimeout(reset.current);
+    const copied = await copyText(promo.code);
+    if (mine !== request.current) return;
+    if (!copied) {
+      setState("manual");
+      return;
+    }
+    setState("copied");
+    reset.current = window.setTimeout(() => setState("copy"), 2500);
+  }
+
+  return (
+    <aside className={`bk-gift${state === "manual" ? " bk-gift--manual" : ""}`} aria-labelledby="bk-gift-heading">
+      <div className="bk-gift__info">
+        <h2 className="bk-gift__heading" id="bk-gift-heading">{words.discount}</h2>
+        <p className="bk-gift__terms">{words.terms}</p>
+      </div>
+      <span className="bk-gift__art">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={art.src} srcSet={art.srcSet} sizes="(max-width: 700px) min(90vw, 320px), 400px"
+          width={1200} height={400} alt={promo.code} draggable={false} decoding="async" />
+      </span>
+      <div className="bk-gift__control">
+        <button type="button" className="bk-copy" onClick={copy} aria-label={w.copyPromoNamed(promo.code)}>
+          {state === "copied" ? (
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>
+          ) : (
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="12" height="14" x="8.5" y="7.5" rx="2" /><path d="M15.5 4.5v-.4a1.6 1.6 0 0 0-1.6-1.6H5a2 2 0 0 0-2 2v10A1.5 1.5 0 0 0 4.5 16H5" /></svg>
+          )}
+          <span aria-live="polite">{state === "copied" ? w.promoCopied : state === "manual" ? w.selectPromo : w.copyPromo}</span>
+        </button>
+        <p ref={manual} className="bk-gift__code" hidden={state !== "manual"} tabIndex={0}>{promo.code}</p>
+      </div>
+    </aside>
+  );
+}
+
 function BookView({ data, handle, slug }: { data: AuthorBook | null; handle: string; slug: string }) {
   const w = useMessages(booksWords);
   const language = useUiLanguage();
@@ -281,6 +369,7 @@ function BookView({ data, handle, slug }: { data: AuthorBook | null; handle: str
   const { book } = data;
   const name = shownName(language, data.name, authorHandle);
   const offer = shownOffer(book);
+  const promo = promoFor(offer);
   const cover = bookCoverPath(book);
   const paragraphs = paragraphsOf(book.description);
 
@@ -313,6 +402,7 @@ function BookView({ data, handle, slug }: { data: AuthorBook | null; handle: str
               </button>
               {offer && <span id="bk-shop-note" hidden>{w.opensShop}</span>}
             </div>
+            {promo && <BookGift key={`${book.id}:${promo.code}`} promo={promo} language={language} w={w} />}
             {(paragraphs.length > 0 || book.quote) && (
               <div className="bk-prose">
                 {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
