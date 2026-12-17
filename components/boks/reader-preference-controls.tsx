@@ -1,9 +1,7 @@
 "use client";
 
-import { Check, Globe } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { readingRanges, readingValue, useReaderPreferences } from "@/components/boks/reader-preferences";
-import { ReaderTypeIcon as Type } from "./reader/reader-icons";
-import { Button } from "@/components/ui/button";
 import { setUiLanguagePreference, useMessages, useUiLanguagePreference } from "@/components/boks/ui-language";
 import { defineMessages } from "@/lib/i18n/messages";
 
@@ -16,43 +14,56 @@ const spacingMessages = defineMessages(
 /** 1.65 → "165%". */
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
-export function ReaderPreferenceControls({ page, onDone }: { page?: "app-language" | "typography"; onDone?: () => void }) {
+/**
+ * The two reading settings of the You page, each the body of its own dialog
+ * there: the app's language, and the size and spacing of the text with a live
+ * sample. Both apply at once and are saved on this device.
+ */
+export function ReaderPreferenceControls({ page }: { page: "app-language" | "typography" }) {
   const { preferences, updatePreferences, t } = useReaderPreferences();
   const languagePreference = useUiLanguagePreference();
   const languageWords = useMessages(languageMessages);
   const spacingWords = useMessages(spacingMessages);
-  return <div className={`you-preferences${page ? " you-preferences--page" : ""}`}>
-    {page && <h1 className="social-display">{page === "app-language" ? t("App language", "Язык приложения") : t("Text settings.", "Настройки текста.")}</h1>}
-    {page !== "typography" && <details className="settings-disclosure you-setting" open={page ? true : undefined}>
-      <summary><span><strong>{t("App language", "Язык приложения")}</strong><small>{preferences.locale === "en" ? "English" : "Русский"}</small></span><Globe /></summary>
-      <div className="settings-disclosure__body">
-        <p>{t("Menus and buttons. Your boks stay in their original language.", "Меню и кнопки. Боки остаются на языке оригинала.")}</p>
-        <fieldset className="you-locale"><legend className="sr-only">{t("App language", "Язык приложения")}</legend>
-          {([['en', 'Aa', 'English'], ['ru', 'Аа', 'Русский'], ['system', '↺', languageWords.system]] as const).map(([value, letters, label]) => <label key={value}>
-            <input type="radio" name="boks-app-locale" value={value} checked={languagePreference === value} onChange={() => value === 'system' ? setUiLanguagePreference('system') : updatePreferences({ locale: value })} />
-            <span aria-hidden="true">{letters}</span><strong lang={value === 'system' ? undefined : value}>{label}</strong><Check />
-          </label>)}
-        </fieldset>
-        <p className="social-note">{t("Applies immediately. Saved on this device.", "Применяется сразу. Сохраняется на этом устройстве.")}</p>
-      </div>
-    </details>}
-    {page !== "app-language" && <details className="settings-disclosure you-setting" open={page ? true : undefined}>
-      <summary><span><strong>{t("Reading comfort", "Удобство чтения")}</strong><small>{t("Text size and line spacing", "Размер текста и интервал")}</small></span><Type /></summary>
-      <div className="settings-disclosure__body">
-        <div className="you-type-sample"><span className="social-eyebrow">{t("Live preview", "Живой образец")}</span><p style={{ fontSize: `${20 * preferences.textScale}px`, lineHeight: preferences.lineHeight }}>
-          {t('“Hope” is the thing with feathers —\nThat perches in the soul —\nAnd sings the tune without the words —\nAnd never stops — at all —', 'Белеет парус одинокий\nВ тумане моря голубом!..\nЧто ищет он в стране далёкой?\nЧто кинул он в краю родном?..')}
-        </p></div>
-        <div className="you-control"><div><strong>{t("Text size", "Размер текста")}</strong><small>{percent(preferences.textScale)}</small></div><div className="you-size-controls">
-          <button type="button" disabled={preferences.textScale <= readingRanges.textScale.min} aria-label={t("Smaller text", "Уменьшить текст")} onClick={() => updatePreferences({ textScale: readingValue("textScale", preferences.textScale - readingRanges.textScale.step) })}>A−</button>
-          <button type="button" disabled={preferences.textScale >= readingRanges.textScale.max} aria-label={t("Larger text", "Увеличить текст")} onClick={() => updatePreferences({ textScale: readingValue("textScale", preferences.textScale + readingRanges.textScale.step) })}>A+</button>
-        </div></div>
-        <div className="you-control"><div><strong>{t("Line spacing", "Межстрочный интервал")}</strong><small>{percent(preferences.lineHeight)}</small></div><div className="you-size-controls">
-          <button type="button" disabled={preferences.lineHeight <= readingRanges.lineHeight.min} aria-label={spacingWords.tighter} onClick={() => updatePreferences({ lineHeight: readingValue("lineHeight", preferences.lineHeight - readingRanges.lineHeight.step) })}>−</button>
-          <button type="button" disabled={preferences.lineHeight >= readingRanges.lineHeight.max} aria-label={spacingWords.wider} onClick={() => updatePreferences({ lineHeight: readingValue("lineHeight", preferences.lineHeight + readingRanges.lineHeight.step) })}>+</button>
-        </div></div>
-        <div className="you-control you-motion-control"><span><strong>{t("Page movement", "Движение страниц")}</strong><small>{t("Respects your device preference", "Учитывает настройку устройства")}</small></span><span>{t("System", "Системное")}</span></div>
-      </div>
-    </details>}
-    {page === "typography" && onDone && <Button className="you-wide-button" onClick={onDone}>{t("Back to reading", "Вернуться к чтению")}</Button>}
-  </div>;
+  if (page === "app-language") return <>
+    <p className="you-sheet__note">{t("Menus and buttons. Your boks stay in their original language.", "Меню и кнопки. Боки остаются на языке оригинала.")}</p>
+    <fieldset className="you-choices">
+      <legend className="sr-only">{t("App language", "Язык приложения")}</legend>
+      {([["ru", "Русский"], ["en", "English"], ["system", languageWords.system]] as const).map(([value, label]) => <label key={value}>
+        <input type="radio" name="boks-app-locale" value={value} checked={languagePreference === value} onChange={() => value === "system" ? setUiLanguagePreference("system") : updatePreferences({ locale: value })} />
+        <span lang={value === "system" ? undefined : value}>{label}</span>
+        <i aria-hidden="true" />
+      </label>)}
+    </fieldset>
+  </>;
+  const changed = preferences.textScale !== readingRanges.textScale.initial || preferences.lineHeight !== readingRanges.lineHeight.initial;
+  return <>
+    <div className="you-type-sample">
+      <p style={{ fontSize: `${19 * preferences.textScale}px`, lineHeight: preferences.lineHeight }}>
+        {t("“Hope” is the thing with feathers —\nThat perches in the soul —", "Белеет парус одинокий\nВ тумане моря голубом!..")}
+      </p>
+      <span>{t("Emily Dickinson", "Михаил Лермонтов")}</span>
+    </div>
+    <div className="you-stepper">
+      <strong>{t("Text size", "Размер текста")}</strong>
+      <span>
+        <button type="button" disabled={preferences.textScale <= readingRanges.textScale.min} aria-label={t("Smaller text", "Уменьшить текст")} onClick={() => updatePreferences({ textScale: readingValue("textScale", preferences.textScale - readingRanges.textScale.step) })}><Minus /></button>
+        <output aria-live="polite">{percent(preferences.textScale)}</output>
+        <button type="button" disabled={preferences.textScale >= readingRanges.textScale.max} aria-label={t("Larger text", "Увеличить текст")} onClick={() => updatePreferences({ textScale: readingValue("textScale", preferences.textScale + readingRanges.textScale.step) })}><Plus /></button>
+      </span>
+    </div>
+    <div className="you-stepper">
+      <strong>{t("Line spacing", "Интервал")}</strong>
+      <span>
+        <button type="button" disabled={preferences.lineHeight <= readingRanges.lineHeight.min} aria-label={spacingWords.tighter} onClick={() => updatePreferences({ lineHeight: readingValue("lineHeight", preferences.lineHeight - readingRanges.lineHeight.step) })}><Minus /></button>
+        <output aria-live="polite">{percent(preferences.lineHeight)}</output>
+        <button type="button" disabled={preferences.lineHeight >= readingRanges.lineHeight.max} aria-label={spacingWords.wider} onClick={() => updatePreferences({ lineHeight: readingValue("lineHeight", preferences.lineHeight + readingRanges.lineHeight.step) })}><Plus /></button>
+      </span>
+    </div>
+    <p className="you-sheet__note">{t("Page movement follows your device setting.", "Движение страниц следует настройке устройства.")}</p>
+    {changed && <button type="button" className="you-plain" onClick={(event) => {
+      // The button goes once nothing is changed: focus stays in the dialog.
+      event.currentTarget.closest('[role="dialog"]')?.querySelector<HTMLElement>("button")?.focus();
+      updatePreferences({ textScale: readingRanges.textScale.initial, lineHeight: readingRanges.lineHeight.initial });
+    }}>{t("Reset", "Сбросить настройки")}</button>}
+  </>;
 }

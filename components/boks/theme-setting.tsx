@@ -1,94 +1,63 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Check } from "lucide-react";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import {
   chooseTheme,
   readThemePreference,
-  resolveTheme,
   themeChangeEvent,
   themeStorageKey,
   type ThemePreference,
 } from "@/components/boks/theme";
 
-const options: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
-  { value: "system", label: "System", Icon: Monitor },
-  { value: "light", label: "Light", Icon: Sun },
-  { value: "dark", label: "Dark", Icon: Moon },
-];
-
-function prefersDarkNow() {
-  try {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Light, dark, or whatever the device uses. Native radio inputs, so arrow keys
- * and screen readers work without anything added; styled as one segmented
- * control. The choice is saved on this device the moment it is made.
+ * The saved choice, kept truthful while it is on screen: another tab can
+ * change it, and so can the theme button on the home page and in the side
+ * column of this one (`chooseTheme` announces it).
  */
-export function ThemeSetting({ compact = false }: { compact?: boolean }) {
-  const { t } = useReaderPreferences();
+export function useThemePreference() {
   const [preference, setPreference] = useState<ThemePreference>(() => readThemePreference());
-  const [systemDark, setSystemDark] = useState(prefersDarkNow);
-
-  // Stay truthful while open: the device can switch at sunset, and another
-  // tab can change the setting.
   useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onMedia = () => setSystemDark(media.matches);
     const onStorage = (event: StorageEvent) => {
       if (event.key === themeStorageKey) setPreference(readThemePreference());
     };
-    // The theme button on the home page and in the side column changes it in this tab.
     const onChosen = () => setPreference(readThemePreference());
-    media.addEventListener?.("change", onMedia);
     window.addEventListener("storage", onStorage);
     window.addEventListener(themeChangeEvent, onChosen);
     return () => {
-      media.removeEventListener?.("change", onMedia);
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(themeChangeEvent, onChosen);
     };
   }, []);
+  return preference;
+}
 
-  function choose(next: ThemePreference) {
-    setPreference(next);
-    chooseTheme(next);
-  }
+/** "Системная", "Светлая", "Тёмная": the names the You page and this control share. */
+export function useThemeLabel() {
+  const { t } = useReaderPreferences();
+  return (value: ThemePreference) => value === "system" ? t("System", "Системная") : value === "light" ? t("Light", "Светлая") : t("Dark", "Тёмная");
+}
 
-  const current = resolveTheme(preference, systemDark);
-
+/**
+ * Light, dark, or whatever the device uses: three small pictures of a page.
+ * Native radio inputs, so arrow keys and screen readers work without anything
+ * added. The choice is saved on this device the moment it is made.
+ */
+export function ThemeSetting() {
+  const { t } = useReaderPreferences();
+  const preference = useThemePreference();
+  const label = useThemeLabel();
   return (
-    <fieldset className={`theme-setting${compact ? " theme-setting--compact" : ""}`}>
-      <legend className="text-sm font-medium">{t("Appearance", "Оформление")}</legend>
-      {!compact && (
-        <p className="text-sm leading-6 text-[var(--muted-foreground)]">
-          {preference === "system"
-            ? t(`Follows your device, which is ${current} right now.`, `Следует настройке устройства: ${current === "dark" ? "тёмное" : "светлое"}.`)
-            : t(`Always ${current}, whatever your device uses.`, `Всегда ${current === "dark" ? "тёмное" : "светлое"} оформление.`)}{" "}
-          {t("Saved on this device.", "Сохраняется на этом устройстве.")}
-        </p>
-      )}
-      <div className="theme-options">
-        {options.map(({ value, label, Icon }) => (
-          <label key={value} className="theme-option">
-            <input
-              type="radio"
-              name={compact ? "boks-theme-compact" : "boks-theme"}
-              value={value}
-              checked={preference === value}
-              onChange={() => choose(value)}
-            />
-            <Icon className="size-4" aria-hidden="true" />
-            <span>{t(label, value === "system" ? "Система" : value === "light" ? "Светлое" : "Тёмное")}</span>
-          </label>
-        ))}
-      </div>
+    <fieldset className="you-themes">
+      <legend className="sr-only">{t("Appearance", "Оформление")}</legend>
+      {(["system", "light", "dark"] as const).map((value) => (
+        <label key={value} className="you-theme" data-choice={value}>
+          <input type="radio" name="boks-theme" value={value} checked={preference === value} onChange={() => chooseTheme(value)} />
+          <span className="you-theme__swatch" aria-hidden="true"><i /><b><Check /></b></span>
+          <span>{label(value)}</span>
+        </label>
+      ))}
     </fieldset>
   );
 }

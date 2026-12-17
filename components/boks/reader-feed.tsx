@@ -3575,6 +3575,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
               total: day.arrival?.total ?? 0,
               letterWaiting: Boolean(day.arrival && !day.arrival.letterOpened),
               gameNew: day.gameNew,
+              week: day.arrival?.week,
             },
           }}
         />
@@ -3662,15 +3663,19 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
    * The sections stay drawn under an open panel, so the page beside them does
    * not move; there they cannot be used (from 1024 px) or are hidden (phone).
    */
+  // You, opened by the reader (not a sign-in prompt), is a page beside the side
+  // column on a computer: the column stays usable, marks You, and leaves it.
+  const youOnPage = authPanelOpen && authReason === "manual" && authIntent === "general";
   function readerNav(active: "feed" | "search" | "home", className = "") {
+    const leaveYou = () => { if (youOnPage) setAuthPanelOpen(false); };
     return (
       <ReaderNav
         className={className}
-        inert={readerOverlayOpen}
-        active={active}
-        onFeed={() => { if (seriesOpen) openFeed(); }}
-        onSearch={() => openHome("search")}
-        onHome={() => openHome("home")}
+        inert={readerOverlayOpen && !youOnPage}
+        active={youOnPage ? "you" : active}
+        onFeed={() => { leaveYou(); if (seriesOpen) openFeed(); }}
+        onSearch={() => { leaveYou(); openHome("search"); }}
+        onHome={() => { leaveYou(); openHome("home"); }}
         onYou={() => openAccount("manual")}
         youHasNews={profileWaiting}
       />
@@ -3689,6 +3694,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       onOpenAuthor={(handle, name) => openAuthor(handle, name)}
       onNavigate={openHome}
       inert={readerOverlayOpen || formatOnScreen}
+      navLive={youOnPage && !formatOnScreen}
       nav={!formatOnScreen && readerNav(homeSurface === "search" ? "search" : "home")}
     />
   );

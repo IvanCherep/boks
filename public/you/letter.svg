@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 116">
+  <defs>
+    <linearGradient id="lining" x2="0" y2="1">
+      <stop stop-color="#3863cb"/><stop offset="1" stop-color="#0b225e"/>
+    </linearGradient>
+    <linearGradient id="paper" x1=".15" y1="0" x2=".6" y2=".8">
+      <stop stop-color="#fffdf4"/><stop offset=".52" stop-color="#ffebc4"/><stop offset="1" stop-color="#dab081"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".83" y2="1">
+      <stop stop-color="#73a5ff"/><stop offset=".57" stop-color="#3564d9"/><stop offset="1" stop-color="#183b8e"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".9" y1="0" x2=".35" y2=".93">
+      <stop stop-color="#8dbbff"/><stop offset="1" stop-color="#2953bc"/>
+    </linearGradient>
+    <radialGradient id="wax" cx=".35" cy=".22" r=".82">
+      <stop stop-color="#ff7849"/><stop offset=".6" stop-color="#e13419"/><stop offset=".88" stop-color="#ab2113"/><stop offset="1" stop-color="#731318"/>
+    </radialGradient>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".24"/></feComponentTransfer>
+      <feComposite in2="SourceGraphic" operator="in"/>
+      <feBlend in="SourceGraphic" mode="soft-light"/>
+    </filter>
+    <filter id="shade" x="-.3" y="-.3" width="1.6" height="1.8">
+      <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#2c1708" flood-opacity=".21"/>
+    </filter>
+  </defs>
+  <g filter="url(#shade)">
+    <g filter="url(#grain)">
+      <path fill="url(#lining)" stroke="#1f4493" d="M7 45 59 7Q64 3 69 7L121 45V98Q121 101 118 101H10Q7 101 7 98Z"/>
+      <g transform="rotate(8 64 59)">
+        <rect x="19" y="17" width="90" height="69" rx="2" fill="url(#paper)" stroke="#deb985" stroke-width=".9"/>
+        <path fill="none" stroke="#aa7441" stroke-width=".7" d="M23 69V21H105V68"/>
+        <path fill="none" stroke="#59412e" stroke-linecap="round" stroke-width="1.6" d="M33 38c4-2 9-12 11-9s-10 12-4 9c5-2 4-5 6-4s-2 5 1 4l7-5m-1 4 5-4c-2 7 10-1 12 1m5 3 8-5c-4 8 5 2 11 2M35 48q8-7 7-4c-3 6 4 0 6 0s-2 6 7 1 1 4 6 2l11-5m-1 4q11-5 9-2c-2 4 4 0 13-1M36 57l11-3q-3 4 3 2t10-1m5 1 11-3"/>
+      </g>
+      <path fill="url(#blue)" d="M7 45 72 78 11 101Q7 101 7 97Z"/>
+      <path fill="url(#fold)" d="M121 45 56 78 117 101Q121 101 121 97Z"/>
+      <path fill="none" stroke="#b6d5ff" stroke-width="1.25" d="m7 45 57 29 57-29"/>
+      <path fill="#142b78" opacity=".4" d="M8 100 60 66H68L120 100Z"/>
+      <path fill="url(#blue)" d="M8 100 59 69Q64 66 69 69L120 100Q119 102 116 102H12Q9 102 8 100"/>
+      <path fill="none" stroke="#9ac5ff" stroke-width="1.1" d="M9 100 59 69Q64 66 69 69L119 100"/>
+    </g>
+    <g filter="url(#shade)">
+      <path fill="url(#wax)" d="M62 56c6-2 11 3 15 6s2 8 3 12-3 9-8 11-8 4-14 2-11-5-11-12c0-5-1-9 4-14 3-3 6-3 11-5"/>
+      <circle cx="63.5" cy="71.5" r="12.8" fill="#be2715" stroke="#fa8053" stroke-width="1.3"/>
+      <circle cx="63.5" cy="72" r="11" fill="url(#wax)" stroke="#971611"/>
+      <svg x="56" y="63" width="15" height="17" viewBox="-44 0 312 386" fill="#fff1ce"><g id="mono-b" transform="translate(-240.6 537.4) scale(.05545 -.05545)">
+    <path d="M5845 9683 c-174 -30 -387 -98 -1185 -380 -239 -84 -440 -159 -446 -165 -21 -21 -125 -310 -119 -329 5 -16 29 -18 248 -21 271 -5 311 -13 390 -73 74 -56 102 -126 101 -250 0 -100 0 -100 -186 -725 -176 -590 -260 -874 -428 -1450 -39 -135 -109 -373 -155 -530 -46 -157 -133 -454 -194 -660 -290 -991 -311 -1081 -312 -1322 -2 -625 325 -971 980 -1037 1261 -129 2720 908 3284 2334 337 852 267 1623 -180 1981 -541 436 -1475 143 -2318 -727 -82 -85 -184 -196 -225 -246 -77 -94 -90 -104 -72 -56 6 15 29 89 51 163 22 74 160 524 306 1000 611 1986 705 2301 705 2358 0 117 -83 163 -245 135z m820 -3137 c396 -106 479 -644 223 -1445 -234 -734 -712 -1400 -1231 -1714 -208 -127 -367 -177 -577 -184 -217 -7 -338 32 -440 144 -104 114 -135 222 -135 468 1 288 44 486 278 1297 l55 187 115 144 c497 619 1004 1011 1427 1101 84 18 221 19 285 2z"/>
+  </g>
+  <g id="mono-dot" transform="translate(-240.6 537.4) scale(.05545 -.05545)">
+    <path d="M8485 3935 c-566 -102 -721 -865 -225 -1103 402 -193 876 85 897 528 19 379 -292 645 -672 575z"/>
+  </g>
+</svg>
+    </g>
+  </g>
+</svg>

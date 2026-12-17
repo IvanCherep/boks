@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 103">
+  <defs>
+    <path id="heart" d="M50 95C39 83 3 62 3 33C3 7 35-2 50 22C65-2 97 7 97 33C97 62 61 83 50 95Z"/>
+  </defs>
+  <g fill="#ad1929" stroke="#ffac79" stroke-width="1.65">
+    <use href="#heart" transform="translate(9 26) rotate(-25 50 50)"/>
+    <use href="#heart" transform="translate(20 21) rotate(-22 50 50)"/>
+    <use href="#heart" transform="translate(31 16) rotate(-19 50 50)"/>
+    <use href="#heart" transform="translate(42 11) rotate(-16 50 50)"/>
+    <use href="#heart" transform="translate(53 6) rotate(-13 50 50)"/>
+  </g>
+  <use href="#heart" fill="#ffedcc" transform="translate(64 1) rotate(-10 50 50)"/>
+</svg>

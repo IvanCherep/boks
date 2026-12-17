@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Bell, Check, ChevronRight, DoorOpen, Globe, Moon, Users } from "lucide-react";
+import { useEffect, useId, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { ArrowUpRight, Bell, BookOpen, Check, ChevronLeft, ChevronRight, DoorOpen, Gift, Globe, Info, LogOut, Mail, MessageCircle, Moon, PenLine, Shield, Trash2, UserRound, X } from "lucide-react";
 import { NotificationSettings } from "./notifications/notification-settings";
 import { notificationMessages } from "./notifications/messages";
-import { ReaderBackIcon as ArrowLeft, ReaderTypeIcon as Type } from "./reader/reader-icons";
-import type { BoksUserContext } from "./client-types";
+import { ReaderTypeIcon as Type } from "./reader/reader-icons";
+import type { BoksUserContext, MyReaderProfile, ReaderLibraryItem } from "./client-types";
 import type { FollowedAuthor } from "./supabase-browser-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ThemeSetting } from "./theme-setting";
+import { ThemeSetting, useThemeLabel, useThemePreference } from "./theme-setting";
 import { ReaderPreferenceControls } from "./reader-preference-controls";
 import { useReaderPreferences } from "./reader-preferences";
 import { ReaderNav } from "./home/reader-nav";
@@ -22,23 +22,23 @@ import { isValidBoksHandle, maxHandleLength, minHandleLength } from "@/lib/boks/
 import { bareHandle } from "./reader/handles";
 import { plural } from "@/lib/i18n/messages";
 import { loadMyInvites } from "./author-spaces/data";
-import { Bookmark, CalendarDays, Feather, Mail, PenLine } from "lucide-react";
 import { MyDaysPage } from "./daily/my-days";
-import { welcomeMessages } from "./daily/welcome-messages";
-import { ordinal } from "@/lib/boks/daily/days";
 import { useMessages } from "./ui-language";
 import { dailyMessages } from "./daily/messages";
 import { ReceivedLines, SavedLines } from "./daily/lines-pages";
 import { AuthorGamePage } from "./daily/author-game";
-import type { DailyLetter } from "./daily/data";
+import { loadMyDailyLetters, type DailyLetter } from "./daily/data";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
-import type { MyReaderProfile } from "./client-types";
 import { ReaderAvatar } from "./reader-profile/reader-avatar";
 import { ReaderProfileEditor } from "./reader-profile/profile-editor";
+import { ReaderQuests } from "./reader-profile/reader-quests";
 import { readerProfilePath, readerSignature } from "./reader-profile/identity";
 import { readerProfileMessages } from "./reader-profile/messages";
-import { rewardThumbSrc } from "./reader-profile/catalog";
+import { isReaderBackground, readerBackgroundSrc, rewardThumbSrc } from "./reader-profile/catalog";
 import { loadMyReaderProfile } from "./reader-profile/data";
+import { selectReaderLibraryItems } from "./reader-library";
+import { getBokArtwork } from "./reader/bok-artwork";
+import { coverVariant } from "@/lib/boks/cover-variant";
 
 /** Where the line of the day and the game lead out of Settings; the reader owns them. */
 export type DailyLinks = {
@@ -49,15 +49,37 @@ export type DailyLinks = {
   onGameAnswered: () => void;
   onStatus: (message: string) => void;
   /** The reader's day as the reader knows it (`useDailyAccount`): Settings asks nothing itself. */
-  status: { today: string | null; total: number; letterWaiting: boolean; gameNew: boolean };
+  status: {
+    today: string | null;
+    total: number;
+    letterWaiting: boolean;
+    gameNew: boolean;
+    /** This week, Monday first, and the days this account came (`get_daily_arrival`). */
+    week?: readonly { date: string; visited: boolean }[];
+  };
 };
 
 export type YouSection = "home" | "typography" | "languages" | "feedback" | "letters" | "saved" | "game" | "days" | "notifications";
 
-type Page = "home" | "notifications" | "app-language" | "typography" | "languages" | "appearance" | "handle" | "following" | "delete" | "feedback" | "feedback-sent" | "about" | "letters" | "saved" | "game" | "days";
+/** Screens of their own, under «‹ Вы». */
+type Page = "home" | "handle" | "following" | "delete" | "letters" | "saved" | "game" | "days" | "gifts";
+/** Settings open in a dialog over the page: a sheet on a phone, a card on a computer. */
+type Sheet = "typography" | "appearance" | "app-language" | "languages" | "notifications" | "account" | "feedback" | "feedback-sent" | "about";
 
-/** Presentation only: the parent retains every account and language controller. */
-export function YouSettings({ user, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSearch, onHome, onIntroduction, initialSection, daily, below, onOpenProfile, onReaderProfileSaved }: {
+const sheetSections: readonly YouSection[] = ["typography", "languages", "feedback", "notifications"];
+
+/** The first line of a letter's passage, for the preview on the You page. */
+function firstLine(passage: string | null) {
+  return (passage ?? "").split("\n").map((line) => line.trim()).find(Boolean) ?? "";
+}
+
+/**
+ * The You page (design kit v130, `#you`): the reader's profile, the library
+ * (likes, saved lines, follows, history), every day (calendar, letters, the
+ * game, gifts for quests), then settings and the rest. Presentation only: the
+ * parent retains every account and language controller.
+ */
+export function YouSettings({ user, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSearch, onHome, onIntroduction, initialSection, daily, below, onOpenProfile, onReaderProfileSaved, library, onOpenActivity, escapeRef }: {
   user: BoksUserContext | null; busy: boolean; handle: string; setHandle: (value: string) => void;
   languages: string[]; saveLanguages: (languages: string[]) => Promise<void>; saveHandle: () => Promise<void>;
   follows: FollowedAuthor[]; unfollowing: string | null; unfollow: (id: string) => Promise<void>;
@@ -69,15 +91,24 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   initialSection?: YouSection;
   /** The line of the day and the game; absent where Settings opens outside the reader. */
   daily?: DailyLinks;
-  /** Under the home page: the account's activity (or its restriction notice). */
+  /** In place of the library: a restricted account's notice. */
   below?: ReactNode;
   /** The reader's own page; without it, `/r/<handle>` opens it. */
   onOpenProfile?: (handle: string) => void;
   onReaderProfileSaved?: (profile: MyReaderProfile) => void;
+  /** The account's latest boks (read, liked, commented): the library tiles draw from it. */
+  library: readonly ReaderLibraryItem[];
+  /** Likes, or the history of read boks and comments, on the activity screen. */
+  onOpenActivity: (view: "liked" | "read") => void;
+  /** Escape asks here first: an open dialog closes, a screen goes back to You. */
+  escapeRef?: MutableRefObject<(() => boolean) | null>;
 }) {
   const dailyWords = useMessages(dailyMessages);
   const notificationWords = useMessages(notificationMessages);
   const profileWords = useMessages(readerProfileMessages);
+  const { preferences, t } = useReaderPreferences();
+  const themePreference = useThemePreference();
+  const themeLabel = useThemeLabel();
   const [profileEditing, setProfileEditing] = useState(false);
   // Fresh quest progress each time You opens: the card and the dot tell the truth.
   const youUserId = user && !user.isAnonymous ? user.userId : null;
@@ -90,7 +121,6 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [youUserId]);
   const signedIn = Boolean(user && !user.isAnonymous);
-  const welcomeWords = useMessages(welcomeMessages);
   const letterWaiting = Boolean(daily?.status.letterWaiting);
   const gameNew = Boolean(daily?.status.gameNew);
   const days = daily?.status.today ? { date: daily.status.today, total: daily.status.total } : null;
@@ -102,33 +132,50 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
     void loadMyInvites().then((offers) => active && setPagesWaiting(offers.length));
     return () => { active = false; };
   }, [user]);
-  const { preferences, t } = useReaderPreferences();
-  const [page, setPage] = useState<Page>(initialSection ?? "home");
+  // The latest letter, for the preview; today's is not shown before it is opened.
+  const [lastLetter, setLastLetter] = useState<DailyLetter | null>(null);
+  useEffect(() => {
+    if (!youUserId || !daily) return;
+    let active = true;
+    void loadMyDailyLetters(null, 1).then((letters) => active && setLastLetter(letters[0] ?? null), () => undefined);
+    return () => { active = false; };
+    // Once per account and opening, like the profile above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [youUserId]);
+
+  const startsInSheet = initialSection && sheetSections.includes(initialSection);
+  const [page, setPage] = useState<Page>(!initialSection || startsInSheet ? "home" : initialSection as Page);
+  const [sheet, setSheet] = useState<Sheet | null>(startsInSheet ? initialSection as Sheet : null);
+  const sheetTrigger = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const openSheet = (next: Sheet) => {
+    if (!sheet) sheetTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSheet(next);
+  };
+  const closeSheet = () => {
+    setSheet(null);
+    const trigger = sheetTrigger.current;
+    sheetTrigger.current = null;
+    if (trigger?.isConnected) window.setTimeout(() => trigger.focus({ preventScroll: true }), 0);
+  };
+  /** From a dialog to a screen of its own: the dialog goes, the screen opens at its top. */
+  const goTo = (next: Page) => { setSheet(null); sheetTrigger.current = null; setPage(next); };
   useEffect(() => {
     contentRef.current?.closest(".social-page")?.scrollTo({ top: 0 });
-    contentRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    if (page !== "home") contentRef.current?.querySelector<HTMLButtonElement>(".you-back")?.focus({ preventScroll: true });
   }, [page]);
-  const titles: Record<Page, string> = {
-    home: t("You", "Вы"),
-    notifications: notificationWords.title,
-    "app-language": t("Settings", "Настройки"), typography: t("Reading comfort", "Удобство чтения"),
-    languages: t("Reading languages", "Языки чтения"), appearance: t("Appearance", "Оформление"),
-    handle: t("Your handle", "Ваше @имя"), following: t("Following", "Подписки"),
-    delete: t("Delete account", "Удалить аккаунт"), feedback: t("Feedback", "Обратная связь"), "feedback-sent": t("Feedback", "Обратная связь"), about: t("About", "О boks"),
-    // The daily pages sit inside Settings and are titled by it.
-    letters: dailyWords.settings, saved: dailyWords.settings, game: dailyWords.settings, days: dailyWords.settings,
-  };
-  const dailyEntry = (label: string, detail: string, badge: string | null, next: Page, icon: ReactNode) => <button type="button" className="you-entry" onClick={() => setPage(next)}><span><strong>{label}{badge && <span className="you-entry-badge">{badge}</span>}</strong><small>{detail}</small></span>{icon}</button>;
-  const dailyEntries = daily && <>
-    {signedIn && days && dailyEntry(welcomeWords.myDays, welcomeWords.myDaysDetail(ordinal(days.total, preferences.locale === "ru" ? "ru" : "en")), null, "days", <CalendarDays />)}
-    {signedIn && dailyEntry(dailyWords.receivedLines, dailyWords.receivedDetail, letterWaiting ? dailyWords.todayWaiting : null, "letters", <Mail />)}
-    {signedIn && dailyEntry(dailyWords.savedLines, dailyWords.savedDetail, null, "saved", <Bookmark />)}
-    {/* Guess the author is Russian poems only: not offered in English until it has English puzzles. */}
-    {preferences.locale === "ru" && dailyEntry(dailyWords.guessAuthor, dailyWords.guessDetail, gameNew ? dailyWords.newText : null, "game", <Feather />)}
-  </>;
-  const entry = (label: string, detail: string, next: Page, icon: ReactNode) => <button type="button" className="you-entry" onClick={() => setPage(next)}><span><strong>{label}</strong><small>{detail}</small></span>{icon}</button>;
+  useEffect(() => {
+    if (!escapeRef) return;
+    escapeRef.current = () => {
+      if (sheet) { closeSheet(); return true; }
+      if (page !== "home") { setPage("home"); return true; }
+      return false;
+    };
+    return () => { escapeRef.current = null; };
+  });
+
   const bokCount = (count: number) => t(`${count} ${count === 1 ? "bok" : "boks"}`, `${count} ${plural("ru", count, { one: "бок", few: "бока", many: "боков", other: "бока" })}`);
+  const languageName = (language: string) => language === "ru" ? "Русский" : "English";
   // The reader's profile (ADR 0018): the page when it is filled in, an invitation while it is not.
   const readerProfile = user?.readerProfile ?? null;
   const readerComplete = Boolean(readerProfile?.complete);
@@ -137,84 +184,295 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
     if (onOpenProfile) onOpenProfile(user.handle);
     else window.location.href = readerProfilePath(user.handle);
   };
-  // An author has two cabinets, side by side and plainly named: the reader's
-  // (this page, comments, likes, follows) and the author's (/author). They
-  // are different places; neither edits the other.
+  // An author has two cabinets, plainly named: the reader's (this page, comments,
+  // likes, follows) and the author's (/author). Neither edits the other.
   const isAuthorAccount = Boolean(readerProfile?.isAuthor);
-  // The quests' avatars, small, under the name: what the cabinet holds for them.
+  const restricted = Boolean(user?.bannedAt);
   const openQuests = (readerProfile?.quests ?? []).filter((quest) => !quest.claimed);
   const giftsWaiting = readerProfile?.rewardsWaiting ?? 0;
-  const questGifts = openQuests.length > 0 && <span className={`you-reader-card__gifts${giftsWaiting ? " is-ready" : ""}`}>
-    {/* Its exact width (22 px each, overlapping by 7): Safari on a phone measured the row short and slid it under the label. */}
-    <span aria-hidden="true" style={{ width: 22 + (openQuests.length - 1) * 15 }}>{openQuests.map((quest) => (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img key={quest.id} src={rewardThumbSrc(quest.reward)} alt="" width={22} height={22} />
-    ))}</span>
-    <span className="you-reader-card__gifts-label">{giftsWaiting ? profileWords.giftsReady : profileWords.giftsForQuests(openQuests.length)}</span>
-  </span>;
-  const readerCard = user && !user.bannedAt && readerProfile && <button type="button" className={`you-reader-card${readerComplete ? "" : " you-reader-card--invite"}`} onClick={readerComplete ? openOwnPage : () => setProfileEditing(true)}>
-    <ReaderAvatar size="small" look={{ handle: user.handle, displayName: readerComplete ? readerProfile.displayName : null, avatar: readerProfile.avatar, photoVersion: readerProfile.authorPhotoVersion }} />
-    <span>
-      <em className="you-reader-card__eyebrow">{profileWords.profileCardTitle}{!readerComplete && <span className="you-reader-card__badge">{profileWords.newBadge}</span>}</em>
-      <strong translate="no">{readerComplete ? readerSignature({ handle: user.handle, displayName: readerProfile.displayName }) : `@${user.handle}`}</strong>
-      <small>{readerComplete ? (readerProfile.place || profileWords.readerCabinetDetail) : profileWords.profileCardInvite}</small>
-      {questGifts}
-    </span>
-    <ChevronRight aria-hidden="true" />
-  </button>;
-  const authorPhoto = user?.handle && readerProfile?.authorPhotoVersion ? authorPhotoPath(user.handle, readerProfile.authorPhotoVersion, "s") : null;
-  const authorCard = user && !user.bannedAt && isAuthorAccount && <a className="you-reader-card you-author-card" href="/author">
-    <span className="you-author-card__face" aria-hidden="true">
+  const gameOffered = preferences.locale === "ru";
+  const nav = onFeed && onSearch && onHome;
+
+  const pageReady = page === "home" || page === "following"
+    || (page === "handle" || page === "delete") && Boolean(user)
+    || page === "gifts" && Boolean(user && readerProfile)
+    || page === "game" && Boolean(daily)
+    || (page === "letters" || page === "saved") && Boolean(daily && signedIn)
+    || page === "days" && Boolean(daily && signedIn && days);
+  const back = <button type="button" className="you-back" onClick={() => setPage("home")}><ChevronLeft aria-hidden="true" />{t("You", "Вы")}</button>;
+  /** A row that opens one of the settings dialogs. */
+  const row = (icon: ReactNode, label: ReactNode, value: ReactNode, next: Sheet) => (
+    <button type="button" className="you-row" aria-haspopup="dialog" onClick={() => openSheet(next)}>{icon}<span>{label}</span>{value && <small>{value}</small>}<ChevronRight aria-hidden="true" /></button>
+  );
+  const link = (icon: ReactNode, label: ReactNode, href: string, external = false) => (
+    <a className="you-row" href={href} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined}>{icon}<span>{label}</span>{external ? <ArrowUpRight aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}</a>
+  );
+  const badge = (text: string | null) => text && <span className="you-badge">{text}</span>;
+
+  // ---------------------------------------------------------------- profile
+  const backdrop = readerProfile && isReaderBackground(readerProfile.background) ? readerBackgroundSrc(readerProfile.background).wide : null;
+  const hero = user && readerProfile && !restricted ? (
+    <button type="button" className={`you-hero${backdrop ? " is-painted" : ""}`} onClick={readerComplete ? openOwnPage : () => setProfileEditing(true)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {authorPhoto ? <img src={authorPhoto} alt="" width={52} height={52} /> : <PenLine />}
-    </span>
-    <span>
-      <em className="you-reader-card__eyebrow">{profileWords.authorCabinet}{pagesWaiting > 0 && <span className="you-reader-card__badge">{t("ready", "готово")}</span>}</em>
-      <strong translate="no">{readerProfile?.authorName ?? `@${user.handle}`}</strong>
-      <small>{profileWords.authorCabinetDetail}</small>
-    </span>
-    <ChevronRight aria-hidden="true" />
-  </a>;
-  const cabinets = authorCard ? <div className="you-cabinets" role="group" aria-label={profileWords.cabinetsLabel}>{readerCard}{authorCard}</div> : readerCard;
-  const backToReading = <Button className="you-wide-button" onClick={onClose}>{t("Back to reading", "Вернуться к чтению")}</Button>;
+      {backdrop && <img className="you-hero__scene" src={backdrop} alt="" />}
+      <span className="you-hero__face"><ReaderAvatar size="large" look={{ handle: user.handle, displayName: readerComplete ? readerProfile.displayName : null, avatar: readerProfile.avatar, photoVersion: readerProfile.authorPhotoVersion }} /></span>
+      <span className="you-hero__name">
+        <strong translate="no">{readerComplete ? readerSignature({ handle: user.handle, displayName: readerProfile.displayName }) : `@${user.handle}`}</strong>
+        <small>{readerComplete ? t("My profile", "Мой профиль") : profileWords.profileCardInvite}</small>
+      </span>
+      <ChevronRight aria-hidden="true" />
+    </button>
+  ) : user ? (
+    <div className="you-hero">
+      <span className="you-hero__face you-hero__face--mark" aria-hidden="true">@</span>
+      <span className="you-hero__name"><strong translate="no">@{user.handle}</strong><small translate="no">{user.email}</small></span>
+    </div>
+  ) : (
+    <div className="you-hero you-hero--guest">
+      <span className="you-hero__name">
+        <strong>{t("Your account", "Ваш аккаунт")}</strong>
+        <small>{t("Sign in to keep your reading history, like boks and comment.", "Войдите, чтобы сохранять историю чтения, ставить лайки и общаться.")}</small>
+      </span>
+      <Button className="you-hero__action" onClick={onSignIn}>{t("Create an account or sign in", "Создать аккаунт или войти")}</Button>
+    </div>
+  );
+  const authorPhoto = user?.handle && readerProfile?.authorPhotoVersion ? authorPhotoPath(user.handle, readerProfile.authorPhotoVersion, "s") : null;
+  const authorCabinet = user && !restricted && isAuthorAccount && (
+    <a className="you-author" href="/author">
+      <span className="you-author__face" aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {authorPhoto ? <img src={authorPhoto} alt="" width={48} height={48} /> : <PenLine />}
+      </span>
+      <span><strong>{profileWords.authorCabinet}{badge(pagesWaiting > 0 ? t("ready", "готово") : null)}</strong><small translate="no">{readerProfile?.authorName ?? `@${user.handle}`}</small></span>
+      <ChevronRight aria-hidden="true" />
+    </a>
+  );
+
+  // ---------------------------------------------------------------- library
+  const historyCovers = selectReaderLibraryItems(library, "read")
+    .map((item) => getBokArtwork({ id: item.storyId, title: item.title, authorName: item.authorName }))
+    .filter((art): art is string => Boolean(art)).slice(0, 3);
+  const portraits = follows.filter((author) => author.photoVersion).slice(0, 3)
+    .map((author) => authorPhotoPath(author.authorHandle, author.photoVersion, "s")).filter((src): src is string => Boolean(src));
+  const likedCount = selectReaderLibraryItems(library, "liked").length;
+  const libraryTiles = signedIn && !restricted && (
+    <section className="you-section" aria-labelledby="you-library-title">
+      <h2 id="you-library-title">{t("Library", "Библиотека")}</h2>
+      <div className="you-tiles">
+        <button type="button" className="you-tile you-tile--likes" onClick={() => onOpenActivity("liked")}>
+          <strong>{t("Liked", "Нравится")}</strong><span className="sr-only">: {bokCount(likedCount)}</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <span className="you-tile__art" aria-hidden="true"><img src="/you/library-likes.svg" alt="" /></span>
+        </button>
+        <button type="button" className="you-tile you-tile--lines" onClick={() => setPage("saved")}>
+          <strong>{t("Quotes", "Цитаты")}</strong>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <span className="you-tile__art" aria-hidden="true"><img src="/you/library-lines.svg" alt="" /></span>
+        </button>
+        <button type="button" className="you-tile you-tile--follows" onClick={() => setPage("following")}>
+          <strong>{t("Following", "Подписки")}</strong><span className="sr-only">: {follows.length}</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {portraits.length > 0 && <span className="you-tile__art" aria-hidden="true">{portraits.map((src) => <img key={src} src={src} alt="" />)}</span>}
+        </button>
+        <button type="button" className="you-tile you-tile--history" onClick={() => onOpenActivity("read")}>
+          <strong>{t("History", "История")}</strong>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {historyCovers.length > 0 && <span className="you-tile__art" aria-hidden="true">{historyCovers.map((src) => <img key={src} src={coverVariant(src, "s")} alt="" />)}</span>}
+        </button>
+      </div>
+    </section>
+  );
+
+  // -------------------------------------------------------------- every day
+  const locale = preferences.locale === "ru" ? "ru-RU" : "en-GB";
+  const week = daily?.status.week ?? [];
+  const weekday = (date: string) => {
+    const label = new Date(`${date}T12:00:00`).toLocaleDateString(locale, { weekday: "short" }).replace(".", "");
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  };
+  const letterLine = firstLine(lastLetter?.passage ?? null);
+  const everyDay = daily && !restricted && (signedIn || gameOffered) && (
+    <section className="you-section" aria-labelledby="you-daily-title">
+      <h2 id="you-daily-title">{t("Every day", "Каждый день")}</h2>
+      <div className="you-daily">
+        {signedIn && days && <button type="button" className="you-week" onClick={() => setPage("days")}>
+          <span className="you-daily__title">{t("Calendar", "Календарь")}<ChevronRight aria-hidden="true" /></span>
+          {week.length > 0 && <span className="you-week__days">{week.map((day) => <span key={day.date}>
+            <small>{weekday(day.date)}</small>
+            <b className={day.visited ? "is-visited" : undefined} aria-current={day.date === days.date ? "date" : undefined}>{Number(day.date.slice(8, 10))}</b>
+          </span>)}</span>}
+        </button>}
+        {signedIn && <button type="button" className="you-letter" onClick={() => setPage("letters")}>
+          <span className="you-daily__title">{dailyWords.receivedLines}{badge(letterWaiting ? dailyWords.todayWaiting : null)}<ChevronRight aria-hidden="true" /></span>
+          {!letterWaiting && letterLine ? <>
+            <em translate="no">{letterLine}</em>
+            {lastLetter?.authorName && <small translate="no">{lastLetter.authorName}</small>}
+          </> : <small>{dailyWords.receivedDetail}</small>}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="you-letter__envelope" src="/you/letter.svg" alt="" />
+        </button>}
+        {gameOffered && <button type="button" className="you-daily-row" onClick={() => setPage("game")}>
+          <i className="you-daily-row__icon" aria-hidden="true">?</i>
+          <span>{dailyWords.guessAuthor}{badge(gameNew ? dailyWords.newText : null)}</span>
+          <ChevronRight aria-hidden="true" />
+        </button>}
+        {signedIn && readerProfile && readerProfile.quests.length > 0 && <button type="button" className="you-daily-row" onClick={() => setPage("gifts")}>
+          <i className="you-daily-row__icon you-daily-row__icon--gift" aria-hidden="true"><Gift /></i>
+          <span>{t("Gifts for quests", "Подарки за задания")}{badge(giftsWaiting ? t("ready", "готово") : null)}</span>
+          {openQuests.length > 0 && <span className="you-daily-row__gifts" aria-hidden="true">{openQuests.slice(0, 4).map((quest) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={quest.id} src={rewardThumbSrc(quest.reward)} alt="" width={26} height={26} />
+          ))}</span>}
+          <ChevronRight aria-hidden="true" />
+        </button>}
+      </div>
+    </section>
+  );
+
+  // ---------------------------------------------------------------- settings
+  const settings = <section className="you-section" aria-labelledby="you-settings-title">
+    <h2 id="you-settings-title">{t("Settings", "Настройки")}</h2>
+    <div className="you-list">
+      {row(<Type />, t("Reading comfort", "Удобство чтения"), null, "typography")}
+      {row(<Moon />, t("Appearance", "Оформление"), themeLabel(themePreference), "appearance")}
+      {row(<Globe />, t("App language", "Язык приложения"), languageName(preferences.locale), "app-language")}
+      {row(<BookOpen />, t("Reading languages", "Языки чтения"), languages.map(languageName).join(", "), "languages")}
+      {row(<Bell />, notificationWords.title, null, "notifications")}
+      {user && row(<UserRound />, t("Account", "Аккаунт"), <span translate="no">@{user.handle}</span>, "account")}
+    </div>
+  </section>;
+  const more = <section className="you-section" aria-labelledby="you-more-title">
+    <h2 id="you-more-title">{t("More", "Ещё")}</h2>
+    <div className="you-list">
+      {row(<MessageCircle />, t("Feedback", "Обратная связь"), null, "feedback")}
+      {row(<Info />, t("About boks", "О boks"), null, "about")}
+      {onIntroduction && <button type="button" className="you-row" onClick={onIntroduction}><DoorOpen /><span>{t("Get to know boks", "Знакомство с boks")}</span><ChevronRight aria-hidden="true" /></button>}
+      {user && !restricted && !isAuthorAccount && link(<PenLine />, <>{t("Author's cabinet", "Кабинет автора")}{badge(pagesWaiting > 0 ? t("A page is ready for you", "Для вас готова страница") : null)}</>, "/author")}
+      {user?.role === "admin" && link(<Shield />, t("Admin", "Админка"), "/admin")}
+    </div>
+  </section>;
+
+  // ------------------------------------------------------------------ sheets
+  const sheetTitles: Record<Sheet, string> = {
+    typography: t("Reading comfort", "Удобство чтения"), appearance: t("Appearance", "Оформление"),
+    "app-language": t("App language", "Язык приложения"), languages: t("Reading languages", "Языки чтения"),
+    notifications: notificationWords.title, account: t("Account", "Аккаунт"),
+    feedback: t("Feedback", "Обратная связь"), "feedback-sent": t("Feedback sent", "Отзыв отправлен"), about: t("About boks", "О boks"),
+  };
+  const sheetBody = (current: Sheet) => {
+    if (current === "typography" || current === "app-language") return <ReaderPreferenceControls page={current} />;
+    if (current === "appearance") return <ThemeSetting />;
+    if (current === "languages") return <>
+      <p className="you-sheet__note">{t("Which languages should the feed show boks in? You can choose both.", "На каких языках показывать боки в ленте? Можно выбрать оба.")}</p>
+      <div className="you-choices">{supportedReadingLanguages.map((language) => {
+        const selected = languages.includes(language); const held = user?.languageCoverage?.[language];
+        return <button key={language} type="button" role="checkbox" aria-checked={selected} disabled={busy || selected && languages.length === 1} onClick={() => void saveLanguages(selected ? languages.filter((value) => value !== language) : [...languages, language])}>
+          <span translate="no">{languageName(language)}{held !== undefined && <small>{bokCount(held)}</small>}</span>
+          <i aria-hidden="true">{selected && <Check />}</i>
+        </button>;
+      })}</div>
+      {languages.every((language) => user?.languageCoverage?.[language] === 0) && <p className="you-sheet__note">{t("No available boks in these languages yet.", "На выбранных языках пока нет доступных боков.")}</p>}
+      <p className="you-sheet__note">{t("Adding a language keeps your current bok. Removing one updates your feed.", "Добавление языка сохраняет текущий бок. Удаление обновляет ленту.")}</p>
+      <Button className="you-sheet__done" onClick={closeSheet}>{t("Done", "Готово")}</Button>
+    </>;
+    if (current === "notifications") return signedIn && user ? <div className="you-notifications"><NotificationSettings email={user.email} /></div> : <>
+      <p className="you-sheet__note">{notificationWords.signIn}</p>
+      <Button className="you-sheet__done" onClick={() => { closeSheet(); onSignIn(); }}>{t("Create an account or sign in", "Создать аккаунт или войти")}</Button>
+    </>;
+    if (current === "account" && user) return <>
+      <div className="you-account-identity">
+        <span><strong translate="no">@{user.handle}</strong><small translate="no">{user.email}</small></span>
+        <button type="button" onClick={() => goTo("handle")}>{t("Edit", "Изменить")}</button>
+      </div>
+      <div className="you-list">
+        {readerProfile && !restricted && <button type="button" className="you-row" onClick={() => { closeSheet(); setProfileEditing(true); }}><PenLine /><span>{t("Edit profile", "Редактировать профиль")}</span><ChevronRight aria-hidden="true" /></button>}
+        {readerComplete && !restricted && <button type="button" className="you-row" onClick={() => { closeSheet(); openOwnPage(); }}><UserRound /><span>{profileWords.profileCardTitle}</span><ChevronRight aria-hidden="true" /></button>}
+        <button type="button" className="you-row" onClick={() => setSheet("notifications")}><Bell /><span>{notificationWords.title}</span><ChevronRight aria-hidden="true" /></button>
+        <button type="button" className="you-row" disabled={busy} onClick={() => void signOut()}><LogOut /><span>{t("Sign out", "Выйти")}</span></button>
+        {user.role !== "admin" && <button type="button" className="you-row you-row--danger" onClick={() => goTo("delete")}><Trash2 /><span>{t("Delete account", "Удалить аккаунт")}</span><ChevronRight aria-hidden="true" /></button>}
+      </div>
+    </>;
+    if (current === "feedback") return <>
+      <p className="you-sheet__note">{t("Tell us about a problem or suggest an improvement.", "Расскажите о проблеме или предложите улучшение.")}</p>
+      <FeedbackForm presentation="letter" onSent={() => setSheet("feedback-sent")} surface="settings" boksRead={readFeedbackState().reads} visitorId={getBrowserId("boks-reader")} />
+      <p className="you-sheet__note">{t("For a reply, write to", "Чтобы получить ответ, напишите на")} <a href={supportMailto}>{supportEmail}</a>.</p>
+    </>;
+    if (current === "feedback-sent") return <>
+      <p className="you-sheet__note">{t("Thank you. Your feedback has been received.", "Спасибо. Ваш отзыв получен.")}</p>
+      <Button className="you-sheet__done" onClick={closeSheet}>{t("Done", "Готово")}</Button>
+    </>;
+    if (current === "about") return <>
+      <p className="you-sheet__note">{t("Poems and stories you can read in 15 minutes or less.", "Стихи и рассказы, которые можно прочитать целиком за 15 минут.")}</p>
+      <div className="you-list">
+        {link(<BookOpen />, t("Mission and story", "История и миссия"), "/about", true)}
+        <button type="button" className="you-row" onClick={() => setSheet("feedback")}><MessageCircle /><span>{t("Feedback", "Обратная связь")}</span><ChevronRight aria-hidden="true" /></button>
+        {link(<Shield />, t("Privacy", "Конфиденциальность"), "/privacy", true)}
+        {link(<Info />, t("Terms", "Условия использования"), "/terms", true)}
+        <a className="you-row" href={supportMailto}><Mail /><span translate="no">{supportEmail}</span><ChevronRight aria-hidden="true" /></a>
+      </div>
+      <details className="you-licenses"><summary>{t("Open-source licences", "Лицензии открытого ПО")}</summary><p>Source Serif 4 · SIL Open Font License 1.1</p><a href="/licenses/source-serif-4-OFL.txt" target="_blank" rel="noreferrer">{t("Read font licence", "Лицензия шрифта")}</a><p>React, Supabase, Radix, Lucide</p><a href="/licenses/third-party-notices.txt" target="_blank" rel="noreferrer">{t("All software notices", "Все лицензии ПО")}</a><p>{t("Public-domain literature transcribed by Wikisource volunteers.", "Общественное достояние, оцифрованное волонтёрами Wikisource.")}</p><a href="/terms#catalogue" target="_blank" rel="noreferrer">{t("Where the texts come from", "Источники текстов")}</a></details>
+    </>;
+    return null;
+  };
+  const wideSheet = sheet === "typography" || sheet === "notifications" || sheet === "feedback";
+
   return <div className={`you-settings-screen you-settings-screen--${page}`} ref={contentRef}>
-    <header className="social-page-header"><button type="button" className="social-icon" aria-label={t("Back", "Назад")} onClick={() => page !== "home" ? setPage("home") : onClose()}><ArrowLeft /></button><span>{titles[page]}</span><span /></header>
     {profileEditing && user && <ReaderProfileEditor handle={user.handle} profile={readerProfile} mode={readerComplete ? "edit" : "invite"} onClose={() => setProfileEditing(false)} onSaved={(profile) => { setProfileEditing(false); onReaderProfileSaved?.(profile); }} />}
-    {page === "home" && <>
-      {user ? <>{cabinets}<div className="you-settings-identity"><span className="social-monogram" aria-hidden="true">@</span><div><strong translate="no">@{user.handle}</strong><small>{user.email}</small></div><button type="button" onClick={() => setPage("handle")}>{t("Edit", "Изменить")}</button></div></> : <><h1 className="social-display">{t("Settings.", "Настройки.")}</h1><p className="social-muted">{t("Your app and reading preferences.", "Приложение и удобство чтения.")}</p><div className="you-invitation"><h2>{t("Your account.", "Ваш аккаунт.")}</h2><p>{t("Sign in to keep your reading history, like boks and comment.", "Войдите, чтобы сохранять историю чтения, ставить лайки и общаться.")}</p><Button onClick={onSignIn}>{t("Create an account or sign in", "Создать аккаунт или войти")}</Button></div></>}
-      {dailyEntries}
-      {user && <span className="social-eyebrow you-section-label">{t("Preferences", "Настройки чтения")}</span>}
-      {entry(t("App language", "Язык приложения"), preferences.locale === "ru" ? "Русский" : "English", "app-language", <Globe />)}
-      {entry(t("Reading comfort", "Удобство чтения"), t("Text size and line spacing", "Размер текста и интервал"), "typography", <Type />)}
-      {entry(t("Reading languages", "Языки чтения"), languages.map(language => language === "ru" ? "Русский" : "English").join(" · "), "languages", <Globe />)}
-      {entry(t("Appearance", "Оформление"), t("Light, dark or your device", "Светлое, тёмное или системное"), "appearance", <Moon />)}
-      {onIntroduction && <button type="button" className="you-entry" onClick={onIntroduction}><span><strong>{t("Get to know boks", "Знакомство с boks")}</strong><small>{t("Languages, form and favourite classics", "Языки, форма и любимые классики")}</small></span><DoorOpen /></button>}
-      {user && <><span className="social-eyebrow you-section-label">{t("Your account", "Ваш аккаунт")}</span>{entry(notificationWords.title, notificationWords.entryDetail, "notifications", <Bell />)}{entry(t("Following", "Подписки"), t(`${follows.length} ${follows.length === 1 ? "account" : "accounts"}`, `Аккаунтов: ${follows.length}`), "following", <Users />)}{!user.bannedAt && !isAuthorAccount && <a className="you-entry" href="/author"><span><strong>{t("Author's cabinet", "Кабинет автора")}{pagesWaiting > 0 && <span className="you-entry-badge">{t("A page is ready for you", "Для вас готова страница")}</span>}</strong><small>{t("Your author page, your works, publishing", "Ваша страница автора, произведения, публикация")}</small></span><PenLine /></a>}</>}
-      {below}
-      <div className="you-utility-links"><button type="button" onClick={() => setPage("feedback")}>{t("Feedback", "Обратная связь")}</button><button type="button" onClick={() => setPage("about")}>{t("About boks", "О boks")}</button><button type="button" onClick={user ? () => void signOut() : onClose} disabled={busy}>{user ? t("Sign out", "Выйти") : t("Keep reading", "Читать дальше")}</button></div>
-      {user && <>{user.role === "admin" && <div className="you-surface-links"><a href="/admin">{t("Admin", "Админка")}<ArrowUpRight /></a></div>}{user.role !== "admin" && <button className="you-danger-link" type="button" onClick={() => setPage("delete")}>{t("Delete account", "Удалить аккаунт")}</button>}</>}
-      {onFeed && onSearch && onHome && <ReaderNav variant="bar" className="you-tabs" active="you" onFeed={onFeed} onSearch={onSearch} onHome={onHome} onYou={() => contentRef.current?.closest(".social-page")?.scrollTo({ top: 0, behavior: "smooth" })} />}
-    </>}
-    {page === "notifications" && user && !user.isAnonymous && <><h1 className="social-display">{notificationWords.heading}</h1><NotificationSettings email={user.email} />{backToReading}</>}
-    {page === "notifications" && (!user || user.isAnonymous) && <><h1 className="social-display">{notificationWords.heading}</h1><p className="social-muted">{notificationWords.signIn}</p><Button className="you-wide-button" onClick={onSignIn}>{t("Create an account or sign in", "Создать аккаунт или войти")}</Button></>}
-    {(page === "app-language" || page === "typography") && <ReaderPreferenceControls page={page} onDone={onClose} />}
-    {page === "letters" && daily && signedIn && <ReceivedLines todayWaiting={letterWaiting} onOpenToday={daily.openToday} onOpenLetter={daily.openLetter} />}
-    {page === "saved" && daily && signedIn && <SavedLines onOpenPassage={daily.openPassage} onStatus={daily.onStatus} />}
-    {page === "days" && daily && signedIn && days && <MyDaysPage today={days.date} />}
-    {page === "game" && daily && <AuthorGamePage signedIn={signedIn} onSignIn={onSignIn} onOpenWork={daily.openGameBok} onAnswered={daily.onGameAnswered} />}
-    {page === "languages" && <><h1 className="social-display">{preferences.locale === "en" ? <>Reading<br />languages.</> : <>Языки<br />чтения.</>}</h1><p className="social-muted">{t("Only boks in languages you read. Choose at least one.", "Только боки на выбранных языках. Оставьте хотя бы один.")}</p><div className="you-reading-languages">{supportedReadingLanguages.map(language => {
-      const selected = languages.includes(language); const held = user?.languageCoverage?.[language];
-      return <button key={language} type="button" className={selected ? "is-selected" : ""} aria-pressed={selected} disabled={busy || selected && languages.length === 1} onClick={() => void saveLanguages(selected ? languages.filter(value => value !== language) : [...languages, language])}><span>{language === "ru" ? "Аа" : "Aa"}</span><span><strong translate="no">{language === "ru" ? "Русский" : "English"}</strong><small>{selected ? t("Selected", "Выбран") : t("Not selected", "Не выбран")}{held !== undefined ? ` · ${bokCount(held)}` : ""}</small></span><i>{selected && <Check />}</i></button>;
-    })}</div>{languages.every(language => user?.languageCoverage?.[language] === 0) && <p className="social-note">{t("No available boks in these languages yet.", "На выбранных языках пока нет доступных боков.")}</p>}{backToReading}<p className="social-note">{t("Adding a language keeps your current bok. Removing one updates your feed.", "Добавление языка сохраняет текущий бок. Удаление обновляет ленту.")}</p></>}
-    {page === "appearance" && <><h1 className="social-display">{t("Appearance.", "Оформление.")}</h1><div className="you-theme-sample" translate="no"><span>Emily Dickinson</span><p>And sweetest —<br />in the Gale —<br />is heard —</p><i>✦</i></div><ThemeSetting />{backToReading}</>}
-    {page === "handle" && user && <><div className="you-handle-mark" aria-hidden="true">@</div><h1 className="social-display">{t("Your handle.", "Ваше @имя.")}</h1><p className="social-muted">{t("This is how you appear in comments, follows and your public profile.", "Так вы представлены в комментариях, подписках и публичном профиле.")}</p><label className="you-field">{t("Unique @handle", "Уникальное @имя")}<Input name="boks-nickname" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} minLength={minHandleLength} maxLength={maxHandleLength} value={handle} aria-invalid={handle.length > 0 && !isValidBoksHandle(handle)} onChange={event => setHandle(event.target.value)} /></label><p className="social-note">{t("English letters, numbers and underscores. Starts with a letter.", "Латинские буквы, цифры и подчёркивание. Начинается с буквы.")}</p><Button className="you-wide-button" disabled={busy || handle === user.handle || !isValidBoksHandle(handle)} onClick={() => void saveHandle()}>{t(`Save @${handle || "…"}`, `Сохранить @${handle || "…"}`)}</Button><Button className="you-wide-button" variant="outline" onClick={() => setPage("home")}>{t("Cancel", "Отмена")}</Button><p className="social-note">{t("Your published bylines stay as they were. A pen name belongs to a bok.", "Подписи опубликованных произведений не изменятся. Подпись относится к боку.")}</p></>}
-    {page === "following" && <><h1 className="social-display">{t("Following.", "Подписки.")}</h1><p className="social-muted">{t("New boks from these accounts can appear in your feed.", "Новые боки этих аккаунтов могут появляться в вашей ленте.")}</p>{follows.map(author => <div className="you-follow-person" key={author.authorUserId}>{author.pageId && author.photoVersion
-      // eslint-disable-next-line @next/next/no-img-element
-      ? <img className="social-monogram you-follow-photo" src={authorPhotoPath(author.authorHandle, author.photoVersion, "s") ?? undefined} alt="" width={44} height={44} />
-      : <span className="social-monogram" aria-hidden="true">{(author.pageId ? author.authorName : author.authorHandle)[0]?.toUpperCase()}</span>}<a className="you-follow-name" href={`/?author=${encodeURIComponent(author.authorHandle)}`}><strong translate="no">{author.pageId ? author.authorName : `@${author.authorHandle}`}</strong><small>{author.pageId ? t("A boks editorial page", "Страница редакции boks") : bokCount(author.published)}</small></a><button type="button" disabled={unfollowing === author.authorUserId} onClick={() => void unfollow(author.authorUserId)}><Check />{t("Following", "Вы подписаны")}</button></div>)}{!follows.length && <p className="social-note">{t("Follow accounts from their profile or from a bok.", "Подпишитесь на аккаунт из его профиля или бока.")}</p>}{backToReading}</>}
-    {page === "delete" && user && <><span className="social-eyebrow">{t("This cannot be undone", "Это нельзя отменить")}</span><h1 className="social-display">{t("Delete account.", "Удалить аккаунт.")}</h1><p className="social-muted">{t("We’ll delete your email, profile, likes, comments, follows and reading history.", "Будут удалены email, профиль, лайки, комментарии, подписки и история чтения.")}</p><p className="you-deletion-note">{t("Published boks are hidden and no longer carry your name.", "Опубликованные боки будут скрыты и больше не будут связаны с вашим именем.")}</p><label className="you-field">{t(`Type @${user.handle} to confirm`, `Введите @${user.handle} для подтверждения`)}<Input value={deleteConfirmation} autoComplete="off" spellCheck={false} onChange={event => setDeleteConfirmation(event.target.value)} /></label>{deleteError && <p role="alert" className="you-danger-link">{deleteError}</p>}<Button className="you-wide-button" variant="destructive" onClick={() => void deleteAccount()} disabled={busy || bareHandle(deleteConfirmation.trim()).toLowerCase() !== (user.handle ?? "").toLowerCase()}>{t("Delete my account", "Удалить мой аккаунт")}</Button><Button className="you-wide-button" variant="outline" onClick={() => setPage("home")}>{t("Keep my account", "Сохранить аккаунт")}</Button></>}
-    {page === "feedback" && <><div className="you-postmark" aria-hidden="true">boks<span>FEEDBACK</span></div><h1 className="social-display">{t("Send feedback.", "Обратная связь.")}</h1><p className="social-muted">{t("Tell us about a problem or suggest an improvement.", "Расскажите о проблеме или предложите улучшение.")}</p><FeedbackForm presentation="letter" onSent={() => setPage("feedback-sent")} surface="settings" boksRead={readFeedbackState().reads} visitorId={getBrowserId("boks-reader")} /><p className="social-note">{t("For a reply, write to", "Чтобы получить ответ, напишите на")} <a href={supportMailto}>{supportEmail}</a>.</p></>}
-    {page === "feedback-sent" && <><div className="you-sent-art" aria-hidden="true"><span>✓</span><i>↗</i></div><h1 className="social-display">{t("Feedback sent.", "Отзыв отправлен.")}</h1><p className="social-muted">{t("Thank you. Your feedback has been received.", "Спасибо. Ваш отзыв получен.")}</p>{backToReading}</>}
-    {page === "about" && <><div className="you-about-mark" aria-hidden="true">boks<span>✳</span></div><h1 className="social-display">{t("Complete short literature.", "Короткая литература целиком.")}</h1><p className="social-muted">{t("Poems and stories you can read in 15 minutes or less.", "Стихи и рассказы, которые можно прочитать за 15 минут.")}</p><a className="you-entry" href="/about" target="_blank" rel="noreferrer"><span><strong>{t("Mission and story", "Миссия и история")}</strong><small>{t("Who we are and why we make boks", "Кто мы и зачем делаем boks")}</small></span><ArrowUpRight /></a>{entry(t("Feedback", "Обратная связь"), t("Every note is read", "Каждое сообщение будет прочитано"), "feedback", <ChevronRight />)}<a className="you-entry" href="/privacy" target="_blank" rel="noreferrer"><span><strong>{t("Privacy", "Конфиденциальность")}</strong><small>{t("What we keep and why", "Что мы храним и зачем")}</small></span><ArrowUpRight /></a><a className="you-entry" href="/terms" target="_blank" rel="noreferrer"><span><strong>{t("Terms", "Условия")}</strong><small>{t("Rights and shared responsibilities", "Права и обязанности")}</small></span><ArrowUpRight /></a><details className="you-licenses"><summary>{t("Open-source licences", "Лицензии открытого ПО")}</summary><p>Source Serif 4 · SIL Open Font License 1.1</p><a href="/licenses/source-serif-4-OFL.txt" target="_blank" rel="noreferrer">{t("Read font licence", "Лицензия шрифта")}</a><p>React, Supabase, Radix, Lucide</p><a href="/licenses/third-party-notices.txt" target="_blank" rel="noreferrer">{t("All software notices", "Все лицензии ПО")}</a><p>{t("Public-domain literature transcribed by Wikisource volunteers.", "Общественное достояние, оцифрованное волонтёрами Wikisource.")}</p><a href="/terms#catalogue" target="_blank" rel="noreferrer">{t("Where the texts come from", "Источники текстов")}</a></details><p className="social-note"><a href={supportMailto}>{supportEmail}</a></p></>}
+    <div className="you-screen" inert={sheet ? true : undefined}>
+      {page === "home" && <div className="you-home">
+        <h1 className="sr-only">{t("You", "Вы")}</h1>
+        {!nav && <button type="button" className="you-back" onClick={onClose}><ChevronLeft aria-hidden="true" />{t("Back", "Назад")}</button>}
+        {hero}
+        {authorCabinet}
+        {restricted ? <div className="you-section you-restriction">{below}</div> : libraryTiles}
+        {everyDay}
+        <div className="you-columns">{settings}{more}</div>
+      </div>}
+
+      {page === "handle" && user && <div className="you-subpage you-subpage--narrow">{back}<h1 className="you-title">{t("Your handle", "Ваше @имя")}</h1><p className="you-lead">{t("This is how you appear in comments, follows and your public profile.", "Так вы представлены в комментариях, подписках и публичном профиле.")}</p><label className="you-field">{t("Unique @handle", "Уникальное @имя")}<Input name="boks-nickname" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} minLength={minHandleLength} maxLength={maxHandleLength} value={handle} aria-invalid={handle.length > 0 && !isValidBoksHandle(handle)} onChange={(event) => setHandle(event.target.value)} /></label><p className="social-note">{t("English letters, numbers and underscores. Starts with a letter.", "Латинские буквы, цифры и подчёркивание. Начинается с буквы.")}</p><Button className="you-wide-button" disabled={busy || handle === user.handle || !isValidBoksHandle(handle)} onClick={() => void saveHandle()}>{t(`Save @${handle || "…"}`, `Сохранить @${handle || "…"}`)}</Button><Button className="you-wide-button" variant="outline" onClick={() => setPage("home")}>{t("Cancel", "Отмена")}</Button><p className="social-note">{t("Your published bylines stay as they were. A pen name belongs to a bok.", "Подписи опубликованных произведений не изменятся. Подпись относится к боку.")}</p></div>}
+
+      {page === "following" && <div className="you-subpage">{back}<h1 className="you-title">{t("Following", "Подписки")}</h1><p className="you-lead">{t("New boks from these accounts can appear in your feed.", "Новые боки этих аккаунтов могут появляться в вашей ленте.")}</p>
+        <div className="you-follows">{follows.map((author) => <div className="you-follow" key={author.authorUserId}>
+          {author.pageId && author.photoVersion
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img className="you-follow__face" src={authorPhotoPath(author.authorHandle, author.photoVersion, "s") ?? undefined} alt="" width={56} height={56} />
+            : <span className="you-follow__face" aria-hidden="true">{(author.pageId ? author.authorName : author.authorHandle)[0]?.toUpperCase()}</span>}
+          <a className="you-follow__name" href={`/?author=${encodeURIComponent(author.authorHandle)}`}><strong translate="no">{author.pageId ? author.authorName : `@${author.authorHandle}`}</strong><small>{author.pageId ? t("A boks editorial page", "Страница редакции boks") : bokCount(author.published)}</small></a>
+          <button type="button" disabled={unfollowing === author.authorUserId} onClick={() => void unfollow(author.authorUserId)}><Check aria-hidden="true" />{t("Following", "Вы подписаны")}</button>
+        </div>)}</div>
+        {!follows.length && <p className="you-empty">{t("Follow accounts from their profile or from a bok.", "Подпишитесь на аккаунт из его профиля или бока.")}</p>}
+      </div>}
+
+      {page === "delete" && user && <div className="you-subpage you-subpage--narrow">{back}<span className="social-eyebrow">{t("This cannot be undone", "Это нельзя отменить")}</span><h1 className="you-title">{t("Delete account", "Удалить аккаунт")}</h1><p className="you-lead">{t("We’ll delete your email, profile, likes, comments, follows and reading history.", "Будут удалены email, профиль, лайки, комментарии, подписки и история чтения.")}</p><p className="you-deletion-note">{t("Published boks are hidden and no longer carry your name.", "Опубликованные боки будут скрыты и больше не будут связаны с вашим именем.")}</p><label className="you-field">{t(`Type @${user.handle} to confirm`, `Введите @${user.handle} для подтверждения`)}<Input value={deleteConfirmation} autoComplete="off" spellCheck={false} onChange={(event) => setDeleteConfirmation(event.target.value)} /></label>{deleteError && <p role="alert" className="you-danger-link">{deleteError}</p>}<Button className="you-wide-button" variant="destructive" onClick={() => void deleteAccount()} disabled={busy || bareHandle(deleteConfirmation.trim()).toLowerCase() !== (user.handle ?? "").toLowerCase()}>{t("Delete my account", "Удалить мой аккаунт")}</Button><Button className="you-wide-button" variant="outline" onClick={() => setPage("home")}>{t("Keep my account", "Сохранить аккаунт")}</Button></div>}
+
+      {page === "letters" && daily && signedIn && <div className="you-subpage you-subpage--daily">{back}<ReceivedLines todayWaiting={letterWaiting} onOpenToday={daily.openToday} onOpenLetter={daily.openLetter} /></div>}
+      {page === "saved" && daily && signedIn && <div className="you-subpage you-subpage--daily">{back}<SavedLines onOpenPassage={daily.openPassage} onStatus={daily.onStatus} /></div>}
+      {page === "days" && daily && signedIn && days && <div className="you-subpage you-subpage--daily">{back}<MyDaysPage today={days.date} /></div>}
+      {page === "game" && daily && <div className="you-subpage you-subpage--daily">{back}<AuthorGamePage signedIn={signedIn} onSignIn={onSignIn} onOpenWork={daily.openGameBok} onAnswered={daily.onGameAnswered} /></div>}
+      {page === "gifts" && user && readerProfile && <div className="you-subpage">{back}<h1 className="you-title">{t("Gifts for quests", "Подарки за задания")}</h1>
+        <ReaderQuests profile={readerProfile} likedIds={selectReaderLibraryItems(library, "liked").map((item) => item.storyId)} onProfile={(profile) => onReaderProfileSaved?.(profile)} onEditProfile={() => setProfileEditing(true)} />
+      </div>}
+      {/* A screen whose data went away (signed out, no daily links): back to You rather than a blank page. */}
+      {!pageReady && <div className="you-subpage">{back}</div>}
+    </div>
+    {nav && <ReaderNav variant="bar" className="you-tabs" active="you" inert={Boolean(sheet)} onFeed={onFeed} onSearch={onSearch} onHome={onHome} onYou={() => { setSheet(null); setPage("home"); contentRef.current?.closest(".social-page")?.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+    {sheet && <YouSheet title={sheetTitles[sheet]} wide={wideSheet} onClose={closeSheet}>{sheetBody(sheet)}</YouSheet>}
+  </div>;
+}
+
+/** A dialog over the You page: from the bottom on a phone, in the middle on a computer. */
+function YouSheet({ title, wide, onClose, children }: { title: string; wide: boolean; onClose: () => void; children: ReactNode }) {
+  const { t } = useReaderPreferences();
+  const titleId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panel.current?.querySelector<HTMLElement>(".you-sheet__close")?.focus({ preventScroll: true });
+  }, [title]);
+  return <div className="you-sheet-layer">
+    <div className="you-sheet-backdrop" aria-hidden="true" onClick={onClose} />
+    <div className={`you-sheet${wide ? " you-sheet--wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={panel}>
+      <header><h2 id={titleId}>{title}</h2><button type="button" className="you-sheet__close" aria-label={t("Close", "Закрыть")} onClick={onClose}><X aria-hidden="true" /></button></header>
+      <div className="you-sheet__body">{children}</div>
+    </div>
   </div>;
 }

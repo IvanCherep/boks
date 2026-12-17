@@ -2,7 +2,8 @@
 
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Mail, MessageCircle, Pause, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Mail, MessageCircle, Pause, Search } from "lucide-react";
+import { coverVariant } from "@/lib/boks/cover-variant";
 import { ReaderBackIcon as ArrowLeft } from "./reader/reader-icons";
 import { Button } from "@/components/ui/button";
 import { readableBoksError } from "@/lib/boks/errors";
@@ -221,6 +222,8 @@ export function UserAuthPanel({
   const [showSettings, setShowSettings] = useState(false);
   const [settingsSection, setSettingsSection] = useState<"feedback" | undefined>();
   const panelRef = useRef<HTMLElement>(null);
+  /** The You page answers Escape first: its open dialog, or the screen it is on (`you-settings.tsx`). */
+  const youEscape = useRef<(() => boolean) | null>(null);
   const [user, setUser] = useState<BoksUserContext | null>(null);
   const [library, setLibrary] = useState<ReaderLibraryItem[]>([]);
   const [follows, setFollows] = useState<FollowedAuthor[]>([]);
@@ -627,15 +630,19 @@ export function UserAuthPanel({
     if (!open) return;
     const closable = reason !== "required" || Boolean(user && !user.isAnonymous);
     if (!closable) return;
+    const onActivity = Boolean(user && !user.isAnonymous && !user.bannedAt && !showSettings);
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
       event.stopPropagation();
+      // A dialog or a screen of You goes back first; the activity screen returns to You.
+      if (youEscape.current?.()) return;
+      if (onActivity) { setLibraryQuery(""); setShowSettings(true); return; }
       onClose();
     }
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, reason, user, onClose]);
+  }, [open, reason, user, onClose, showSettings]);
 
   useEffect(() => {
     if (!open) return;
@@ -671,11 +678,14 @@ export function UserAuthPanel({
     : surface === "author" ? t("Sign in with your email: we will send a code, and your author cabinet opens.", "Войдите по своей почте: мы пришлём код, и откроется кабинет автора.")
     : t("Sign in to keep your reading history, like boks and comment.", "Войдите, чтобы сохранять историю чтения, ставить лайки и общаться.");
   const authVisible = showAuth || reason !== "manual" || intent !== "general" || surface === "author";
-  const title = libraryView === "liked" ? t("Liked boks.", "Понравившиеся боки.") : libraryView === "commented" ? t("My comments.", "Мои комментарии.") : t("Your activity.", "Ваша активность.");
   const emailInputId = "boks-email";
   const emailCodeInputId = "boks-email-code";
   const settingsVisible = !showingAccount && !authVisible && !accountLoading || showingAccount && showSettings;
   const gate = required && surface === "reader" && !showingAccount && !sentMagicLink;
+  // The You page (and signing in from it): a page beside the side column on a computer.
+  // A sign-up asked for by a like, a comment or the limit stays a dialog over the bok.
+  const youScreens = settingsVisible || showingAccount && !accountUser?.bannedAt;
+  const youPage = surface === "reader" && (youScreens || reason === "manual" && intent === "general");
   const dateLabel = (value: string | null) => {
     if (!value) return "";
     const date = new Date(value);
@@ -700,65 +710,86 @@ export function UserAuthPanel({
             <Button className="you-wide-button" variant="outline" onClick={() => { setSettingsSection("feedback"); setShowSettings(true); }}>{t("Ask about this decision", "Узнать об этом решении")}</Button>
             <p className="social-note">{t("Only you and admins see this notice. Your reading place is kept.", "Это уведомление видите только вы и администраторы. Место чтения сохранено.")}</p>
   </>;
-  // On the You page: the five latest and a way to all of them, so feedback,
-  // About and Sign out stay a short scroll away however much someone reads.
-  // "Вся активность" opens the full list, with its search, on its own screen.
-  const ACTIVITY_PREVIEW = 5;
-  const activityBlock = (compact: boolean) => {
-    const rows = compact ? visibleLibrary.slice(0, ACTIVITY_PREVIEW) : visibleLibrary;
-    return <section className={`you-activity-section${compact ? " you-activity-section--preview" : ""}`} id="you-activity" aria-labelledby="you-activity-title">
-            <h2 id="you-activity-title" className="social-display you-activity-title">{compact ? t("Your activity.", "Ваша активность.") : title}</h2>
-            <div className="you-activity">
-              {!compact &&               <label className="relative block" htmlFor="boks-library-search"><span className="sr-only">{t("Search your boks", "Поиск среди ваших боков")}</span><Search className="pointer-events-none absolute top-1/2 -translate-y-1/2" /><Input id="boks-library-search" name="search-read-boks" type="search" autoComplete="off" placeholder={t("A title, an author", "Название или автор")} value={libraryQuery} onChange={event => setLibraryQuery(event.target.value)} /></label>}
-              <div className="library-tabs" role="tablist" aria-label={t("Your activity", "Ваша активность")}>
-                {([["read", t("Read", "Прочитано")], ["liked", t("Liked", "Нравится")], ["commented", t("Comments", "Комментарии")]] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={libraryView === value} aria-controls="boks-library-results" className={`library-tab${libraryView === value ? " is-active" : ""}`} onClick={() => setLibraryView(value)}>{label}<span className="sr-only"> · {libraryCounts[value]}</span></button>)}
-              </div>
-              <div id="boks-library-results" role="tabpanel" className="activity-list">
-                {rows.length ? rows.map((item, index) => {
-                  const artwork = getBokArtwork({ id: item.storyId, title: item.title, authorName: item.authorName });
-                  const palette = bokCoverPalette(item.storyId);
-                  const activityDate = dateLabel(readerLibraryActivityAt(item, libraryView));
-                  const previousDate = index > 0 ? dateLabel(readerLibraryActivityAt(rows[index - 1], libraryView)) : "";
-                  const activityTime = readerLibraryActivityTime(readerLibraryActivityAt(item, libraryView), preferences.locale);
-                  if (libraryView === "commented") return <button key={item.storyId} type="button" className="activity-comment" onClick={() => openReadBoks(item.storyId, true)}>
-                    <span className="activity-date">{activityDate} · <span translate="no">{item.title}</span></span>
-                    {item.commentPreview && <blockquote translate="no">“{item.commentPreview}”</blockquote>}
-                    <span className="activity-comment-foot"><MessageCircle />{t("Your comment", "Ваш комментарий")}<span>{t("Open conversation →", "Открыть обсуждение →")}</span></span>
-                  </button>;
-                  return <div key={`${item.storyId}-${readerLibraryActivityAt(item, libraryView)}`}>
-                    {activityDate !== previousDate && <p className="activity-date">{activityDate}</p>}
-                    <button type="button" className="library-item activity-bok" onClick={() => openReadBoks(item.storyId)}>
-                      <span className="activity-art" aria-hidden="true" style={{ backgroundColor: palette.paper, color: palette.ink }}>{artwork ? <img src={artwork} alt="" style={{ objectPosition: bokArtworkFocus(item.storyId) }} /> : <i>b.</i>}</span>
-                      <span className="activity-bok-copy"><strong translate="no">{item.title}</strong><small translate="no">{item.authorName || atHandle(item.authorHandle)}</small><em>{libraryView === "liked" ? activityTime ? activityWords.likedAt(activityTime) : t("Liked", "Нравится") : activityTime ? activityWords.readAt(activityTime) : t("Read", "Прочитано")}</em></span><ChevronRight />
-                    </button>
-                  </div>;
-                }) : <p className="social-note">{libraryQuery.trim() ? t("No matching boks.", "Ничего не найдено.") : libraryView === "read" ? t("Boks you read will appear here.", "Здесь появятся прочитанные боки.") : libraryView === "liked" ? t("Boks you like will appear here.", "Здесь появятся понравившиеся боки.") : t("Boks you comment on will appear here.", "Здесь появятся боки с вашими комментариями.")}</p>}
-              </div>
-              {compact
-                ? visibleLibrary.length > 0 && <button type="button" className="you-activity-all" onClick={() => { setShowSettings(false); panelRef.current?.scrollTo({ top: 0 }); }}>
-                    <span>{t("All activity", "Вся активность")}</span><small>{visibleLibrary.length}</small><ChevronRight aria-hidden="true" />
-                  </button>
-                : <p className="social-note">{t("Your latest 120 boks. Search titles and bylines in this list.", "Последние 120 боков. Поиск по названиям и авторам в этом списке.")}</p>}
-            </div>
-  </section>;
+  // The activity screen, from the library tiles on You: likes as covers, and the
+  // history of opened boks and comments as a list, each with its search.
+  const activityScreen = () => {
+    const liked = libraryView === "liked";
+    const openFeedFromEmpty = onOpenFeed ?? onClose;
+    const empty = libraryQuery.trim() ? t("No matching boks.", "Ничего не найдено.")
+      : libraryView === "read" ? t("Boks you open will appear here.", "Здесь будут боки, которые вы открывали.")
+      : liked ? t("Boks you like will appear here.", "Здесь появятся понравившиеся боки.")
+      : t("Boks you comment on will appear here.", "Здесь появятся боки с вашими комментариями.");
+    const search = <label className="you-search" htmlFor="boks-library-search"><span className="sr-only">{t("Search your boks", "Поиск среди ваших боков")}</span><Search aria-hidden="true" /><input id="boks-library-search" name="search-read-boks" type="search" autoComplete="off" placeholder={liked ? t("A title or an author", "Название или автор") : t("Search your history", "Поиск в истории")} value={libraryQuery} onChange={event => setLibraryQuery(event.target.value)} /></label>;
+    return <section className={`you-subpage you-activity-screen${liked ? " you-activity-screen--liked" : ""}`} aria-labelledby="you-activity-title">
+      <button type="button" className="you-back" onClick={() => { setLibraryQuery(""); setShowSettings(true); }}><ChevronLeft aria-hidden="true" />{t("You", "Вы")}</button>
+      <div className="you-activity-head">
+        <h1 id="you-activity-title" className="you-title">{liked ? t("Liked", "Нравится") : t("History", "История")}</h1>
+        {liked && search}
+      </div>
+      {!liked && <div className="you-tabs-line" role="tablist" aria-label={t("History", "История")}>
+        {([["read", t("Opened", "Открытые")], ["commented", t("Comments", "Комментарии")]] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={libraryView === value} aria-controls="boks-library-results" onClick={() => setLibraryView(value)}>{label}<span className="sr-only"> · {libraryCounts[value]}</span></button>)}
+      </div>}
+      {!liked && search}
+      <div id="boks-library-results" role={liked ? undefined : "tabpanel"} className={liked ? "you-likes" : "activity-list"}>
+        {visibleLibrary.length ? visibleLibrary.map((item, index) => {
+          const artwork = getBokArtwork({ id: item.storyId, title: item.title, authorName: item.authorName });
+          const palette = bokCoverPalette(item.storyId);
+          const byline = item.authorName || atHandle(item.authorHandle);
+          if (liked) return <div key={item.storyId} className="bx-work">
+            <button type="button" className="bx-poster" onClick={() => openReadBoks(item.storyId)} style={artwork ? undefined : { backgroundColor: palette.paper, color: palette.ink }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {artwork ? <img src={coverVariant(artwork, "s")} alt="" loading={index > 8 ? "lazy" : undefined} style={{ objectPosition: bokArtworkFocus(item.storyId) }} /> : <i className="you-likes__mark" aria-hidden="true">b.</i>}
+              <span className="bx-poster__credit"><span className="bx-poster__title" translate="no">{item.title}</span><span className="bx-poster__byline" translate="no">{byline}</span></span>
+            </button>
+          </div>;
+          const activityDate = dateLabel(readerLibraryActivityAt(item, libraryView));
+          const previousDate = index > 0 ? dateLabel(readerLibraryActivityAt(visibleLibrary[index - 1], libraryView)) : "";
+          const activityTime = readerLibraryActivityTime(readerLibraryActivityAt(item, libraryView), preferences.locale);
+          if (libraryView === "commented") return <button key={item.storyId} type="button" className="activity-comment" onClick={() => openReadBoks(item.storyId, true)}>
+            <span className="activity-date">{activityDate} · <span translate="no">{item.title}</span></span>
+            {item.commentPreview && <blockquote translate="no">“{item.commentPreview}”</blockquote>}
+            <span className="activity-comment-foot"><MessageCircle />{t("Your comment", "Ваш комментарий")}<span>{t("Open conversation →", "Открыть обсуждение →")}</span></span>
+          </button>;
+          return <div key={`${item.storyId}-${readerLibraryActivityAt(item, libraryView)}`}>
+            {activityDate !== previousDate && <p className="activity-date">{activityDate}</p>}
+            <button type="button" className="library-item activity-bok" onClick={() => openReadBoks(item.storyId)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <span className="activity-art" aria-hidden="true" style={{ backgroundColor: palette.paper, color: palette.ink }}>{artwork ? <img src={coverVariant(artwork, "s")} alt="" loading={index > 8 ? "lazy" : undefined} style={{ objectPosition: bokArtworkFocus(item.storyId) }} /> : <i>b.</i>}</span>
+              <span className="activity-bok-copy"><strong translate="no">{item.title}</strong><small translate="no">{byline}</small><em>{activityTime ? activityWords.readAt(activityTime) : t("Read", "Прочитано")}</em></span><ChevronRight />
+            </button>
+          </div>;
+        }) : <div className="you-empty"><p>{empty}</p>{!libraryQuery.trim() && <Button onClick={openFeedFromEmpty}>{t("To the feed", "К ленте")}<ChevronRight aria-hidden="true" /></Button>}</div>}
+      </div>
+      {visibleLibrary.length > 0 && <p className="social-note">{t("Your latest 120 boks. Search titles and bylines in this list.", "Последние 120 боков. Поиск по названиям и авторам в этом списке.")}</p>}
+    </section>;
   };
 
   return (
-    <div className="auth-overlay social-overlay" role="dialog" aria-modal="true" aria-label={t("boks account", "Аккаунт boks")}
+    <div className={`auth-overlay social-overlay${youPage ? " you-overlay" : ""}`} role="dialog" aria-modal="true" aria-label={t("boks account", "Аккаунт boks")}
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key !== "Tab") return;
-        const elements = panelRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea, a[href], summary, select');
-        const visible = Array.from(elements ?? []).filter((element) => element.getClientRects().length > 0);
+        // A dialog over the You page leaves the page under it inert: Tab stays in the dialog.
+        const scope = panelRef.current?.querySelector<HTMLElement>(".you-sheet") ?? panelRef.current;
+        const elements = scope?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea, a[href], summary, select');
+        // One stop per radio group, as the browser has it: the checked one, or the first.
+        const radioStop = (input: HTMLInputElement) => {
+          const group = Array.from(scope?.querySelectorAll<HTMLInputElement>(`input[type=radio][name="${CSS.escape(input.name)}"]`) ?? []);
+          return (group.find((radio) => radio.checked) ?? group[0]) === input;
+        };
+        const visible = Array.from(elements ?? []).filter((element) => element.getClientRects().length > 0 && !element.closest("[inert]")
+          && !(element instanceof HTMLInputElement && element.type === "radio" && !radioStop(element)));
         const first = visible[0], last = visible[visible.length - 1];
+        // Focus lost (a control that went away) or outside: back into the dialog or the panel.
+        if (!scope?.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first)?.focus(); return; }
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
         if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
       }}
       onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()}
       onTouchStart={(event) => event.stopPropagation()} onTouchEnd={(event) => event.stopPropagation()}>
-      <section className={`auth-panel social-page you-page${!showingAccount && authVisible ? " auth-v44-page" : ""}${gate ? " auth-v44-gate" : ""}`} ref={panelRef}>
+      <section className={`auth-panel social-page you-page${!showingAccount && authVisible ? " auth-v44-page" : ""}${gate ? " auth-v44-gate" : ""}${youPage && !youScreens ? " you-page--auth" : ""}`} ref={panelRef}>
         {settingsVisible ? <>
-          <YouSettings key={settingsSection ?? "home"} initialSection={settingsSection ?? initialSection} user={accountUser} busy={busy} handle={handle} setHandle={value => setHandle(normalizeHandleInput(value))} languages={readingLanguages} saveLanguages={saveLanguages} saveHandle={saveSettings} follows={follows} unfollowing={unfollowing} unfollow={unfollowAuthor} deleteConfirmation={deleteConfirmation} setDeleteConfirmation={setDeleteConfirmation} deleteError={deleteError} deleteAccount={deleteAccount} signOut={signOut} onSignIn={() => setShowAuth(true)} below={showingAccount ? (accountUser?.bannedAt ? <div className="you-activity-section">{bannedBlock}</div> : activityBlock(true)) : undefined} onClose={onClose} onFeed={surface === "reader" ? onOpenFeed : undefined} onSearch={surface === "reader" ? onOpenSearch : undefined} onHome={surface === "reader" ? onOpenHome : undefined} onIntroduction={surface === "reader" ? onOpenIntroduction : undefined} daily={daily && { ...daily, onStatus: setStatus }} onOpenProfile={onOpenProfile} onReaderProfileSaved={(profile) => {
+          <YouSettings key={settingsSection ?? "home"} initialSection={settingsSection ?? initialSection} user={accountUser} busy={busy} handle={handle} setHandle={value => setHandle(normalizeHandleInput(value))} languages={readingLanguages} saveLanguages={saveLanguages} saveHandle={saveSettings} follows={follows} unfollowing={unfollowing} unfollow={unfollowAuthor} deleteConfirmation={deleteConfirmation} setDeleteConfirmation={setDeleteConfirmation} deleteError={deleteError} deleteAccount={deleteAccount} signOut={signOut} onSignIn={() => setShowAuth(true)} below={accountUser?.bannedAt ? bannedBlock : undefined} library={library} onOpenActivity={(view) => { setLibraryQuery(""); setLibraryView(view); setShowSettings(false); panelRef.current?.scrollTo({ top: 0 }); }} escapeRef={youEscape} onClose={onClose} onFeed={surface === "reader" ? onOpenFeed : undefined} onSearch={surface === "reader" ? onOpenSearch : undefined} onHome={surface === "reader" ? onOpenHome : undefined} onIntroduction={surface === "reader" ? onOpenIntroduction : undefined} daily={daily && { ...daily, onStatus: setStatus }} onOpenProfile={onOpenProfile} onReaderProfileSaved={(profile) => {
             const next = user ? { ...user, readerProfile: profile } : user;
             setUser(next);
             if (onReaderProfileSaved) onReaderProfileSaved(profile);
@@ -766,7 +797,7 @@ export function UserAuthPanel({
           }} />
           {status && <p className="social-status" role="status">{status}</p>}
         </> : <>
-          {gate ? <header className="auth-wall-mark">boks<span>{t("ALWAYS FREE", "ВСЕГДА БЕСПЛАТНО")}</span></header> : <header className="social-page-header">
+          {showingAccount && !accountUser?.bannedAt ? null : gate ? <header className="auth-wall-mark">boks<span>{t("ALWAYS FREE", "ВСЕГДА БЕСПЛАТНО")}</span></header> : <header className="social-page-header">
             {(!required || signedIn) ? <button className="social-icon" type="button" onClick={() => sentMagicLink ? editEmail() : showingAccount && !accountUser?.bannedAt ? (setLibraryQuery(""), setShowSettings(true)) : showAuth && reason === "manual" && intent === "general" ? setShowAuth(false) : onClose()} aria-label={t("Back", "Назад")}><ArrowLeft /></button> : <span />}
             <span>{showingAccount && !accountUser?.bannedAt ? t("Your activity", "Ваша активность") : sentMagicLink ? t("Check your email", "Проверьте почту") : t("Your account", "Ваш аккаунт")}</span>
             <span />
@@ -774,7 +805,7 @@ export function UserAuthPanel({
           {accountLoading && !user ? <p className="social-status" role="status">{t("Checking account…", "Проверяем аккаунт…")}</p> : showingAccount && accountUser?.bannedAt ? <>
             {bannedBlock}
           </> : showingAccount ? <>
-            {activityBlock(false)}
+            {activityScreen()}
           </> : sentMagicLink ? <>
             {codeRecovery ? <div className="auth-recovery-art" aria-hidden="true">↶</div> : <div className="auth-mail-art" aria-hidden="true"><Mail /><span>6</span></div>}
             <h1 className="social-display">{codeRecovery ? t("New code.", "Новый код.") : t("Enter code.", "Введите код.")}</h1>

@@ -44,6 +44,8 @@ export type HomeSurfaceProps = {
   onNavigate: (surface: HomeSurface) => void;
   /** Everything over the surface (dialogs, sheets) keeps it out of reach. */
   inert?: boolean;
+  /** Under the You page the side column stays in reach (`readerNav`); the page itself does not. */
+  navLive?: boolean;
   nav: React.ReactNode;
 };
 
@@ -56,7 +58,7 @@ function stop(event: React.SyntheticEvent) {
 }
 
 export function HomeSurfaceView(props: HomeSurfaceProps) {
-  const { surface, heard, focusCollection = null, onPiecesChanged, inert = false, nav } = props;
+  const { surface, heard, focusCollection = null, onPiecesChanged, inert = false, navLive = false, nav } = props;
   const words = useHomeWords();
   const shelf = useSeriesShelf({ heard, focusCollection, onPiecesChanged });
   const [choice, setChoice] = useState<{ piece: SeriesPiece; sequence: SeriesPiece[]; trigger: HTMLElement | null } | null>(null);
@@ -98,11 +100,11 @@ export function HomeSurfaceView(props: HomeSurfaceProps) {
       onPointerDown={stop}
       onPointerUp={stop}
       onPointerMove={stop}
-      inert={inert || undefined}
+      inert={inert && !navLive || undefined}
     >
       {/* The sections first, as on screen: Tab reaches them before the page's cards. */}
       {nav}
-      <div className="bx-surface__scroll" ref={scroller}>
+      <div className="bx-surface__scroll" ref={scroller} inert={inert && navLive || undefined}>
         <div className="bx-shell">
           {surface === "home" && <HomePage context={context} onLanguages={() => setLanguagesOpen(true)} />}
           {surface === "premieres" && <PremieresPage context={context} />}

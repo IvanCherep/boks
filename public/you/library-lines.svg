@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 103">
+  <defs>
+    <path id="pair" d="M2 78C18 67 26 57 26 46C26 36 1 44 1 22C1 9 11 3 22 3C36 3 46 14 46 30C46 50 32 69 6 83Z M57 78C73 67 81 57 81 46C81 36 56 44 56 22C56 9 66 3 77 3C91 3 101 14 101 30C101 50 87 69 61 83Z"/>
+  </defs>
+  <g fill="#233fab" stroke="#8ec3ff" stroke-width="1.65">
+    <use href="#pair" transform="translate(5 36) rotate(-10 50 50)"/>
+    <use href="#pair" transform="translate(16 31) rotate(-7 50 50)"/>
+    <use href="#pair" transform="translate(27 26) rotate(-4 50 50)"/>
+    <use href="#pair" transform="translate(38 21) rotate(-1 50 50)"/>
+    <use href="#pair" transform="translate(49 16) rotate(2 50 50)"/>
+  </g>
+  <use href="#pair" fill="#f0f6ff" transform="translate(60 11) rotate(5 50 50)"/>
+</svg>
