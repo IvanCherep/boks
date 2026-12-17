@@ -21,6 +21,10 @@ An author page whose визитка has links or materials shows «Ресурс�
 answers `card` (migration 20261218200000, the function only). Narrow phones
 keep two buttons in one row; with three on a short phone the «к бокам» hint
 gives way, and on tablets and phones held sideways it moves to the right edge.
+The визитка's back arrow always leads to the author's page (release
+20261217-114748-3a1e304): back in history only when the page before was
+`/@handle`, otherwise to `/@handle` (it used to return to the materials page
+or to whatever boks page came before).
 
 **The author cabinet in its new frame (2026-12-17, release
 20261217-014901-6d5678f).** From the designers' Author Desk kit
