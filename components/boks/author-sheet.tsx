@@ -208,6 +208,7 @@ export function AuthorSheet({
       onOpenAccount={onOpenAccount}
       onClose={onClose}
       books={!writerView && typeof page?.books === "number" ? page.books : 0}
+      card={!writerView && page?.card === true}
     />
   );
 }

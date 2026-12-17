@@ -7589,6 +7589,7 @@ begin
   perform public.boks_test_logout();
   set local role anon;
   perform public.boks_assert((public.get_boks_author_page('bk_author') ->> 'books')::int = 2, 'the author page counts its books for the button');
+  perform public.boks_assert(not (public.get_boks_author_page('bk_author') ->> 'card')::boolean, 'a page with an empty визитка has no Resources button');
   v := public.get_boks_author_books('@BK_Author');
   perform public.boks_assert(v ->> 'handle' = 'bk_author' and v ->> 'name' = 'Автор Книг' and jsonb_array_length(v -> 'books') = 2
       and v -> 'books' -> 0 ->> 'slug' = 'veroslov-2' and v -> 'books' -> 0 ->> 'availability' = 'upcoming',
@@ -7797,6 +7798,7 @@ begin
       and jsonb_array_length(v -> 'channels') = 2 and v -> 'channels' -> 0 ->> 'network' = 'telegram'
       and jsonb_array_length(v -> 'picks') = 2 and (v ->> 'materials')::int = 3 and not (v -> 'picks' -> 0 ? 'version'),
     'a guest reads the card: links, the chosen materials and the count');
+  perform public.boks_assert((public.get_boks_author_page('cd_author') ->> 'card')::boolean, 'the author page shows Resources once the визитка has links or materials');
   perform public.boks_assert(jsonb_array_length(public.get_boks_author_card_materials('cd_author') -> 'materials') = 3,
     'a guest reads every material');
   perform public.boks_assert(public.get_boks_card_cover(v_first) ->> 'version' = '1', 'a cover is served by its material''s id');

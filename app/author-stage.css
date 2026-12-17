@@ -156,4 +156,8 @@
 .ap-books:focus-visible{outline:2px solid #f3eadb;outline-offset:3px}
 .ap-books[aria-disabled=true]{opacity:.7;cursor:default}
 @media(max-width:700px) and (orientation:portrait){.as-bottom .ap-actions{justify-self:start}.ap-books{font-size:15px}}
-@media(max-width:359px){.ap-actions{gap:10px}.ap-actions .ap-follow,.ap-books{padding-left:15px;padding-right:15px}}
+@media(max-width:359px){.ap-actions{gap:8px}.ap-actions .ap-follow,.ap-books{padding-left:12px;padding-right:12px;gap:8px}}
+/* Follow, Books and Resources take two rows on a phone: the «к бокам» hint gives way so the name stays clear (2026-12-17). */
+@media(max-width:700px) and (max-height:760px) and (orientation:portrait){.as-bottom:has(.ap-actions>:nth-child(3)) .as-to-works{display:none}}
+/* On tablets and phones held sideways the wider row reaches the middle: the hint moves to the right edge (a phone held upright stacks them anyway). */
+@media(max-width:1279px){.as-bottom:has(.ap-resources) .as-to-works{left:auto;right:0;transform:none}}

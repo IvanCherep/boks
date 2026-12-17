@@ -19,6 +19,7 @@ import { linkOnlyCover } from "@/lib/boks/link-only";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { plural } from "@/lib/i18n/messages";
 import { booksPath } from "@/lib/boks/author-books/model";
+import { cardPath } from "@/lib/boks/author-card/model";
 import { forgetStageOpen, rememberStageOpen, stageWasOpened } from "@/lib/boks/author-books/stage-return";
 
 /** A card on the page: two columns on a phone, three on a wide screen (app/author-v49.css). */
@@ -63,6 +64,7 @@ export function AuthorPortraitPage({
   onClose,
   preview,
   books = 0,
+  card = false,
 }: {
   identity: AuthorPageIdentity;
   author: AuthorProfile | null;
@@ -90,6 +92,8 @@ export function AuthorPortraitPage({
    * "Books" stands beside Follow and leads to `/@<handle>/books`.
    */
   books?: number;
+  /** The визитка has links or materials: "Resources" leads to `/@<handle>/card`. */
+  card?: boolean;
 }) {
   const { t, preferences } = useReaderPreferences();
   const authorName = useAuthorName();
@@ -209,6 +213,17 @@ export function AuthorPortraitPage({
                 }}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C9.6 5 6.4 4.6 3.5 5.2v13.3c2.9-.6 6.1-.2 8.5 1.3 2.4-1.5 5.6-1.9 8.5-1.3V5.2c-2.9-.6-6.1-.2-8.5 1.3Zm0 0v13.3" /></svg>
                 <span>{t("Books", "Книги")}</span>
+              </a>
+            )}
+            {card && !publishedBy && (
+              // The author's визитка: links and materials, a page of its own.
+              <a className="ap-books ap-resources" href={cardPath(identity.handle)} aria-disabled={preview ? true : undefined}
+                onClick={(event) => {
+                  if (preview) { event.preventDefault(); return; }
+                  rememberStageOpen(identity.handle);
+                }}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" /></svg>
+                <span>{t("Resources", "Ресурсы")}</span>
               </a>
             )}
           </div>

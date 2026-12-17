@@ -476,6 +476,8 @@ export type AuthorPageIdentity = {
   stagePhoto?: string | null;
   /** How many printed books the page has (`author_books`); "Books" shows from one. */
   books?: number;
+  /** The page's визитка has links or materials: "Resources" leads to `/@<handle>/card`. */
+  card?: boolean;
 };
 
 /** The author's own page as the cabinet edits it. */
