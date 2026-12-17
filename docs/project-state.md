@@ -15,6 +15,13 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**Author shelves' colour bands reach the page's edges (2026-12-17, release
+20261217-162909-40b7c32).** In the dark theme the band under each author
+shelf on Главная stopped at the content column: off-screen skipping
+(`content-visibility`) sat on the shelf's item and clipped its painting.
+The shelf inside the item is skipped now, so the band runs from the side
+column (a phone's edge) to the window's edge.
+
 **«Вы» in the new palette (2026-12-17, release 20261217-161618-e4358fb).**
 From the reader kit v130 (`#you`), with nothing taken away. The page opens on
 the reader's profile card (the author's cabinet strip under it for authors),
