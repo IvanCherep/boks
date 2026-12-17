@@ -160,9 +160,11 @@
 /* An author's own shelf: portrait, name, "Read by the author", numbered pieces. */
 .bx-author-shelves { margin-top: clamp(29px, 4vw, 58px); }
 /* An author's shelf far down the page is neither drawn nor fetches its covers until a reader scrolls near it.
-   The size held meanwhile is a shelf's own: 317 px on a phone, 488-500 px on a computer. */
-.bx-author-shelves__item { content-visibility: auto; contain-intrinsic-size: auto 317px; }
-@media (min-width: 1024px) { .bx-author-shelves__item { contain-intrinsic-size: auto 494px; } }
+   The size held meanwhile is a shelf's own: 317 px on a phone, 488-500 px on a computer. The shelf, not
+   its item, is skipped: skipping clips painting to the box, and the item's colour band (dark theme)
+   runs past it to the page's edges. */
+.bx-author-shelves__item > .bx-author-shelf { content-visibility: auto; contain-intrinsic-size: auto 317px; }
+@media (min-width: 1024px) { .bx-author-shelves__item > .bx-author-shelf { contain-intrinsic-size: auto 494px; } }
 .bx-author-shelves__item + .bx-author-shelves__item .bx-shelf { margin-top: clamp(29px, 4vw, 58px); }
 :root[data-theme="dark"] .bx-author-shelves__item { --bx-author-tint: #312820; position: relative; isolation: isolate; }
 :root[data-theme="dark"] .bx-author-shelves__item:nth-child(3n+2) { --bx-author-tint: #272d36; }
