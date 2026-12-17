@@ -28,7 +28,8 @@ export function AuthorCardPage({ card }: { card: AuthorCard | null }) {
   const addressField = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
-  const [cameFromHere, setCameFromHere] = useState(false);
+  // The page before this one was the author's own page (their «Ресурсы»): back returns to it as it was.
+  const [cameFromAuthor, setCameFromAuthor] = useState(false);
   useCardTilt(stageRef, cardRef);
 
   useEffect(() => {
@@ -36,9 +37,13 @@ export function AuthorCardPage({ card }: { card: AuthorCard | null }) {
     const timer = window.setTimeout(() => {
       setShareUrl(cardShareUrl(card.handle, window.location.origin));
       try {
-        setCameFromHere(window.history.length > 1 && Boolean(document.referrer) && new URL(document.referrer).origin === window.location.origin);
+        const from = document.referrer ? new URL(document.referrer) : null;
+        const path = from ? decodeURIComponent(from.pathname).toLowerCase().replace(/\/+$/, "") : "";
+        const handle = card.handle.toLowerCase();
+        setCameFromAuthor(window.history.length > 1 && from?.origin === window.location.origin
+          && (path === `/@${handle}` || path === `/a/${handle}`));
       } catch {
-        setCameFromHere(false);
+        setCameFromAuthor(false);
       }
     }, 0);
     return () => window.clearTimeout(timer);
@@ -79,8 +84,10 @@ export function AuthorCardPage({ card }: { card: AuthorCard | null }) {
     }
   };
 
+  // Back always leads to the author's page: by history when that is where the reader came from,
+  // otherwise by its address (from the materials page, a shared link, the cabinet...).
   const back = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!cameFromHere || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (!cameFromAuthor || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
     window.history.back();
   };
