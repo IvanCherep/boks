@@ -15,6 +15,13 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**«Ресурсы» on the author page (2026-12-17, release 20261217-113209-3e5ea80).**
+An author page whose визитка has links or materials shows «Ресурсы» beside
+«Подписаться» and «Книги», a link to `/@handle/card`; `get_boks_author_page`
+answers `card` (migration 20261218200000, the function only). Narrow phones
+keep two buttons in one row; with three on a short phone the «к бокам» hint
+gives way, and on tablets and phones held sideways it moves to the right edge.
+
 **The author cabinet in its new frame (2026-12-17, release
 20261217-014901-6d5678f).** From the designers' Author Desk kit
 (2026-12-16). One frame around the cabinet: a side column on wide screens, a
