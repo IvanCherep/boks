@@ -15,6 +15,23 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**«Вы» in the new palette (2026-12-17, release 20261217-161618-e4358fb).**
+From the reader kit v130 (`#you`), with nothing taken away. The page opens on
+the reader's profile card (the author's cabinet strip under it for authors),
+then Библиотека (Нравится, Цитаты, Подписки, История), Каждый день (the
+calendar week, Письма, Угадай автора, Подарки за задания), Настройки and Ещё.
+Each setting opens a dialog: a bottom sheet on a phone, a card on a computer
+(focus kept inside; Escape closes the dialog, then the screen, then You).
+Where the old pieces went: handle, email, sign out and account deletion under
+Настройки > Аккаунт; the activity list became Нравится (covers) and История
+(Открытые and Комментарии, with search); saved lines are Цитаты; the author's
+cabinet, admin and the introduction are under Ещё. On a computer You is a page
+beside the side column, which stays usable and marks Вы (`navLive` on
+HomeSurfaceView). Inside the account panel the older colour tokens map onto
+the house ones (`app/you-v130.css`), so sign-in steps and the daily pages
+follow light and dark; kit pictures in `public/you`; old You styles removed.
+No migration.
+
 **«Ресурсы» on the author page (2026-12-17, release 20261217-113209-3e5ea80).**
 An author page whose визитка has links or materials shows «Ресурсы» beside
 «Подписаться» and «Книги», a link to `/@handle/card`; `get_boks_author_page`
