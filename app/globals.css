@@ -229,7 +229,9 @@ body {
 .browser-edge { display:none; }
 @media (pointer:coarse) {
   .browser-edge { display:block; position:fixed; left:0; right:0; z-index:10000; pointer-events:none; }
-  .browser-edge--top { top:0; height:max(6px,env(safe-area-inset-top)); background:#000; }
+  /* No black band at the top any more: the pages are light since the v130 redesign, and the band covered
+     the header (and the text under it on scroll). The browser tints its bar from the page itself. */
+  .browser-edge--top { display:none !important; }
   .browser-edge--bottom { bottom:0; height:max(6px,env(safe-area-inset-bottom)); background:var(--background); }
   /* A newly displayed surface also invalidates Safari's cached edge tint. */
   .browser-edge--dark { display:none; }
@@ -6560,6 +6562,10 @@ body:has(.poem, .cinema) .reader-dock {
    of the fixed controls under the cover (What to read, the tabs). */
 @media (min-width: 760px) {
   .cookie-notice { left: auto; right: 24px; bottom: 24px; margin: 0; width: 340px; }
+}
+/* A tablet still has the reader's bottom bar (below 1024 px): the notice stands above it, not over «Главная» and «Вы». */
+@media (min-width: 760px) and (max-width: 1023px) {
+  .cookie-notice { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 82px); }
 }
 @media (prefers-reduced-motion: reduce) { .cookie-notice, .cookie-notice.is-leaving { animation: none; } }
 /* A phone: one compact line above the tabs, clear of Read and What to read. */

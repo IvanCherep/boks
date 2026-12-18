@@ -520,6 +520,8 @@ export type FollowedAuthor = {
   authorUserId: string;
   authorName: string;
   authorHandle: string;
+  /** The name on the author's open page (`get_my_followed_authors` since 2026-12-19); null without one. */
+  name?: string | null;
   followedAt: string;
   published: number;
   /** An editorial page the team runs for a classic. */

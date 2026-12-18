@@ -16,7 +16,7 @@ import { AuthorLanding } from "@/components/boks/author-landing/author-landing";
 import { dropUnclaimedLandingFrame } from "@/components/boks/author-landing/early-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthorBokSubmission, AuthorProfile, BoksUserContext } from "@/components/boks/client-types";
-import { deleteMyBok, loadMyAuthorAccess, loadMySeriesAccess, type SeriesAccess, type AuthorAccess, loadBoksAuthor, loadBoksUserContext, loadMyDefaultAuthorName, restoreMyBok, withdrawMyBok } from "@/components/boks/supabase-browser-data";
+import { deleteMyBok, loadMyAuthorAccess, loadMySeriesAccess, type SeriesAccess, type AuthorAccess, loadAuthorPageIdentity, loadBoksAuthor, loadBoksUserContext, loadMyDefaultAuthorName, restoreMyBok, withdrawMyBok } from "@/components/boks/supabase-browser-data";
 import { unpublishSpaceWork } from "@/components/boks/author-spaces/data";
 import { AuthorPortraitPage } from "@/components/boks/author-portrait-page";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
@@ -95,6 +95,8 @@ export function AuthorCabinet() {
   const [busy, setBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [previewAuthor, setPreviewAuthor] = useState<AuthorProfile | null>(null);
+  // The open page's books and визитка, so «Книги» and «Ресурсы» stand in the preview as readers see them.
+  const [previewExtras, setPreviewExtras] = useState<{ books: number; card: boolean } | null>(null);
   // An invitation link's token (`#invite=<token>`), kept for this tab while
   // the person signs in, then forgotten (`invite.tsx`).
   const [inviteToken, setInviteToken] = useState<string | null>(null);
@@ -372,6 +374,9 @@ export function AuthorCabinet() {
     let active = true;
     loadBoksAuthor(profile.saved.handle)
       .then((answer) => active && setPreviewAuthor(answer))
+      .catch(() => undefined);
+    loadAuthorPageIdentity(profile.saved.handle)
+      .then((found) => active && setPreviewExtras({ books: typeof found?.books === "number" ? found.books : 0, card: found?.card === true }))
       .catch(() => undefined);
     return () => {
       active = false;
@@ -763,6 +768,9 @@ export function AuthorCabinet() {
           profileLink={typeof window === "undefined" ? "" : authorShareUrl(draft.handle, window.location.origin)}
           following={false}
           busy={false}
+          preview={{ label: profile.unsaved ? w.previewDraft : w.previewSaved }}
+          books={previewExtras?.books ?? 0}
+          card={previewExtras?.card ?? false}
           onToggleFollow={() => undefined}
           onOpenBok={async (id) => {
             const preview = await loadSpacePreview(null);
@@ -771,9 +779,6 @@ export function AuthorCabinet() {
           onClose={() => go("my-page")}
         />
         {reading && <WorkPreview item={reading} t={previewText} onClose={()=>setReading(null)} />}
-        <div className="au-preview-label" role="status">
-          {profile.unsaved ? w.previewDraft : w.previewSaved}
-        </div>
       </>
     );
   }

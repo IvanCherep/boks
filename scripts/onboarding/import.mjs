@@ -157,10 +157,15 @@ for (const file of [...files].filter((f) => f.endsWith(".webp") && existsSync(jo
 // syntax only: the scripts share globals across files, so their names stay).
 const scripts = [...html.matchAll(/<script src="([^"?]+)[^"]*"><\/script>/g)].map((m) => m[1]);
 const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"?]+)[^"]*">/g)].map((m) => m[1]);
-const js = [...scripts.map((f) => readFileSync(join(out, f), "utf8")), readFileSync(join(here, "open-cta.js"), "utf8")]
+let js = [...scripts.map((f) => readFileSync(join(out, f), "utf8")), readFileSync(join(here, "open-cta.js"), "utf8")]
   .map((text) => transformSync(text, { loader: "js", minifyWhitespace: true, minifySyntax: true, target: "es2019" }).code).join(";\n");
 const css = transformSync([...styles.map((f) => readFileSync(join(out, f), "utf8")), readFileSync(join(here, "overrides.css"), "utf8")].join("\n"), { loader: "css", minify: true }).code;
+// The house writes the name in lower case («boks»), as the wordmark does; the prototype's welcome says «Boks».
+const cased = (text) => text.split("Welcome to Boks").join("Welcome to boks")
+  .split("\\u043F\\u043E\\u0436\\u0430\\u043B\\u043E\\u0432\\u0430\\u0442\\u044C \\u0432 Boks").join("\\u043F\\u043E\\u0436\\u0430\\u043B\\u043E\\u0432\\u0430\\u0442\\u044C \\u0432 boks")
+  .split("пожаловать в Boks").join("пожаловать в boks");
 const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 10);
+js = cased(js);
 writeFileSync(join(out, "onboarding.bundle.js"), js);
 writeFileSync(join(out, "onboarding.bundle.css"), css);
 for (const f of [...scripts, ...styles]) rmSync(join(out, f), { force: true });

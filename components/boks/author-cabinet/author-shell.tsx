@@ -67,6 +67,18 @@ const Mark = () => (
   </svg>
 );
 
+/** A guest or a reader on a cabinet address: no cabinet frame, but the wordmark and the way back to reading. */
+function Bare({ children }: { children: ReactNode }) {
+  const t = useMessages(words);
+  return <>
+    <header className="au-bare">
+      <a className="au-bare__mark" href="/" aria-label={t.read}><Mark /></a>
+      <a className="au-bare__read" href="/">{t.read}</a>
+    </header>
+    {children}
+  </>;
+}
+
 /** Where on /author the address points: the design's `page()` (author-page.js). */
 function sectionOfHash(hash: string): CabinetSection {
   if (hash.startsWith("#my-page-kit/book/")) return "library";
@@ -118,7 +130,7 @@ export function AuthorShell({ section, signedIn, requireAuthor, children }: {
   useEffect(() => {
     if (bare && requireAuthor) window.location.replace("/author");
   }, [bare, requireAuthor]);
-  if (bare) return requireAuthor ? null : <>{children}</>;
+  if (bare) return requireAuthor ? null : <Bare>{children}</Bare>;
   // While it is still being read the frame stands, but asks for nothing.
   return <Frame section={section} known={author === true}>{children}</Frame>;
 }

@@ -5,7 +5,8 @@ import type React from "react";
 import { feedPath, homeSurfacePath } from "@/lib/boks/reader-address";
 import { defineMessages } from "@/lib/i18n/messages";
 import { useMessages } from "@/components/boks/ui-language";
-import { ReaderBookIcon, ReaderHomeIcon, ReaderSearchIcon, ReaderSidebarIcon, ReaderUserIcon } from "@/components/boks/reader/reader-icons";
+import { NavFeedIcon, NavHomeIcon, NavSearchIcon, NavYouIcon, ReaderSidebarIcon } from "@/components/boks/reader/reader-icons";
+import { SidebarMark } from "@/components/boks/home/brand-mark";
 import { ThemeButton } from "@/components/boks/home/theme-button";
 
 /**
@@ -93,16 +94,15 @@ export function ReaderNav({
   const full = variant === "full";
   const [expanded, toggle] = useSidebarExpanded(full);
   const items: { id: ReaderSection; href?: string; label: string; icon: React.ReactNode; go: () => void }[] = [
-    { id: "feed", href: feedPath, label: words.feed, icon: <ReaderBookIcon size={22} />, go: onFeed },
-    { id: "search", href: homeSurfacePath("search"), label: words.search, icon: <ReaderSearchIcon size={22} />, go: onSearch },
-    { id: "home", href: homeSurfacePath("home"), label: words.home, icon: <ReaderHomeIcon size={22} />, go: onHome },
-    { id: "you", label: words.you, icon: <ReaderUserIcon size={22} />, go: onYou },
+    { id: "feed", href: feedPath, label: words.feed, icon: <NavFeedIcon size={22} />, go: onFeed },
+    { id: "search", href: homeSurfacePath("search"), label: words.search, icon: <NavSearchIcon size={22} />, go: onSearch },
+    { id: "home", href: homeSurfacePath("home"), label: words.home, icon: <NavHomeIcon size={22} />, go: onHome },
+    { id: "you", label: words.you, icon: <NavYouIcon size={22} />, go: onYou },
   ];
   return (
     <div className={`bx-nav${full ? "" : " bx-nav--bar"} ${className}`} inert={inert || undefined}>
       {full && <a className="bx-nav__brand" href={homeSurfacePath("home")} aria-label={words.homeLink} onClick={(event) => inPage(event, onHome)}>
-        <span className="bx-nav__monogram" aria-hidden="true">b<i>.</i></span>
-        <span className="bx-nav__wordmark" aria-hidden="true">boks<i>.</i></span>
+        <SidebarMark />
       </a>}
       <nav className="bx-nav__tabs" aria-label={words.sections}>
         {items.map((item) => {

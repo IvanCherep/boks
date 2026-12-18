@@ -646,3 +646,42 @@
   .reader-invite .share-pair__row { grid-template-columns: 1fr; }
   .reader-invite__another { justify-self: stretch; justify-content: center; }
 }
+
+/*
+ * The profile form and the invitation to fill it in, as the kit's «Редактировать профиль» sheet
+ * (web/profile.js): the house paper and ink in both themes (home-v130.css tokens), serif title upright,
+ * dark «Сохранить». The page itself keeps its painted scene; only these sheets over it change.
+ */
+.reader-profile-editor-scrim, .reader-profile-invite-scrim { background: color-mix(in srgb, #000 42%, transparent); }
+.reader-profile-editor, .reader-profile-editor--welcome, .reader-profile-invite {
+  border: 0; background: var(--bx-panel); color: var(--bx-paper); box-shadow: 0 24px 70px #0005;
+  border-radius: calc(18px * var(--bx-corner)); corner-shape: squircle;
+}
+.reader-profile-editor__head h2, .reader-profile-invite h2 { font: 400 clamp(25px, 6vw, 30px)/1.12 var(--bx-serif); letter-spacing: -.02em; }
+.reader-profile-editor__close { border: 0; border-radius: 50%; background: var(--bx-raised); color: var(--bx-paper); }
+.reader-profile-editor__lead, .reader-profile-invite p { color: var(--bx-muted); }
+.reader-profile-form__avatars legend, .reader-profile-form__backgrounds legend, .reader-profile-form__field { color: var(--bx-paper); }
+.reader-profile-form__field em, .reader-profile-form__field small, .reader-profile-form__note,
+.reader-profile-form__locked::before, .reader-profile-form__author-name span, .reader-profile-form__author-name small { color: var(--bx-muted); }
+.reader-profile-form__field input, .reader-profile-form__field textarea { border: 1px solid var(--bx-line); background: var(--bx-ink); color: var(--bx-paper); }
+.reader-profile-form__field input::placeholder, .reader-profile-form__field textarea::placeholder { color: color-mix(in srgb, var(--bx-muted) 70%, transparent); }
+.reader-profile-form__field input:focus, .reader-profile-form__field textarea:focus { border-color: var(--bx-paper); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bx-paper) 12%, transparent); }
+.reader-profile-form__field [aria-invalid=true], .reader-profile-form__field small.is-over { border-color: var(--bx-gold); color: var(--bx-gold); }
+.reader-profile-form__error, .reader-profile-form__locked-note { color: var(--bx-gold); }
+.reader-profile-form__author-name { border: 1px solid var(--bx-line); background: var(--bx-ink); }
+.reader-profile-form__avatar .reader-avatar--small, .reader-profile-form__background { box-shadow: 0 0 0 1.5px var(--bx-line); }
+.reader-profile-form__avatar.is-selected .reader-avatar--small, .reader-profile-form__background.is-selected { box-shadow: 0 0 0 2px var(--bx-panel), 0 0 0 4px var(--bx-paper); }
+.reader-profile-form__avatar i, .reader-profile-form__background > i:not(.reader-profile-form__lock) { background: var(--bx-paper); color: var(--bx-panel); }
+.reader-profile-form__avatar.is-locked .reader-avatar--small { filter: grayscale(.85) brightness(.75); }
+.reader-profile-form__lock, .reader-profile-form__avatar .reader-profile-form__lock { color: #fff; }
+.reader-profile-form__save, .reader-profile-invite__go { border-radius: calc(12px * var(--bx-corner)); corner-shape: squircle; background: var(--bx-paper); color: var(--bx-ink); }
+.reader-profile-form__later, .reader-profile-invite__later { color: var(--bx-muted); }
+.reader-profile-form__avatar:focus-visible, .reader-profile-form__background:focus-visible,
+.reader-profile-form__save:focus-visible, .reader-profile-form__later:focus-visible, .reader-profile-invite button:focus-visible { outline-color: var(--bx-focus); }
+.reader-profile-invite__badge { background: var(--bx-gold); color: var(--bx-panel); }
+.reader-profile-invite__faces img { border-color: var(--bx-panel); box-shadow: none; }
+/* A phone: a sheet from the bottom, as in the kit. */
+@media (max-width: 560px) {
+  .reader-profile-editor-scrim { padding: 24px 0 0; place-items: end center; }
+  .reader-profile-editor { width: 100%; margin: auto 0 0; border-radius: calc(22px * var(--bx-corner)) calc(22px * var(--bx-corner)) 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+}

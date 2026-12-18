@@ -78,7 +78,8 @@
 .as-ribbon__art>*{position:absolute;pointer-events:none}
 .as-ribbon__body{left:0;right:calc(var(--band-height) * .92);top:50%;height:var(--band-height);transform:translateY(-50%);background:url("/share/curtain/stage/ribbon-body.webp") center / 100% 100% no-repeat}
 .as-ribbon__tip{right:0;top:calc(50% - var(--band-height) / 2);width:var(--band-height);height:calc(var(--band-height) * 1.125);background:url("/share/curtain/stage/ribbon-end.webp") center / 100% 100% no-repeat}
-.as-ribbon__word{left:clamp(14px,3.05vw,51px);top:50%;height:calc(var(--band-height) * .62);aspect-ratio:424 / 193;transform:translateY(-50%);opacity:var(--ribbon-ink,1);background:url("/share/curtain/stage/boks-ink.webp") center / contain no-repeat}
+/* The word stands clear of the puck: where the ribbon is short (a tablet), it moves left rather than slide under it. */
+.as-ribbon__word{left:max(6px,min(clamp(14px,3.05vw,51px),calc(var(--ribbon-full-width) - var(--band-height) * 2.43 - 4px)));top:50%;height:calc(var(--band-height) * .62);aspect-ratio:424 / 193;transform:translateY(-50%);opacity:var(--ribbon-ink,1);background:url("/share/curtain/stage/boks-ink.webp") center / contain no-repeat}
 .as-ribbon__puck{right:0;top:50%;width:calc(var(--band-height) * 1.04);aspect-ratio:1;transform:translate(1%,-49%);background:url("/share/curtain/stage/puck.webp") center / contain no-repeat;transition:filter .2s ease}
 @media(hover:hover){.as-ribbon:hover .as-ribbon__puck{filter:brightness(1.12)}}
 
@@ -161,3 +162,5 @@
 @media(max-width:700px) and (max-height:760px) and (orientation:portrait){.as-bottom:has(.ap-actions>:nth-child(3)) .as-to-works{display:none}}
 /* On tablets and phones held sideways the wider row reaches the middle: the hint moves to the right edge (a phone held upright stacks them anyway). */
 @media(max-width:1279px){.as-bottom:has(.ap-resources) .as-to-works{left:auto;right:0;transform:none}}
+/* In the cabinet's «Как видят читатели» the cabinet's own link colour must not reach the page's light buttons. */
+.ap .ap-actions a.ap-books{color:#1f1d19}

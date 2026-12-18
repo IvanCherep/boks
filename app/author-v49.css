@@ -66,7 +66,7 @@
 .ap-card__glow{position:absolute;z-index:-1;left:4%;bottom:-5px;width:92%;height:64%;object-fit:cover;opacity:.2;filter:blur(22px) saturate(.8);transform:translateY(12px);pointer-events:none;user-select:none;transition:opacity .5s}
 .ap-card__type{display:grid;place-items:center;width:100%;height:100%;font:italic 500 120px/1 var(--ap-serif);color:#e7c297;background:#9e3f2d}
 .ap-card__label{display:flex;flex-direction:column;padding:13px 2px 0}
-.ap-card__title{font:500 22px/1.05 var(--ap-serif);letter-spacing:-.035em;text-wrap:pretty;overflow-wrap:anywhere}
+.ap-card__title{font:500 22px/1.05 var(--ap-serif);letter-spacing:-.035em;text-wrap:pretty;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
 .ap-card__kind{display:block;margin-top:10px;font:italic 500 14px/1 var(--ap-serif);letter-spacing:.015em;color:#bfa77f}
 .ap-card:active .ap-card__window{transform:scale(.985)}
 .ap-card.is-current .ap-card__window{box-shadow:0 0 0 2px #e3cda6,0 16px 35px -25px #0009}
@@ -197,3 +197,16 @@
 .ap-kit .kit-styles{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .ap .ap-kit .kit-chip{min-height:38px;padding:0 16px;border-radius:19px;box-shadow:inset 0 0 0 1px #19252338;font-size:13px;color:var(--ap-ink)}
 .ap .ap-kit .kit-chip.is-on{background:#ffd60a;color:#1f2b31;box-shadow:none;font-weight:600}
+/* /@handle with no author: a plain notice on the page's own ground, with the way back and on. */
+.ap-missing{display:grid;place-items:center;padding:max(18px,env(safe-area-inset-top)) var(--ap-gutter) calc(24px + var(--ap-safe))}
+.ap-missing>.ap-back{position:absolute;top:max(14px,env(safe-area-inset-top));left:var(--ap-gutter);color:var(--ap-paper)}
+.ap-missing__body{max-width:520px;text-align:center}
+.ap-missing__body h1{margin:0 0 14px;font:400 clamp(38px,9vw,64px)/1 var(--ap-serif);letter-spacing:-.045em}
+.ap-missing__body p{margin:0 auto 26px;max-width:34ch;font-size:17px;line-height:1.45;color:#f3efe7c4}
+.ap-missing__body b{font-weight:600;color:var(--ap-paper);overflow-wrap:anywhere}
+.ap-missing__link{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;background:var(--ap-red);color:#fff;font:600 16px/1 var(--ap-sans);text-decoration:none}
+
+/* In the cabinet's «Как видят читатели» the buttons only show where they are: dimmed, as in the kit. */
+.ap--preview :is(.ap-follow,.ap-books){opacity:.55;cursor:default}
+/* On a phone the page's buttons sit at the bottom: the preview flag goes to the top, under the bar. */
+@media(max-width:700px){.ap-preview-flag{top:calc(env(safe-area-inset-top,0px) + 74px);bottom:auto}}

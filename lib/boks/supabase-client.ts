@@ -559,7 +559,8 @@ export function explainBoksMagicLinkError(error: unknown, context: MagicLinkErro
   }
 
   if (
-    normalized.includes("error sending magic link email") ||
+    // GoTrue says "Error sending confirmation email" for a new address, "… magic link email" for a known one.
+    normalized.includes("error sending") ||
     normalized.includes("email address not authorized") ||
     normalized.includes("smtp")
   ) {
@@ -587,7 +588,8 @@ export function explainBoksMagicLinkError(error: unknown, context: MagicLinkErro
     return "This sign-in link has expired or was already used. Request a new one - only the newest link works.";
   }
 
-  return message || "Could not send the boks email link.";
+  // Never the server's own words: they are English and technical («Error …», a status code).
+  return "Could not send the boks email link.";
 }
 
 export async function completePendingBoksMagicLinkProfile(termsVersion: string): Promise<BoksUserContext | null> {

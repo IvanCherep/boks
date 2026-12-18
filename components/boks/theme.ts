@@ -20,8 +20,14 @@ export type ResolvedTheme = "light" | "dark";
 export const themeStorageKey = "boks-theme";
 export const themePreferences: readonly ThemePreference[] = ["system", "light", "dark"];
 
-/** The upper native bar stays black; the lower edge follows the CSS theme. */
-export const browserStatusBarColor = "#000000";
+/**
+ * The browser's own bar takes the page's paper, as in the v130 design kit (theme.js): cream in the light
+ * theme, the dark ground in the dark one. It used to stay black for the all-dark reader, which left a
+ * black band above the light pages.
+ */
+export const browserStatusBarColors: Record<ResolvedTheme, string> = { light: "#fbf9f4", dark: "#191b18" };
+/** The colour the server writes before the theme is known; the boot script corrects it before paint. */
+export const browserStatusBarColor = browserStatusBarColors.light;
 
 type ThemeStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -73,7 +79,7 @@ export function applyTheme(preference: ThemePreference, prefersDark = systemPref
   const root = document.documentElement;
   root.dataset.theme = resolved;
   root.style.colorScheme = resolved;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", browserStatusBarColor);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", browserStatusBarColors[resolved]);
   return resolved;
 }
 
@@ -95,7 +101,7 @@ export function chooseTheme(preference: ThemePreference): ResolvedTheme {
  */
 export const themeBootScript = `(function () {
   var key = ${JSON.stringify(themeStorageKey)};
-  var statusColor = ${JSON.stringify(browserStatusBarColor)};
+  var statusColors = ${JSON.stringify(browserStatusBarColors)};
   var root = document.documentElement;
   var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function preference() {
@@ -112,7 +118,7 @@ export const themeBootScript = `(function () {
     root.dataset.theme = theme;
     root.style.colorScheme = theme;
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", statusColor);
+    if (meta) meta.setAttribute("content", statusColors[theme]);
   }
   apply();
   if (media) {

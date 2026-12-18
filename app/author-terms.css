@@ -46,7 +46,10 @@
 .aterm .aterm-meta span { overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
 
 .aterm-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 6px 0 76px; padding: 0; list-style: none; }
-.aterm-card { display: grid; gap: 8px; height: 100%; padding: 22px 24px; border: 1px solid var(--legal-line); border-radius: 4px 18px 4px 4px; background: color-mix(in srgb, #fff 45%, transparent); text-decoration: none; transition: border-color 160ms ease, transform 160ms ease; }
+/* A card fills its cell beside its neighbour; the «Прежние редакции» line stays under it, inside the cell
+   (height: 100% pushed it out over the next card). The paper follows the theme (white washed grey in dark). */
+.aterm-cards > li { display: flex; flex-direction: column; }
+.aterm-card { flex: 1; display: grid; align-content: start; gap: 8px; padding: 22px 24px; border: 1px solid var(--legal-line); border-radius: 4px 18px 4px 4px; background: color-mix(in srgb, var(--legal-paper) 70%, var(--legal-ink) 3%); text-decoration: none; transition: border-color 160ms ease, transform 160ms ease; }
 .aterm-card:hover { border-color: var(--legal-accent); transform: translateY(-1px); }
 .aterm-card strong { font: 400 26px/1.15 var(--legal-serif); letter-spacing: -0.02em; }
 .aterm-card__kind { color: var(--legal-accent); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }

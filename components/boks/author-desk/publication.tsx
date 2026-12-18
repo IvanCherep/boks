@@ -16,7 +16,7 @@ const words = defineMessages({
   removeFailed:"Couldn’t delete the message. Try again.", download:"Download photo", attachment:"Profile photo for the editors",
   readError:"Couldn’t update read receipts.",
   editors:"Boks editorial team", general:"General chat", short:"Chat", discussion:"Bok discussion", back:"Back to general chat", close:"Close",
-  open:"Open bok", pick:"Discuss a bok", find:"Search by title", missing:"No boks found", untitled:"Untitled",
+  open:"Open bok", emptyChat:"Write to the editors: a question about the cabinet, the page or a recording. We answer here.", pick:"Discuss a bok", find:"Search by title", missing:"No boks found", untitled:"Untitled",
   placeholder:"Message the editors", reply:"Write a reply", send:"Send", you:"You", received:"Editors",
   today:"Today", more:(n:number)=>n+(n===1?" message":" messages"), unavailable:"This discussion is read-only.", closed:"The chat with the editors opens together with your author page.",
   fail:"Message not sent. Please try again.", tooLong:"Shorten your message to 2,000 characters.",
@@ -26,7 +26,7 @@ const words = defineMessages({
   removeFailed:"Не удалось удалить сообщение. Попробуйте ещё раз.", download:"Скачать фото", attachment:"Фото для редакции",
   readError:"Не удалось обновить статус сообщений.",
   editors:"Редакция Boks", general:"Общий чат", short:"Чат", discussion:"Обсуждение бока", back:"В общий чат", close:"Закрыть",
-  open:"Открыть бок", pick:"Обсудить бок", find:"Поиск по названию", missing:"Таких боков нет", untitled:"Без названия",
+  open:"Открыть бок", emptyChat:"Напишите редакции: вопрос о кабинете, странице или записи. Ответим здесь же.", pick:"Обсудить бок", find:"Поиск по названию", missing:"Таких боков нет", untitled:"Без названия",
   placeholder:"Напишите редакции", reply:"Сообщение по боку", send:"Отправить", you:"Вы", received:"Редакция",
   today:"Сегодня", more:(n:number)=>n+" "+plural("ru",n,{one:"сообщение",few:"сообщения",many:"сообщений",other:"сообщения"}),
   unavailable:"Эта ветка доступна только для чтения.", closed:"Чат с редакцией откроется вместе с вашей страницей автора.", fail:"Сообщение не отправлено. Попробуйте ещё раз.",
@@ -312,7 +312,7 @@ export function EditorialChat({page, initialBok, request=false, onClose, onChang
               inbox.topics.size>0?<button type="button" className="ed-start" onClick={pick}>
                 <span className="ed-stack" aria-hidden>{covers.length?covers.map(({book})=><Cover book={book} key={book.id}/>):<BookOpen/>}</span>
                 <span>{t.pick}<ChevronRight aria-hidden/></span>
-              </button>:<MessageCircle aria-hidden/>}
+              </button>:<><MessageCircle aria-hidden/><p className="ed-empty__note">{t.emptyChat}</p></>}
           </div>}
       </div>
       {!picker && (readOnly?<p className="ed-none">{closed?t.closed:t.unavailable}</p>:

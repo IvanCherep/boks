@@ -4,7 +4,7 @@ import { defineMessages, plural } from "@/lib/i18n/messages";
 export const readerProfileMessages = defineMessages(
   {
     // The page
-    yourProfile: "Reader's cabinet",
+    yourProfile: "My profile",
     readerProfile: "Reader",
     back: "Back",
     edit: "Edit",
@@ -82,12 +82,13 @@ export const readerProfileMessages = defineMessages(
     giftsReady: "A gift is waiting for you!",
     giftsForQuests: (count: number) => `Gifts for quests · ${count}`,
     profileCardInvite: "Fill in your name and city: they sign your comments.",
+    profileCardInviteAuthor: "Add your city: your name comes from your author page.",
     newBadge: "new",
     openProfileOf: (name: string) => `Open ${name}'s page`,
   },
   {
     ru: {
-      yourProfile: "Кабинет читателя",
+      yourProfile: "Мой профиль",
       readerProfile: "Читатель",
       back: "Назад",
       edit: "Изменить",
@@ -163,6 +164,7 @@ export const readerProfileMessages = defineMessages(
       giftsReady: "Вас ждёт подарок!",
       giftsForQuests: (count: number) => `Подарки за задания · ${count}`,
       profileCardInvite: "Укажите имя, фамилию и город: ими подписываются комментарии.",
+      profileCardInviteAuthor: "Укажите город: имя возьмём с вашей авторской страницы.",
       newBadge: "новое",
       openProfileOf: (name: string) => `Открыть страницу: ${name}`,
     },

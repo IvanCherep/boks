@@ -199,3 +199,5 @@
   #manuscript .ed-page {height:calc(100dvh - 126px - env(safe-area-inset-bottom,0px))}
   #manuscript .ed-page .ed-bottom {padding:9px 0 14px}
 }
+
+#manuscript .ed-empty__note {max-width:32ch;margin:0;color:var(--muted);font:400 15px/1.45 var(--sans);text-wrap:pretty}

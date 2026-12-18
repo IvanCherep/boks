@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
-import { BoksLogo } from "@/components/boks/reader/boks-logo";
+import { Wordmark } from "@/components/boks/home/brand-mark";
 import { useAuthorName } from "@/components/boks/author-name";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { loadFollowedAuthors, searchBoks, searchBoksAuthors, type BokSearchResult } from "@/components/boks/supabase-browser-data";
 import { getBokArtwork } from "@/components/boks/reader/bok-artwork";
 import { coverVariant } from "@/lib/boks/cover-variant";
 import { authorPath, homeSurfacePath, type HomeSurface } from "@/lib/boks/reader-address";
-import { ReaderBookIcon, ReaderChevronIcon, ReaderCloseIcon, ReaderPlayIcon, ReaderSearchIcon } from "@/components/boks/reader/reader-icons";
+import { ReaderBookIcon, ReaderChevronIcon, ReaderChevronLeftIcon, ReaderCloseIcon, ReaderPlayIcon, ReaderSearchIcon } from "@/components/boks/reader/reader-icons";
 import { SeriesLanguageSheet, useSeriesShelf } from "@/components/boks/series/series-view";
 import type { SeriesCollection, SeriesPiece } from "@/components/boks/series/series-catalogue";
 import { authorSearchTargetKey, type AuthorSearchResult } from "@/components/boks/author-search/author-search-controller";
@@ -242,7 +242,7 @@ function HomePage({ context, onLanguages }: { context: SurfaceContext; onLanguag
   return (
     <div className="bx-home">
       <div className="bx-home__brand">
-        <span className="bx-home__mark" aria-hidden="true"><BoksLogo /></span>
+        <span className="bx-home__mark" aria-hidden="true"><Wordmark /></span>
         <ThemeButton variant="icon" />
       </div>
       <h1 className="sr-only">{words.homeTitle}</h1>
@@ -321,6 +321,7 @@ function PremieresPage({ context }: { context: SurfaceContext }) {
   return (
     <div className="bx-page">
       <header className="bx-page__deck">
+        <BackHome context={context} />
         <h1>{words.premieres}</h1>
         <p>{words.premieresLead}</p>
       </header>
@@ -348,6 +349,7 @@ function AuthorsPage({ context }: { context: SurfaceContext }) {
   return (
     <div className="bx-page">
       <header className="bx-page__deck">
+        <BackHome context={context} />
         <h1>{words.authorsTitle}</h1>
         <p>{words.authorsLead}</p>
       </header>
@@ -366,6 +368,14 @@ function AuthorsPage({ context }: { context: SurfaceContext }) {
   );
 }
 
+/** «‹ Главная» above a page's title, as in the design: the way back without the bar. */
+function BackHome({ context }: { context: SurfaceContext }) {
+  const words = useHomeWords();
+  return <a className="bx-back" href={homeSurfacePath("home")} onClick={(event) => inPageClick(event, () => context.onNavigate("home"))}>
+    <ReaderChevronLeftIcon size={19} />{words.backHome}
+  </a>;
+}
+
 /** The classic poets, portraits as on «Авторы»; their landing («Говорят поэты») tells about the recordings. */
 function ClassicsPage({ context }: { context: SurfaceContext }) {
   const words = useHomeWords();
@@ -373,6 +383,7 @@ function ClassicsPage({ context }: { context: SurfaceContext }) {
   return (
     <div className="bx-page">
       <header className="bx-page__deck">
+        <BackHome context={context} />
         <h1>{words.classics}</h1>
         <p>{words.classicsLead} <a className="bx-page__more" href={classicsLanding}>{words.aboutRecordings}<ReaderChevronIcon size={16} /></a></p>
       </header>
@@ -428,6 +439,17 @@ function useSearch(query: string) {
   return state;
 }
 
+/** The query's words marked in a result, as in the design (search.js `highlight`); ё and е match. */
+function Marked({ text, terms }: { text: string; terms: string }) {
+  const words = terms.split(" ").filter((word) => word.length > 1)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[ёе]/gi, "[её]"));
+  if (!words.length) return <>{text}</>;
+  const parts = text.split(new RegExp(`(${words.join("|")})`, "giu"));
+  return <>{parts.map((part, index) => index % 2 ? <mark key={index}>{part}</mark> : part)}</>;
+}
+
+type SearchKind = "all" | "authors" | "boks";
+
 /**
  * The query stays while the tab lives: a reader who opens a result and comes
  * back finds the same results. Set only in the browser, on typing.
@@ -438,6 +460,7 @@ function SearchPage({ context }: { context: SurfaceContext }) {
   const words = useHomeWords();
   const authorName = useAuthorName();
   const [query, setQueryState] = useState(rememberedQuery);
+  const [kind, setKind] = useState<SearchKind>("all");
   const setQuery = (value: string) => { rememberedQuery = value; setQueryState(value); };
   const input = useRef<HTMLInputElement>(null);
   const state = useSearch(query);
@@ -446,7 +469,7 @@ function SearchPage({ context }: { context: SurfaceContext }) {
   const recommended = useMemo(() => context.newest.filter((piece) => !context.heard.has(piece.storyId)).slice(0, 12), [context.newest, context.heard]);
   const latestCover = context.newest[0]?.cover;
   const firstAuthor = context.sections.authors.find((section) => section.collection.author?.photo)?.collection.author;
-  const firstClassic = (context.sections.groups.get(classicsGroup) ?? []).find((section) => section.collection.author?.photo)?.collection.author;
+  const classicCover = (context.sections.groups.get(classicsGroup) ?? []).flatMap((section) => section.pieces)[0]?.cover;
 
   // The field is ready to type in when the page opens, except on a touch
   // screen, where the keyboard would cover the page before it is seen.
@@ -464,7 +487,7 @@ function SearchPage({ context }: { context: SurfaceContext }) {
   const searching = state.status === "searching" || (state.status === "done" && state.query !== searchTerms(query));
   return (
     <div className="bx-page bx-search">
-      <h1 className="sr-only">{words.searchTitle}</h1>
+      <h1 className="bx-search__title">{words.searchTitle}</h1>
       <form className="bx-search__field" role="search" onSubmit={(event) => { event.preventDefault(); input.current?.blur(); }}>
         <ReaderSearchIcon size={22} aria-hidden="true" />
         <input
@@ -482,26 +505,37 @@ function SearchPage({ context }: { context: SurfaceContext }) {
           aria-label={words.searchLabel}
           onChange={(event) => setQuery(event.target.value)}
         />
-        {query && <button type="button" className="bx-icon-button" aria-label={words.clear} onClick={() => { setQuery(""); input.current?.focus(); }}><ReaderCloseIcon size={20} /></button>}
+        {query && <button type="button" className="bx-search__clear" aria-label={words.clear} onClick={() => { setQuery(""); input.current?.focus(); }}><span><ReaderCloseIcon size={15} /></span></button>}
+        {/* Once there is a query: all results, or only authors, or only boks (the design's «Все типы»). */}
+        {state.status !== "idle" && <label className="bx-search__kind">
+          <span className="sr-only">{words.searchKind}</span>
+          <select value={kind} onChange={(event) => setKind(event.target.value as SearchKind)}>
+            <option value="all">{words.kindAll}</option>
+            <option value="authors">{words.authorsFound}</option>
+            <option value="boks">{words.boksFound}</option>
+          </select>
+          <ReaderChevronIcon size={15} aria-hidden="true" />
+        </label>}
       </form>
 
       {state.status === "idle" && (
         <>
+          {/* The design's coloured tiles: a red one for premieres, green for authors, brown for the classics. */}
           <div className="bx-browse" role="group" aria-label={words.browse}>
-            <a href={homeSurfacePath("premieres")} onClick={(event) => inPageClick(event, () => context.onNavigate("premieres"))}>
-              <span><strong>{words.premieresCard}</strong><small>{words.premieresCardHint}</small></span>
+            <a className="bx-browse__tile bx-browse__tile--premieres" href={homeSurfacePath("premieres")} aria-label={`${words.premieresCard}. ${words.premieresCardHint}`} onClick={(event) => inPageClick(event, () => context.onNavigate("premieres"))}>
+              <span>{words.premieresCard}</span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {latestCover && <img src={coverVariant(latestCover, "t")} alt="" decoding="async" />}
             </a>
-            <a href={homeSurfacePath("authors")} onClick={(event) => inPageClick(event, () => context.onNavigate("authors"))}>
-              <span><strong>{words.authorsCard}</strong><small>{words.authorsCardHint}</small></span>
+            <a className="bx-browse__tile bx-browse__tile--authors" href={homeSurfacePath("authors")} aria-label={`${words.authorsCard}. ${words.authorsCardHint}`} onClick={(event) => inPageClick(event, () => context.onNavigate("authors"))}>
+              <span>{words.authorsCard}</span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {firstAuthor?.photo && <img className="bx-browse__portrait" src={firstAuthor.photo} alt="" decoding="async" />}
+              {firstAuthor?.photo && <img src={firstAuthor.photo} alt="" decoding="async" />}
             </a>
-            <a href={homeSurfacePath("classics")} onClick={(event) => inPageClick(event, () => context.onNavigate("classics"))}>
-              <span><strong>{words.classicsCard}</strong><small>{words.classicsCardHint}</small></span>
+            <a className="bx-browse__tile bx-browse__tile--classics" href={homeSurfacePath("classics")} aria-label={`${words.classicsCard}. ${words.classicsCardHint}`} onClick={(event) => inPageClick(event, () => context.onNavigate("classics"))}>
+              <span>{words.classicsCard}</span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {firstClassic?.photo && <img className="bx-browse__portrait" src={firstClassic.photo} alt="" decoding="async" />}
+              {classicCover && <img src={coverVariant(classicCover, "t")} alt="" decoding="async" />}
             </a>
           </div>
           {recommended.length > 0 && (
@@ -517,8 +551,8 @@ function SearchPage({ context }: { context: SurfaceContext }) {
         {state.status === "done" && (
           <div className={searching ? "bx-search__results is-stale" : "bx-search__results"}>
             {state.failed && <p className="bx-muted bx-search__note" role="alert">{words.searchFailed}</p>}
-            {!state.failed && state.authors.length === 0 && state.boks.length === 0 && <p className="bx-muted bx-search__note">{words.nothingFound}</p>}
-            {state.authors.length > 0 && (
+            {!state.failed && (kind === "boks" || state.authors.length === 0) && (kind === "authors" || state.boks.length === 0) && <p className="bx-muted bx-search__note">{words.nothingFound}</p>}
+            {kind !== "boks" && state.authors.length > 0 && (
               <section className="bx-search__section">
                 <h2>{words.authorsFound}</h2>
                 <div className="bx-search__list">
@@ -533,14 +567,14 @@ function SearchPage({ context }: { context: SurfaceContext }) {
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           {author.avatarUrl ? <img src={author.avatarUrl} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>}
                         </span>
-                        <span className="bx-search__copy"><strong>{name}</strong><small>@{handle}</small></span>
+                        <span className="bx-search__copy"><strong><Marked text={name} terms={state.query} /></strong><small>@<Marked text={handle} terms={state.query} /></small></span>
                       </a>
                     );
                   })}
                 </div>
               </section>
             )}
-            {state.boks.length > 0 && (
+            {kind !== "authors" && state.boks.length > 0 && (
               <section className="bx-search__section">
                 <h2>{words.boksFound}</h2>
                 <div className="bx-search__list">
@@ -554,8 +588,8 @@ function SearchPage({ context }: { context: SurfaceContext }) {
                           {art ? <img src={art} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">{bok.title.trim().charAt(0).toUpperCase()}</span>}
                         </span>
                         <span className="bx-search__copy">
-                          <strong>{bok.line ?? bok.title}</strong>
-                          <small>{bok.line ? `${authorName(bok.authorName)} · ${bok.title}` : authorName(bok.authorName)}{piece ? ` · Series ${clockLabel(piece.durationSeconds)}` : ""}</small>
+                          <strong className={bok.line ? "bx-search__line" : undefined}><Marked text={bok.line ?? bok.title} terms={state.query} /></strong>
+                          <small>{bok.line ? `${authorName(bok.authorName)} · ${bok.title}` : <Marked text={authorName(bok.authorName)} terms={state.query} />}{piece && piece.durationSeconds > 0 ? ` · Series ${clockLabel(piece.durationSeconds)}` : ""}</small>
                         </span>
                         <ReaderChevronIcon size={18} aria-hidden="true" />
                       </button>

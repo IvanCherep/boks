@@ -4,7 +4,7 @@ import {
   readThemePreference,
   resolveTheme,
   themeBootScript,
-  browserStatusBarColor,
+  browserStatusBarColors,
   themeStorageKey,
   writeThemePreference,
   applyTheme,
@@ -24,23 +24,23 @@ describe("visible surface behind mobile browser chrome", () => {
     return { root, meta };
   }
 
-  it("keeps the status bar black while the interface changes theme", () => {
+  it("tints the browser bar with the page's paper as the interface changes theme", () => {
     const { root, meta } = page();
     applyTheme("dark", false);
-    expect(meta.content).toBe(browserStatusBarColor);
+    expect(meta.content).toBe(browserStatusBarColors.dark);
     expect(root.dataset.theme).toBe("dark");
     expect(root.style.colorScheme).toBe("dark");
     applyTheme("light", true);
-    expect(meta.content).toBe(browserStatusBarColor);
+    expect(meta.content).toBe(browserStatusBarColors.light);
     expect(root.dataset.theme).toBe("light");
     expect(root.style.colorScheme).toBe("light");
   });
 
-  it("keeps the status bar black when following either system theme", () => {
+  it("tints the browser bar for either system theme", () => {
     const { root, meta } = page();
     for (const dark of [true, false]) {
       applyTheme("system", dark);
-      expect(meta.content).toBe(browserStatusBarColor);
+      expect(meta.content).toBe(browserStatusBarColors[dark ? "dark" : "light"]);
       expect(root.dataset.theme).toBe(dark ? "dark" : "light");
     }
   });
@@ -108,8 +108,8 @@ describe("theme preference", () => {
 
 describe("themeBootScript", () => {
   it("applies a stored choice before the app loads", () => {
-    expect(bootWith("dark", false)).toEqual({ theme: "dark", colorScheme: "dark", meta: browserStatusBarColor });
-    expect(bootWith("light", true)).toEqual({ theme: "light", colorScheme: "light", meta: browserStatusBarColor });
+    expect(bootWith("dark", false)).toEqual({ theme: "dark", colorScheme: "dark", meta: browserStatusBarColors.dark });
+    expect(bootWith("light", true)).toEqual({ theme: "light", colorScheme: "light", meta: browserStatusBarColors.light });
   });
 
   it("follows the system when nothing is stored, as the app does", () => {

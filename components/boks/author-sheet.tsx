@@ -3,7 +3,7 @@
 import { authorShareUrl } from "@/lib/boks/share-link";
 import { useEffect, useRef, useState } from "react";
 import type { AuthorProfile } from "@/components/boks/client-types";
-import { loadAuthorPageIdentity, loadBoksAuthor, setAuthorFollow } from "@/components/boks/supabase-browser-data";
+import { loadAuthorPageIdentity, loadBoksAuthor, loadBoksUserContext, setAuthorFollow } from "@/components/boks/supabase-browser-data";
 import type { AuthorPageIdentity } from "@/components/boks/client-types";
 import { haptic } from "@/components/boks/reader-haptics";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
@@ -72,6 +72,8 @@ export function AuthorSheet({
   // Why the page has no boks to show: still loading, unavailable, or a failed follow.
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  // Both lookups answered with nothing: no such author (a typo in /@handle), not a page to dress up.
+  const [missing, setMissing] = useState({ author: false, page: false });
   const profileLink = typeof window === "undefined" ? "" : authorShareUrl(handle, window.location.origin);
 
   // Keyed by handle in the parent, so a different author mounts a fresh sheet
@@ -96,6 +98,7 @@ export function AuthorSheet({
       .then((shown) => {
         if (cancelled) return;
         setAuthor(shown);
+        setMissing((current) => ({ ...current, author: !shown }));
         setStatus(shown ? "" : currentUiLanguage() === "ru" ? "Этот автор недоступен." : "This author is not available.");
       })
       .catch((error) => {
@@ -111,7 +114,7 @@ export function AuthorSheet({
   useEffect(() => {
     let cancelled = false;
     loadAuthorPageIdentity(handle.replace(/^@+/, ""))
-      .then((identity) => !cancelled && setPage(identity))
+      .then((identity) => { if (cancelled) return; setPage(identity); setMissing((current) => ({ ...current, page: !identity })); })
       .catch(() => undefined);
     return () => {
       cancelled = true;
@@ -192,6 +195,8 @@ export function AuthorSheet({
     ? { handle: bareHandle, name, photo: stagePhoto ?? pagePhoto, thumb: pageThumb ?? stagePhoto, focus: "50% 50%" }
     : { handle: bareHandle, name, photo: portrait?.photo, thumb: portrait?.thumb, focus: portrait?.focus };
 
+  if (missing.author && missing.page) return <MissingAuthor handle={bareHandle} onClose={onClose} />;
+
   return (
     <AuthorPortraitPage
       identity={identity}
@@ -210,5 +215,45 @@ export function AuthorSheet({
       books={!writerView && typeof page?.books === "number" ? page.books : 0}
       card={!writerView && page?.card === true}
     />
+  );
+}
+
+/**
+ * /@handle with no open page behind it (a typo, or a page not opened yet): say so and offer the way on,
+ * instead of an empty stage with «Подписаться». Its own author, whose page is still closed, is sent to the
+ * cabinet's preview of it.
+ */
+function MissingAuthor({ handle, onClose }: { handle: string; onClose: () => void }) {
+  const { t } = useReaderPreferences();
+  const [own, setOwn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    loadBoksUserContext()
+      .then((user) => { if (live && user && !user.isAnonymous && user.handle?.replace(/^@+/, "").toLowerCase() === handle.toLowerCase()) setOwn(true); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [handle]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="ap ap-missing" role="dialog" aria-modal="true" aria-labelledby="ap-missing-title">
+      <button type="button" className="ap-icon ap-back" onClick={onClose} aria-label={t("Back", "Назад")}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5m6-6-6 6 6 6" /></svg>
+      </button>
+      <div className="ap-missing__body">
+        {own ? <>
+          <h1 id="ap-missing-title">{t("Your page is not open yet", "Ваша страница ещё закрыта")}</h1>
+          <p>{t("Readers will see it at", "Читатели увидят её по адресу")} <b translate="no">@{handle}</b>{t(" once it opens. Until then, see it in the cabinet.", ", когда она откроется. А пока посмотрите её в кабинете.")}</p>
+          <a className="ap-missing__link" href="/author#profile-preview">{t("See my page", "Посмотреть страницу")}</a>
+        </> : <>
+          <h1 id="ap-missing-title">{t("Page not found", "Страница не найдена")}</h1>
+          <p>{t("There is no open page at", "На boks нет открытой страницы с адресом")} <b translate="no">@{handle}</b>{t(". It may not be open yet, or the address has a typo.", ". Возможно, она ещё не открыта или в адресе опечатка.")}</p>
+          <a className="ap-missing__link" href="/authors">{t("All authors", "Все авторы")}</a>
+        </>}
+      </div>
+    </div>
   );
 }

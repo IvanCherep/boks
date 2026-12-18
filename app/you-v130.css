@@ -167,7 +167,8 @@ button.you-hero:active { filter: brightness(.97); }
 .you-daily .you-daily-row__icon svg { width: 25px; height: 25px; color: inherit; }
 .you-daily-row__gifts { display: flex; flex: none; padding-left: 8px; }
 .you-daily-row__gifts img { width: 26px; height: 26px; margin-left: -8px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--bx-ink); }
-@media (hover: hover) { .you-daily button:hover :is(.you-daily__title, span:first-of-type), .you-daily button:hover svg { color: var(--bx-gold); } }
+/* Only the row's own title turns gold: a badge inside it keeps its colours (it is gold itself). */
+@media (hover: hover) { .you-daily button:hover > :is(.you-daily__title, span:first-of-type), .you-daily button:hover > svg, .you-daily button:hover .you-daily__title > svg { color: var(--bx-gold); } }
 @media (max-width: 740px) {
   .you-daily { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .you-week { padding: 16px 0; }
@@ -213,7 +214,9 @@ button.you-hero:active { filter: brightness(.97); }
 }
 .you-lead { max-width: 60ch; margin: 0 0 20px; color: var(--bx-muted); font-size: 15px; line-height: 1.5; }
 .you-empty p { max-width: 45ch; margin: 0 0 18px; font: 400 clamp(20px, 2.4vw, 24px)/1.35 var(--bx-serif); letter-spacing: -.02em; }
-.you-overlay .you-empty [data-slot=button] { min-height: 46px; gap: 8px; padding: 11px 18px; border-radius: calc(9px * var(--bx-corner)); font: 550 16px/1.3 system-ui, sans-serif; }
+.you-overlay .you-empty .you-empty__go { display: inline-flex; align-items: center; background: var(--bx-paper); color: var(--bx-ink); text-decoration: none; }
+.you-overlay .you-empty .you-empty__go svg { width: 18px; height: 18px; }
+.you-overlay .you-empty :is([data-slot=button], .you-empty__go) { min-height: 46px; gap: 8px; padding: 11px 18px; border-radius: calc(9px * var(--bx-corner)); font: 550 16px/1.3 system-ui, sans-serif; }
 
 .you-activity-head { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
 .you-activity-head .you-title { margin-bottom: 0; }
@@ -392,3 +395,49 @@ button.you-hero:active { filter: brightness(.97); }
 }
 .auth-overlay.social-overlay :is(.auth-signin-art > i, .auth-mail-art > span, .auth-offline-art > i) { color: var(--bx-vermilion); }
 .auth-overlay.social-overlay .you-restriction > svg { color: var(--bx-gold); }
+
+/*
+ * «Подарки за задания» inside You: the kit's light page (web/profile.js gifts), not the profile's dark glass.
+ * The quests keep their markup (reader-quests.tsx); only the colours follow the house tokens, light and dark.
+ * The page title already names it, so the bar «Подарки за задания» keeps only its count.
+ */
+.you-subpage .reader-quests { width: 100%; margin-top: 8px; gap: 0; }
+.you-subpage .reader-quests__head { padding: 0 0 12px; border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 1px solid var(--bx-line); }
+.you-subpage .reader-quests__head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.you-subpage .reader-quests__head span { margin-left: auto; color: var(--bx-gold); font: 600 14px/1.3 system-ui, sans-serif; }
+.you-subpage .reader-quests__failure { color: var(--bx-gold); }
+.you-subpage :is(.reader-quest, .reader-ladder) {
+  padding: 20px 0; border: 0; border-bottom: 1px solid var(--bx-line); border-radius: 0;
+  background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.you-subpage .reader-quest--ready { box-shadow: none; }
+.you-subpage .reader-quest--ready::before { display: none; }
+.you-subpage :is(.reader-quest__body h3, .reader-ladder__head h3) { color: var(--bx-paper); font-weight: 400; font-size: 25px; letter-spacing: -.01em; }
+.you-subpage .reader-quest__task, .you-subpage .reader-ladder__now { color: var(--bx-muted); }
+.you-subpage .reader-quest__goals li { color: var(--bx-paper); font-size: 14.5px; }
+.you-subpage .reader-quest__goals li > svg { color: var(--bx-muted); }
+.you-subpage .reader-quest__goals li.is-done > svg, .you-subpage .reader-ladder__now svg { color: var(--bx-gold); }
+.you-subpage .reader-quest__pips i { background: var(--bx-raised); }
+.you-subpage .reader-quest__pips i.is-on { background: var(--bx-gold); box-shadow: none; }
+.you-subpage .reader-quest__count { color: var(--bx-paper); }
+.you-subpage .reader-quest__left, .you-subpage .reader-quest__share p, .you-subpage .reader-ladder__stop small { color: var(--bx-muted); }
+.you-subpage .reader-quest__got, .you-subpage .reader-ladder__mark.is-got { background: var(--bx-gold); color: var(--bx-ink); box-shadow: 0 0 0 3px var(--bx-ink); }
+.you-subpage .reader-quest__prize img, .you-subpage .reader-ladder__prize img { box-shadow: 0 0 0 3px var(--bx-ink), 0 0 0 4px var(--bx-line); }
+.you-subpage .reader-ladder__stop--claimed .reader-ladder__prize img { box-shadow: 0 0 0 3px var(--bx-ink), 0 0 0 5px var(--bx-gold); }
+.you-subpage .reader-ladder__mark { background: var(--bx-raised); color: var(--bx-paper); box-shadow: 0 0 0 3px var(--bx-ink); }
+.you-subpage .reader-ladder__track { background: var(--bx-raised); }
+.you-subpage .reader-ladder__track span { background: var(--bx-gold); box-shadow: none; }
+.you-subpage .reader-ladder__stop strong { color: var(--bx-paper); }
+.you-subpage :is(.reader-ladder__stop--ready, .reader-ladder__stop--claimed) strong, .you-subpage .reader-quest__wearing, .you-subpage .reader-ladder__now em { color: var(--bx-gold); }
+.you-subpage .reader-ladder__now { background: var(--bx-raised); }
+.you-subpage .reader-quest__claim { background: var(--bx-gold); color: var(--bx-ink); box-shadow: none; }
+.you-subpage .reader-quest__claim::after { display: none; }
+.you-subpage :is(.reader-quest__wear, .reader-quest__share-open) { background: var(--bx-raised); color: var(--bx-paper); border: 0; }
+.you-subpage :is(.reader-quest__claim, .reader-quest__wear, .reader-quest__share-open):focus-visible { outline-color: var(--bx-focus); }
+/* As in the kit, the prize stays beside its name on a phone too. */
+@media (max-width: 520px) {
+  .you-subpage .reader-quest:not(.reader-ladder) { grid-template-columns: 72px 1fr; justify-items: stretch; text-align: left; padding: 18px 0; gap: 14px; }
+  .you-subpage .reader-quest:not(.reader-ladder) .reader-quest__prize { width: 72px; height: 72px; }
+  .you-subpage .reader-quest__goals { grid-column: 1 / -1; }
+}
+.you-subpage .reader-quest__goal-label { white-space: normal; overflow: visible; }

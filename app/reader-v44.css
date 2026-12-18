@@ -294,3 +294,6 @@ html, body { background-color:var(--background); }
   .reader-v44 .reader-actions > .reader-previous:disabled { opacity:.3; }
   .reader-v44 .story-copy { font-size:calc(21px * var(--reader-text-scale,1)); }
 }
+/* The seasonal ornament stands after the wordmark in the reader's top bar, sized to it: at 27 px the fixed
+   28 px ornament covered the «s» (phone, tablet, the cover beside the side column). */
+.reader-v44 .reader-topbar .boks-logo__season { right: auto; left: calc(100% + .04em); bottom: -.12em; width: .8em; height: .8em; }

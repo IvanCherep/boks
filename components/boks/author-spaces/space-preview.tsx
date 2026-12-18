@@ -9,6 +9,8 @@ import { readableBoksError } from "@/lib/boks/errors";
 import { defineMessages } from "@/lib/i18n/messages";
 import { LinkOnlyPoem } from "@/components/boks/link-only/link-only-poem";
 import { loadSpacePreview, type PreviewItem, type SpacePreview } from "./data";
+import { loadAuthorPageIdentity } from "@/components/boks/supabase-browser-data";
+import type { AuthorPageIdentity } from "@/components/boks/client-types";
 import { ItalicText } from "@/components/boks/italic-text";
 
 const words = defineMessages(
@@ -18,6 +20,8 @@ const words = defineMessages(
     visibleToEditors: "Preview · visible to the team",
     visibleToOwner: "Preview · visible to you and the team",
     close: "Close",
+    toCabinet: "Author cabinet",
+    toReading: "Read boks",
     format: { text: "Text", series: "Series" } as Record<string, string>,
     notPublished: "Not published yet",
     published: "Published",
@@ -32,6 +36,8 @@ const words = defineMessages(
       visibleToEditors: "Предпросмотр · видно редакции",
       visibleToOwner: "Предпросмотр · видно вам и редакции",
       close: "Закрыть",
+      toCabinet: "Кабинет автора",
+      toReading: "Читать boks",
       format: { text: "Текст", series: "Series" },
       notPublished: "Ещё не опубликовано",
       published: "Опубликовано",
@@ -82,6 +88,14 @@ export function SpacePreviewPage() {
   const [preview, setPreview] = useState<SpacePreview | null>(null);
   const [status, setStatus] = useState("");
   const [open, setOpen] = useState<PreviewItem | null>(null);
+  // An open page's books and визитка, so «Книги» and «Ресурсы» stand as readers see them.
+  const [identity, setIdentity] = useState<AuthorPageIdentity | null>(null);
+  useEffect(() => {
+    if (!preview?.handle || preview.status !== "published") return;
+    let live = true;
+    loadAuthorPageIdentity(preview.handle).then((found) => { if (live) setIdentity(found); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [preview?.handle, preview?.status]);
 
   useEffect(() => {
     const space = new URLSearchParams(window.location.search).get("space");
@@ -96,6 +110,8 @@ export function SpacePreviewPage() {
     return (
       <main className="asp-preview-empty">
         <p role="status">{status || t.loading}</p>
+        {/* Not available (signed out, not the owner): the way on, not a dead end. */}
+        {status && <p className="asp-preview-empty__links"><a href="/author">{t.toCabinet}</a> · <a href="/">{t.toReading}</a></p>}
       </main>
     );
   }
@@ -116,6 +132,8 @@ export function SpacePreviewPage() {
         onToggleFollow={() => undefined}
         onOpenBok={(id) => setOpen(built.byId.get(id) ?? null)}
         onClose={() => { if (!embedded) window.location.href = "/author#my-page"; }}
+        books={typeof identity?.books === "number" ? identity.books : 0}
+        card={identity?.card === true}
       />
       {open && <WorkPreview item={open} t={t} onClose={() => setOpen(null)} />}
     </>

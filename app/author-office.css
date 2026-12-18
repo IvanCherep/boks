@@ -221,7 +221,8 @@ html.has-author .ow-brandline .ow-brand svg,html.has-author .ow-phone .ow-return
 html.has-author .acab{--paper:var(--au-bg);--ink:var(--au-fg);--line:var(--au-line);--muted:var(--au-muted);--red:#c73d24;--red-dark:#ae311a;--green:var(--au-fg);--gold:#aa421d;--card:var(--au-panel);--soft:var(--raised);--serif:var(--au-serif);--sans:system-ui,sans-serif;background:var(--paper);color:var(--ink)}
 :where(html.has-author) .au-examples{cursor:pointer;color:var(--muted);font:500 13px/1.3 system-ui,sans-serif;align-items:center;gap:9px;min-height:40px;border:none;background:none}
 :where(html.has-author) .au-examples{display:flex;margin-top:auto;padding:0 12px}
-html.has-author .ow-side .ow-foot{margin-top:0}
+/* The kit's demo item «Сценарии показа» pushed the account down; without it the foot takes the free space itself. */
+html.has-author .ow-side .ow-foot{margin-top:auto}
 :where(html.has-author) .au-examples svg{width:18px}
 :where(html.has-author) .au-viewer,:where(html.has-author) .ap-series-stage,:where(html.has-author) .au-standalone{position:fixed;inset:0;z-index:60;background:var(--au-bg)}
 :where(html.has-author) .au-standalone{z-index:2}
@@ -1256,4 +1257,11 @@ html:where(.has-author):has(.kit-lightbox[open]){overflow:hidden}
 :where(html.has-author) #manuscript .au-kit .kit-segment button:has(.au-format-story){flex:1.25}
 
 }
-
+/* «Ещё»: three bold dots, as in the kit (the bar's 1.7 stroke left three faint specks). */
+html.has-author .pn svg[stroke-width="3.4"]{stroke-width:3.4}
+/* A guest or a reader on a cabinet address (AuthorShell without its frame): the wordmark and «Читать boks». */
+.au-bare{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1010px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) clamp(18px,5vw,32px) 0}
+.au-bare__mark svg{display:block;width:72px;height:auto;fill:#c73d24}
+.au-bare__read{color:inherit;font:550 14px/1.2 system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent)}
+/* Without the frame the documents page keeps the same side margins as its bar. */
+.au-bare~.desk.bil .bil-body,.au-bare~* .bil-body{padding-inline:clamp(18px,5vw,32px)}

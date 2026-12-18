@@ -182,6 +182,7 @@ import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { ShareCard } from "@/components/boks/share-card";
 import { ReaderProfileView } from "@/components/boks/reader-profile/reader-profile-view";
 import { ReaderProfilePrompt } from "@/components/boks/reader-profile/profile-prompt";
+import { readerProfilePath } from "@/components/boks/reader-profile/identity";
 import type { MyReaderProfile } from "@/components/boks/client-types";
 import { signOutBoksUser } from "@/lib/boks/supabase-client";
 import { decodeReferral, referralParam, rememberReferralCode } from "@/lib/boks/referral";
@@ -643,6 +644,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   // author page is open, and which bok has its own address right now.
   const authorOpenRef = useRef(false);
   const addressedBok = useRef<string | null>(null);
+  /** A bok opened from a page (home, an author) got its own history entry: Back returns to that page. */
+  const pushedBokEntry = useRef(false);
   useEffect(() => { authorOpenRef.current = Boolean(authorSheet); }, [authorSheet]);
   /** Where this visit came from; sent once the reader's identity is known. */
   const visitAttribution = useRef<JourneyAttribution | null>(null);
@@ -1081,7 +1084,11 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           setReaderChromeVisible(true);
         }
         // A shared author link names an account, so it opens the publisher.
-        if (sharedReader) setReaderProfileHandle(bareHandle(sharedReader).toLowerCase());
+        if (sharedReader) {
+          // The page keeps its own address while it is open: a reload or a copied link brings it back.
+          setReaderProfileHandle(bareHandle(sharedReader).toLowerCase());
+          window.history.replaceState({ boksView: "reader", landed: true }, "", readerProfilePath(bareHandle(sharedReader)));
+        }
         if (sharedAuthor) {
           setAuthorSheet({ handle: bareHandle(sharedAuthor) });
           window.history.replaceState({ boksView: "author", landed: true }, "", authorPath(bareHandle(sharedAuthor)));
@@ -1975,8 +1982,12 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       // Back from an author's page closes just that page, over whatever it
       // was opened on - a playing poem stays playing.
       const author = authorFromPath(window.location.pathname);
-      if (author) { setAuthorSheet({ handle: author }); return; }
-      if (authorOpenRef.current) { setAuthorSheet(null); return; }
+      // Leaving a bok's own entry (pushed when it was opened from a page) closes its player too.
+      const state = window.history.state as { boksView?: string } | null;
+      const leavingBok = pushedBokEntry.current && state?.boksView !== "bok";
+      if (leavingBok) pushedBokEntry.current = false;
+      if (author && !leavingBok) { setAuthorSheet({ handle: author }); return; }
+      if (authorOpenRef.current && !leavingBok) { setAuthorSheet(null); return; }
       formatRequest.current += 1;
       storyOpenRequest.current += 1;
       pendingSeriesFormat.current = null;
@@ -1985,6 +1996,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       flushAftertasteRef.current();
       setCinemaOpen(false); setPoem(null); setFormatPlaying(false);
       setCommentOpen(false); setShareOpen(false); setBokMenuOpen(false);
+      // Back to the author's page the bok was opened from: the page, over whatever it was on.
+      if (author) { setAuthorSheet({ handle: author }); return; }
       const surface = homeSurfaceFromPath(window.location.pathname);
       setSeriesOpen(surface !== null);
       if (surface) { setHomeSurface(surface); refreshSeriesContext(); }
@@ -2549,6 +2562,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     // order chosen when this Series reading started, without wrapping.
     if (!continueSequence) setSeriesSequence(sequence ?? publishedSeriesPieces);
     formatFromSeries.current = true;
+    pushBokEntry(piece.storyId, continueSequence);
     if (currentStoryId === piece.storyId) {
       entryRef.current = { storyId: piece.storyId, entry: "series", arrived: true };
       openReadingFormat(piece.storyId);
@@ -2564,6 +2578,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       pendingSeriesFormat.current = null;
       setSeriesOpening(null);
       closedFormat();
+      if (pushedBokEntry.current && (window.history.state as { boksView?: string } | null)?.boksView === "bok") window.history.back();
     }
   }
 
@@ -3003,6 +3018,29 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     if (how === "back" && state?.boksView === "author" && !state.landed) { window.history.back(); return; }
     const base = seriesOpen ? homeSurfacePath(homeSurface) : feedPath;
     window.history.replaceState(null, "", base);
+  }
+
+  /**
+   * A bok chosen on a page (Главная, a shelf, an author's page) gets an entry of its own, `/b/<slug>`:
+   * the phone's Back and the player's ← return to that page, not past it. The next piece of the same
+   * Series replaces the address instead of adding to it.
+   */
+  function pushBokEntry(storyId: string, replace = false) {
+    const state = { boksView: "bok" };
+    if (replace && pushedBokEntry.current) window.history.replaceState(state, "", bokPath(storyId));
+    else { window.history.pushState(state, "", bokPath(storyId)); pushedBokEntry.current = true; }
+    addressedBok.current = storyId;
+    void loadBokSlug(storyId).then((slug) => {
+      if (slug && addressedBok.current === storyId && isBokPath(window.location.pathname)) window.history.replaceState(state, "", bokPath(slug));
+    });
+  }
+
+  /** The player's ←: back through the bok's own entry when it has one, so the page it came from returns. */
+  function leaveFormat(close: () => void) {
+    if (seriesOpen) flushAftertaste();
+    const state = window.history.state as { boksView?: string } | null;
+    if (pushedBokEntry.current && state?.boksView === "bok") { window.history.back(); return; }
+    close();
   }
 
   /** A bok opened on its own gets its own address, `/b/<slug>`, until the reader moves on. */
@@ -3593,7 +3631,10 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           key={readerProfileHandle}
           handle={readerProfileHandle}
           viewer={hasSignedInAccount ? user : null}
-          onClose={() => setReaderProfileHandle(null)}
+          onClose={() => {
+            setReaderProfileHandle(null);
+            if (window.location.pathname.startsWith("/r/")) window.history.replaceState(null, "", seriesOpen ? homeSurfacePath(homeSurface) : feedPath);
+          }}
           onProfileSaved={adoptReaderProfile}
           onJoin={() => {
             // A guest signs up (the welcome form follows); an account with only
@@ -3711,7 +3752,9 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       onOpenWriter={(writer) => openAuthor(authorSheet.handle, writer)}
       onOpenAccount={authorSheet.authorName ? () => openAuthor(authorSheet.handle) : undefined}
       onOpenBok={(storyId) => {
-        closeAuthor("replace");
+        // The author's address stays in history under the bok's own entry: Back and the
+        // player's ← return to this page (it used to be replaced by Главная).
+        setAuthorSheet(null);
         setSearchOpen(false);
         // Opened over the Series shelf: a series piece starts its player, as
         // from the shelf itself; anything else leaves the shelf for the feed.
@@ -3721,6 +3764,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           if (piece) { void openSeriesPiece(piece); return; }
           openFeed();
         }
+        pushBokEntry(storyId);
         void openReadBoks(storyId, "author");
       }}
       onRequestAccount={() => {
@@ -4060,7 +4104,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
             onComments={() => setCommentOpen(true)}
             onReadText={readText}
             onOpenAuthor={currentStory.authorHandle ? () => openAuthor(currentStory.authorHandle, currentStory.authorName) : undefined}
-            onClose={() => { if (seriesOpen) flushAftertaste(); setCinemaOpen(false); }}
+            onClose={() => leaveFormat(() => setCinemaOpen(false))}
           /></div>
         )}
 
@@ -4071,7 +4115,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
             suspended={readerOverlayOpen}
             onPlaybackChange={onFormatPlayback} onComments={() => setCommentOpen(true)} onReadText={readText}
             onOpenAuthor={currentStory.authorHandle ? () => openAuthor(currentStory.authorHandle, currentStory.authorName) : undefined}
-            onClose={() => { if (seriesOpen) flushAftertaste(); setPoem(null); }} /></div>
+            onClose={() => leaveFormat(() => setPoem(null))} /></div>
         )}
       </section>
     </main>

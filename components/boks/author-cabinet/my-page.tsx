@@ -55,6 +55,8 @@ const words = defineMessages(
     down: "Move down",
     drag: "Drag to reorder",
     saveOrder: "Save order",
+    orderEmpty: "Nothing to order yet: your boks will appear here once you add them in the Workshop.",
+    toWorkshop: "To the Workshop",
     orderSaved: "Order saved.",
     pageBoks: "Boks on the page",
     prevBoks: "Previous boks",
@@ -202,6 +204,8 @@ const words = defineMessages(
       down: "Ниже",
       drag: "Перетащите, чтобы изменить порядок",
       saveOrder: "Сохранить порядок",
+      orderEmpty: "Пока нечего упорядочивать: боки появятся здесь, когда вы добавите их в Мастерской.",
+      toWorkshop: "В Мастерскую",
       orderSaved: "Порядок сохранён.",
       pageBoks: "Боки на странице",
       prevBoks: "Предыдущие боки",
@@ -1015,10 +1019,11 @@ function OrderView({ w, data, preview, onShelf, header, onSaved }: { w: Words; d
         })}
       </ol>
       {problem && <p className="notice" role="alert">{problem}</p>}
-      <div className="amp-order-actions">
+      {keys.length === 0 && <p className="desk-note amp-order-empty">{w.orderEmpty} <a href="/author/desk">{w.toWorkshop}</a></p>}
+      {keys.length > 0 && <div className="amp-order-actions">
         <button type="button" className="btn amp-save" disabled={busy || !changed} onClick={() => void save()}>{w.saveOrder}</button>
         {changed && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setKeys(initial)}>{w.orderReset}</button>}
-      </div>
+      </div>}
       </div>
       {preview && <aside className="amp-order-preview" aria-label={w.orderPreview}>
         <p className="amp-order-preview__label">{changed ? w.orderPreviewChanged : w.orderPreview}</p>

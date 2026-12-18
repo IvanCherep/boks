@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Mail, MessageCircle, Pause, Search } from "l
 import { coverVariant } from "@/lib/boks/cover-variant";
 import { ReaderBackIcon as ArrowLeft } from "./reader/reader-icons";
 import { Button } from "@/components/ui/button";
-import { readableBoksError } from "@/lib/boks/errors";
+import { localizeBoksMessage, readableBoksError } from "@/lib/boks/errors";
 import {
   effectiveReadingLanguages,
   normalizeReadingLanguages,
@@ -413,7 +413,7 @@ export function UserAuthPanel({
     if (error instanceof Error && /failed to fetch|network|load failed/i.test(error.message)) {
       return t("Check your connection, then try again.", "Проверьте соединение и попробуйте ещё раз.");
     }
-    return explainBoksMagicLinkError(error, { flow: "signup" });
+    return localizeBoksMessage(explainBoksMagicLinkError(error, { flow: "signup" }));
   }
 
   async function sendMagicLink() {
@@ -822,7 +822,7 @@ export function UserAuthPanel({
           </> : <>
             {gate ? <div className="auth-fifteen" aria-hidden="true">{anonymousReadLimits.requiredSignup}<span>{gateWords.boksRead(anonymousReadLimits.requiredSignup)}</span></div> : authRequestFailed ? <div className="auth-offline-art" aria-hidden="true"><span>·</span><i>—</i><span>·</span></div> : <div className="auth-signin-art" aria-hidden="true"><span>b</span><i>↗</i></div>}
             <h1 className="social-display">{authRequestFailed ? t("Couldn’t send the code.", "Не удалось отправить код.") : gate ? gateWords.readOn : t("Sign in.", "Войти.")}</h1>
-            <p className="social-muted">{gate || intent !== "general" || surface === "author" ? noticeText : authRequestFailed ? t("We couldn’t connect to send it. Your email is still here.", "Не удалось подключиться. Ваш email сохранён здесь.") : t("Enter your email to sign in or create an account. We’ll send you a code.", "Введите email для входа или создания аккаунта. Мы отправим код.")}</p>
+            <p className="social-muted">{gate || intent !== "general" || surface === "author" ? noticeText : authRequestFailed ? t("The email was not sent. Your address is still here.", "Письмо не отправилось. Ваш email сохранён здесь.") : t("Enter your email to sign in or create an account. We’ll send you a code.", "Введите email для входа или создания аккаунта. Мы отправим код.")}</p>
             <form className="auth-email-form" autoComplete="on" onSubmit={submitAuth}>
               <label className="you-field" htmlFor={emailInputId}>{t("Email", "Электронная почта")}<Input id={emailInputId} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required placeholder="you@example.com" value={email} onChange={event => { setEmail(event.target.value); setStatus(""); }} /></label>
               {authRequestFailed && status && <p className="auth-error-message" role="alert">{status}</p>}

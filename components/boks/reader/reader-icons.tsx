@@ -29,3 +29,9 @@ export const ReaderCloseIcon = glyph(<path d="m6 6 12 12M18 6 6 18" />);
 export const ReaderChevronIcon = glyph(<path d="m10 6 6 6-6 6" />);
 export const ReaderChevronLeftIcon = glyph(<path d="m14 6-6 6 6 6" />);
 export const ReaderCopyIcon = glyph(<><rect x="8" y="8" width="13" height="13" rx="3" /><path d="M4 16a2 2 0 0 1-2-2V5a3 3 0 0 1 3-3h9a2 2 0 0 1 2 2" /></>);
+
+// The reader's sections, drawn as in the design kit's own icons.js (Лента, Поиск, Главная, Вы).
+export const NavFeedIcon = glyph(<path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14" />);
+export const NavSearchIcon = glyph(<><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></>);
+export const NavHomeIcon = ReaderHomeIcon;
+export const NavYouIcon = glyph(<><circle cx="12" cy="7" r="3" /><path d="M5 21v-2a7 7 0 0 1 14 0v2" /></>);

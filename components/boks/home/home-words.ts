@@ -6,6 +6,7 @@ import { useMessages } from "@/components/boks/ui-language";
 /** Every word the home page, premieres, authors and search pages show (redesign v130). */
 export const homeWords = defineMessages({
   homeTitle: "boks home page",
+  backHome: "Home",
   latest: "Latest premieres",
   all: "All",
   allPremieres: "All premieres",
@@ -44,6 +45,8 @@ export const homeWords = defineMessages({
   close: "Close",
   // Search.
   searchTitle: "Search",
+  searchKind: "Result type",
+  kindAll: "All types",
   searchPlaceholder: "An author, a title or a line",
   searchLabel: "Search boks",
   clear: "Clear",
@@ -63,6 +66,7 @@ export const homeWords = defineMessages({
   classicsCardHint: "Poets' own recorded voices",
 }, { ru: {
   homeTitle: "Главная boks",
+  backHome: "Главная",
   latest: "Последние премьеры",
   all: "Все",
   allPremieres: "Все премьеры",
@@ -99,6 +103,8 @@ export const homeWords = defineMessages({
   readHint: "Только текст, в своём темпе",
   close: "Закрыть",
   searchTitle: "Поиск",
+  searchKind: "Тип результата",
+  kindAll: "Все типы",
   searchPlaceholder: "Автор, название или строка",
   searchLabel: "Поиск по бокам",
   clear: "Очистить",

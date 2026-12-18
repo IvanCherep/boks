@@ -298,7 +298,6 @@ export function AuthorCardEditor({ view, go, toast }: { view: CardView; go: (nex
         setFailed(null);
         void fetchCard();
       }}
-      onBack={() => go("library")}
       onEdit={(kind, id) => {
         editing = id;
         go(kind === "channel" ? "card-channel" : "card-material");
@@ -318,7 +317,6 @@ function CardHome({
   data,
   failed,
   onRetry,
-  onBack,
   onEdit,
   onPaste,
   onChange,
@@ -329,7 +327,6 @@ function CardHome({
   data: MyCard | null;
   failed: string | null;
   onRetry: () => void;
-  onBack: () => void;
   onEdit: (kind: "channel" | "material", id: string | null) => void;
   onPaste: () => void;
   onChange: (patch: Partial<MyCard>) => void;
@@ -417,7 +414,6 @@ function CardHome({
   if (!data) {
     return (
       <main className="page pe-page cde-page">
-        <Topbar title={w.title} backLabel={w.back} languageLabel={w.language} onBack={onBack} />
         {heading}
         {failed ? (
           <div className="pe-error" role="alert">
@@ -438,7 +434,6 @@ function CardHome({
   if (!data.canEdit) {
     return (
       <main className="page pe-page cde-page">
-        <Topbar title={w.title} backLabel={w.back} languageLabel={w.language} onBack={onBack} />
         {heading}
         <p className="bks-empty">{w.notYet}</p>
       </main>
@@ -448,7 +443,6 @@ function CardHome({
   const visible = ordering === "material" ? materials : found.slice(0, shown);
   return (
     <main className="page pe-page cde-page">
-      <Topbar title={w.title} backLabel={w.back} languageLabel={w.language} onBack={onBack} />
       {heading}
       {data.handle && (
         <div className="cde-actions">

@@ -107,7 +107,7 @@
   .asp-card{padding:16px}
 }
 /* The preview page and one work read inside it. */
-.asp-preview-empty{min-height:100svh;display:grid;place-items:center;background:#192321;color:#f3efe7;font:16px var(--font-sans)}
+.asp-preview-empty{min-height:100svh;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:#192321;color:#f3efe7;font:16px var(--font-sans)}
 .asp-reader{position:fixed;inset:0;z-index:300;overflow-y:auto;background:#f6f1e8;color:#222621}
 .asp-reader header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;background:#f6f1e8ee;backdrop-filter:blur(8px);border-bottom:1px solid #d7d2c3}
 .asp-reader header button{width:44px;height:44px;border-radius:50%;font-size:26px;line-height:1;background:#ebe8dd}
@@ -286,3 +286,6 @@
 .asp-verified strong{display:inline-flex;align-items:center;gap:6px;font-size:15px}
 .asp-verified strong svg{width:18px;height:18px;color:#c44a32}
 .asp-verified small{font-size:13px;line-height:1.45;color:var(--asp-muted)}
+
+.asp-preview-empty__links{margin:0;font-size:15px}
+.asp-preview-empty__links a{color:#f3efe7;text-decoration:underline;text-underline-offset:3px}

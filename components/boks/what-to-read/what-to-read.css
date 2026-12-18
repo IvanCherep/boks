@@ -226,3 +226,8 @@
 .boks-intent-motion__dot{fill:#e44730;stroke:#bd3525;stroke-width:.6}
 @media(prefers-reduced-motion:reduce){.boks-intent-motion{display:none}}
 .reader-request-host{container-type:size}
+/* A cover without a picture is the bok's own pale tint: the shortcuts take its ink, not the white meant for pictures. */
+.reader-cover:has(.reader-cover__letter) .boks-wtr.intent-anchor--cover,.reader-cover:has(.reader-cover__letter) .boks-wtr.intent-anchor--cover .intent-control{color:var(--bok-ink,#241d18);text-shadow:none}
+.reader-cover:has(.reader-cover__letter) .boks-wtr.intent-anchor--cover .reading-trigger-summary{color:color-mix(in srgb,var(--bok-ink,#241d18) 72%,transparent)}
+.reader-cover:has(.reader-cover__letter) .boks-wtr.intent-anchor--cover [data-intent-label]{text-shadow:none}
+.reader-cover:has(.reader-cover__letter) .boks-wtr.intent-anchor--cover .intent-trigger-art{color:var(--bok-ink,#241d18);border-color:color-mix(in srgb,var(--bok-ink,#241d18) 35%,transparent)}

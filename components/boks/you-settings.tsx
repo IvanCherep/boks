@@ -39,6 +39,7 @@ import { loadMyReaderProfile } from "./reader-profile/data";
 import { selectReaderLibraryItems } from "./reader-library";
 import { getBokArtwork } from "./reader/bok-artwork";
 import { coverVariant } from "@/lib/boks/cover-variant";
+import { loadLiveSeries, type LiveSeriesSection } from "./series/live-series";
 
 /** Where the line of the day and the game lead out of Settings; the reader owns them. */
 export type DailyLinks = {
@@ -134,6 +135,13 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   }, [user]);
   // The latest letter, for the preview; today's is not shown before it is opened.
   const [lastLetter, setLastLetter] = useState<DailyLetter | null>(null);
+  // The shelf's authors and Series: the library tiles' pictures before the reader has their own.
+  const [shelf, setShelf] = useState<readonly LiveSeriesSection[]>([]);
+  useEffect(() => {
+    let live = true;
+    void loadLiveSeries().then((sections) => { if (live) setShelf(sections); }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
   useEffect(() => {
     if (!youUserId || !daily) return;
     let active = true;
@@ -174,6 +182,7 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
     return () => { escapeRef.current = null; };
   });
 
+  const followName = (author: FollowedAuthor) => (author.pageId ? author.authorName : author.name) || `@${author.authorHandle}`;
   const bokCount = (count: number) => t(`${count} ${count === 1 ? "bok" : "boks"}`, `${count} ${plural("ru", count, { one: "бок", few: "бока", many: "боков", other: "бока" })}`);
   const languageName = (language: string) => language === "ru" ? "Русский" : "English";
   // The reader's profile (ADR 0018): the page when it is filled in, an invitation while it is not.
@@ -217,8 +226,8 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
       {backdrop && <img className="you-hero__scene" src={backdrop} alt="" />}
       <span className="you-hero__face"><ReaderAvatar size="large" look={{ handle: user.handle, displayName: readerComplete ? readerProfile.displayName : null, avatar: readerProfile.avatar, photoVersion: readerProfile.authorPhotoVersion }} /></span>
       <span className="you-hero__name">
-        <strong translate="no">{readerComplete ? readerSignature({ handle: user.handle, displayName: readerProfile.displayName }) : `@${user.handle}`}</strong>
-        <small>{readerComplete ? t("My profile", "Мой профиль") : profileWords.profileCardInvite}</small>
+        <strong translate="no">{readerComplete ? readerSignature({ handle: user.handle, displayName: readerProfile.displayName }) : readerProfile.isAuthor && readerProfile.authorName ? readerProfile.authorName : `@${user.handle}`}</strong>
+        <small>{readerComplete ? t("My profile", "Мой профиль") : readerProfile.isAuthor ? profileWords.profileCardInviteAuthor : profileWords.profileCardInvite}</small>
       </span>
       <ChevronRight aria-hidden="true" />
     </button>
@@ -249,11 +258,15 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
   );
 
   // ---------------------------------------------------------------- library
-  const historyCovers = selectReaderLibraryItems(library, "read")
+  // As in the design: the reader's own follows and history; before there are any, the shelf's
+  // authors and its newest Series, so a tile never stands as an empty colour block.
+  const readCovers = selectReaderLibraryItems(library, "read")
     .map((item) => getBokArtwork({ id: item.storyId, title: item.title, authorName: item.authorName }))
-    .filter((art): art is string => Boolean(art)).slice(0, 3);
-  const portraits = follows.filter((author) => author.photoVersion).slice(0, 3)
+    .filter((art): art is string => Boolean(art));
+  const followedFaces = follows.filter((author) => author.photoVersion)
     .map((author) => authorPhotoPath(author.authorHandle, author.photoVersion, "s")).filter((src): src is string => Boolean(src));
+  const historyCovers = (readCovers.length ? readCovers : shelf.flatMap((section) => section.pieces.map((piece) => piece.cover)).filter(Boolean)).slice(0, 3);
+  const portraits = (followedFaces.length ? followedFaces : shelf.map((section) => section.photo).filter((src): src is string => Boolean(src))).slice(0, 3);
   const likedCount = selectReaderLibraryItems(library, "liked").length;
   const libraryTiles = signedIn && !restricted && (
     <section className="you-section" aria-labelledby="you-library-title">
@@ -347,7 +360,7 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
       {row(<MessageCircle />, t("Feedback", "Обратная связь"), null, "feedback")}
       {row(<Info />, t("About boks", "О boks"), null, "about")}
       {onIntroduction && <button type="button" className="you-row" onClick={onIntroduction}><DoorOpen /><span>{t("Get to know boks", "Знакомство с boks")}</span><ChevronRight aria-hidden="true" /></button>}
-      {user && !restricted && !isAuthorAccount && link(<PenLine />, <>{t("Author's cabinet", "Кабинет автора")}{badge(pagesWaiting > 0 ? t("A page is ready for you", "Для вас готова страница") : null)}</>, "/author")}
+      {user && !restricted && !isAuthorAccount && link(<PenLine />, <>{pagesWaiting > 0 ? t("Author's cabinet", "Кабинет автора") : t("Become an author", "Стать автором")}{badge(pagesWaiting > 0 ? t("A page is ready for you", "Для вас готова страница") : null)}</>, "/author")}
       {user?.role === "admin" && link(<Shield />, t("Admin", "Админка"), "/admin")}
     </div>
   </section>;
@@ -433,14 +446,15 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
 
       {page === "following" && <div className="you-subpage">{back}<h1 className="you-title">{t("Following", "Подписки")}</h1><p className="you-lead">{t("New boks from these accounts can appear in your feed.", "Новые боки этих аккаунтов могут появляться в вашей ленте.")}</p>
         <div className="you-follows">{follows.map((author) => <div className="you-follow" key={author.authorUserId}>
-          {author.pageId && author.photoVersion
+          {author.photoVersion
             // eslint-disable-next-line @next/next/no-img-element
             ? <img className="you-follow__face" src={authorPhotoPath(author.authorHandle, author.photoVersion, "s") ?? undefined} alt="" width={56} height={56} />
-            : <span className="you-follow__face" aria-hidden="true">{(author.pageId ? author.authorName : author.authorHandle)[0]?.toUpperCase()}</span>}
-          <a className="you-follow__name" href={`/?author=${encodeURIComponent(author.authorHandle)}`}><strong translate="no">{author.pageId ? author.authorName : `@${author.authorHandle}`}</strong><small>{author.pageId ? t("A boks editorial page", "Страница редакции boks") : bokCount(author.published)}</small></a>
+            : <span className="you-follow__face" aria-hidden="true">{followName(author).replace(/^@/, "")[0]?.toUpperCase()}</span>}
+          <a className="you-follow__name" href={`/?author=${encodeURIComponent(author.authorHandle)}`}><strong translate="no">{followName(author)}</strong><small>{author.pageId ? t("A boks editorial page", "Страница редакции boks") : bokCount(author.published)}</small></a>
           <button type="button" disabled={unfollowing === author.authorUserId} onClick={() => void unfollow(author.authorUserId)}><Check aria-hidden="true" />{t("Following", "Вы подписаны")}</button>
         </div>)}</div>
-        {!follows.length && <p className="you-empty">{t("Follow accounts from their profile or from a bok.", "Подпишитесь на аккаунт из его профиля или бока.")}</p>}
+        {!follows.length && <div className="you-empty"><p>{t("Follow accounts from their profile or from a bok.", "Подпишитесь на аккаунт из его профиля или бока.")}</p>
+          <a className="you-empty__go" href="/authors">{t("Authors", "Авторы")}<ChevronRight aria-hidden="true" /></a></div>}
       </div>}
 
       {page === "delete" && user && <div className="you-subpage you-subpage--narrow">{back}<span className="social-eyebrow">{t("This cannot be undone", "Это нельзя отменить")}</span><h1 className="you-title">{t("Delete account", "Удалить аккаунт")}</h1><p className="you-lead">{t("We’ll delete your email, profile, likes, comments, follows and reading history.", "Будут удалены email, профиль, лайки, комментарии, подписки и история чтения.")}</p><p className="you-deletion-note">{t("Published boks are hidden and no longer carry your name.", "Опубликованные боки будут скрыты и больше не будут связаны с вашим именем.")}</p><label className="you-field">{t(`Type @${user.handle} to confirm`, `Введите @${user.handle} для подтверждения`)}<Input value={deleteConfirmation} autoComplete="off" spellCheck={false} onChange={(event) => setDeleteConfirmation(event.target.value)} /></label>{deleteError && <p role="alert" className="you-danger-link">{deleteError}</p>}<Button className="you-wide-button" variant="destructive" onClick={() => void deleteAccount()} disabled={busy || bareHandle(deleteConfirmation.trim()).toLowerCase() !== (user.handle ?? "").toLowerCase()}>{t("Delete my account", "Удалить мой аккаунт")}</Button><Button className="you-wide-button" variant="outline" onClick={() => setPage("home")}>{t("Keep my account", "Сохранить аккаунт")}</Button></div>}

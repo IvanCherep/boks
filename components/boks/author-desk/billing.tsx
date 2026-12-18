@@ -183,7 +183,9 @@ export function AuthorBilling() {
       setStatus("ready");
     } catch (error) {
       const message = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? "");
-      if (/Sign in first|JWT|not authenticated/i.test(message)) setStatus("signed-out");
+      // A guest is refused by the database itself (42501, «permission denied»): that is «sign in», not the network.
+      const code = (error as { code?: string })?.code;
+      if (code === "42501" || /Sign in first|JWT|not authenticated|permission denied/i.test(message)) setStatus("signed-out");
       else {
         setProblem(readableBoksError(error, words[language].loadFailed, language));
         setStatus("failed");
