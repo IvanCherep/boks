@@ -15,7 +15,7 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
-**Every address opens its own page at once (2026-12-19, ADR 0020).** A link to
+**Every address opens its own page at once (2026-12-19, ADR 0020, release 20261219-010303-f603a0a).** A link to
 an author, a reader or a bok, and Back from an author's books, no longer pass
 through "Opening…" and the home page or another bok: the route renders the
 reader already opened on it. A bok chosen on a page waits on a loading screen
