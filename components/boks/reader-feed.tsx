@@ -571,7 +571,10 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   // A boks opened from account history is a one-item entry into the current
   // recommendation sequence. Keeping only one prevents previously opened
   // library items from becoming an accidental second feed after it.
-  const [libraryEntry, setLibraryEntry] = useState<HeldPlace | null>(null);
+  // The bok a link names comes with the page (`BokArrival`): the first in the
+  // sequence, on screen before the feed has been asked for.
+  const arrivedBok = arrival?.kind === "bok" ? arrival.arrived ?? null : null;
+  const [libraryEntry, setLibraryEntry] = useState<HeldPlace | null>(() => arrivedBok ? { story: arrivedBok.story, index: 0 } : null);
   // The boks on screen, carried through reloads - see the block after
   // `rankedStories` and `holdPinnedStory`. `place` applies to `feed`, the feed
   // on screen, with `likedIds` its liked set; `next` is a boks the reader has
@@ -654,7 +657,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
    * loading screen need to appear.
    */
   const [onTheWay, setOnTheWay] = useState<{ bokId: string | null; soft: boolean } | null>(() =>
-    arrival?.kind === "bok" ? { bokId: arrival.id, soft: false } : arrival?.kind === "account" ? { bokId: null, soft: false } : null);
+    arrival?.kind === "bok" ? arrival.arrived ? null : { bokId: arrival.id, soft: false } : arrival?.kind === "account" ? { bokId: null, soft: false } : null);
   // The profile form or its invitation is up (`ReaderProfilePrompt`).
   const [profilePromptOpen, setProfilePromptOpen] = useState(false);
   const searchWords = useMessages(authorSearchMessages);
@@ -1056,6 +1059,11 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
       // by a reload): its entry keeps what Back returns to. Any other is landed on.
       const opened = entry?.boksView === "author" && authorFromPath(here) !== null;
       window.history.replaceState(opened ? entry : { boksView: "author", landed: true }, "", authorPath(bareHandle(sharedAuthor)));
+    } else if (arrivedBok) {
+      // On screen already, chosen by the reader who followed the link.
+      addressedBok.current = arrivedBok.story.id;
+      entryRef.current = { storyId: arrivedBok.story.id, entry: "share", arrived: true };
+      window.history.replaceState({ boksView: "bok", bokId: arrivedBok.story.id }, "", bokPath(arrivedBok.slug ?? arrivedBok.story.id));
     } else if (shared) window.history.replaceState(null, "", isBokPath(here) ? here : feedPath);
     else if (referralToken || settingsSection || ownCabinet || params.has("link")) window.history.replaceState(null, "", here);
 
@@ -1098,7 +1106,11 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
         }
         // A link that names no bok (a slug nothing has) says so rather than
         // quietly opening the feed.
-        if (shared && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(shared)) {
+        if (arrivedBok) {
+          // Nothing to open: the reader may be well into it by now.
+          if (sharedLine && lineCodePattern.test(sharedLine)) setPendingLineCode(sharedLine);
+          if (sharedComments) setPendingCommentStoryId(arrivedBok.story.id);
+        } else if (shared && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(shared)) {
           setOnTheWay(null);
           setOpenIssue({ kind: "unavailable", storyId: shared, entry: "share" });
         } else if (shared) {
@@ -1461,7 +1473,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
     : 0;
   const currentAuthorLabel = currentStory?.authorName || (atHandle(currentStory?.authorHandle) || wordsNow().bokAuthor);
   /** Who made the music, when the author named it (`loadMusicCredits`). */
-  const [musicCredits, setMusicCredits] = useState<Record<string, string>>({});
+  const [musicCredits, setMusicCredits] = useState<Record<string, string>>(() => arrivedBok?.musicBy ? { [arrivedBok.story.id]: arrivedBok.musicBy } : {});
   useEffect(() => {
     let active = true;
     // A credit is a courtesy line: without it the cover is simply as before.
@@ -2080,6 +2092,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
 
   // The latest values the arrival effect needs, without making them reasons
   // to run it. See below.
+  const arrivedOnce = useRef(false);
   const arrivalContext = useRef({ currentStory, recordReaderEvent });
   useEffect(() => {
     arrivalContext.current = { currentStory, recordReaderEvent };
@@ -2099,12 +2112,18 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   useEffect(() => {
     const { currentStory: story } = arrivalContext.current;
     if (!story || !currentStoryId) return;
+    // A bok that came with the page can be scrolled before the scripts are
+    // here: the reader keeps their place, and the scroll is read as theirs.
+    const came = !arrivedOnce.current;
+    arrivedOnce.current = true;
+    const ahead = came && (storyScroll.current?.scrollTop ?? 0) > 0;
     readingClock.current.hold();
     readingClock.current.restart();
     setReadingPhase("cover");
     setTextProgress(0);
     setFormatPlaying(false);
-    if (storyScroll.current) storyScroll.current.scrollTop = 0;
+    if (ahead) storyScroll.current?.dispatchEvent(new Event("scroll"));
+    else if (storyScroll.current) storyScroll.current.scrollTop = 0;
     if (wheelIdleTimer.current !== null) {
       window.clearTimeout(wheelIdleTimer.current);
       wheelIdleTimer.current = null;
@@ -2141,12 +2160,15 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
 
   // Loading a feed under a directly opened Series shelf is not a view.
   // Expose only the bok actually drawn in the reader or its real player.
+  // A bok that came with the page is on screen before the feed: its events wait
+  // for the feed's answer, which says which experiment this visit belongs to.
+  const feedAnswered = isSupabaseReader || phase === "failed";
   useEffect(() => {
     const { currentStory: story, recordReaderEvent: record } = arrivalContext.current;
-    if (!story || onTheWay || (seriesOpen && !formatOnScreen) || exposedStories.current.has(story.id)) return;
+    if (!story || !feedAnswered || onTheWay || (seriesOpen && !formatOnScreen) || exposedStories.current.has(story.id)) return;
     exposedStories.current.add(story.id);
     record("impression", story);
-  }, [currentStoryId, onTheWay, seriesOpen, formatOnScreen]);
+  }, [currentStoryId, feedAnswered, onTheWay, seriesOpen, formatOnScreen]);
 
   /**
    * A guest's read count. Separate from arrival because it has a second
@@ -2845,7 +2867,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
     if (storyTransitionLocked.current) return;
     if (selectedIndex >= rankedStories.length - 1) {
       revealReaderChrome(2400);
-      if (isSupabaseReader && !feedExhausted.current) {
+      if (phase === "loading") notify(wordsNow().findingMore);
+      else if (isSupabaseReader && !feedExhausted.current) {
         notify(wordsNow().findingMore);
         void loadMoreFeed();
       } else {
@@ -2990,7 +3013,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   }
 
   async function likeStory() {
-    if (!currentStory) return;
+    // Not known yet whether this reader has an account: asking them to make one would be a guess.
+    if (!currentStory || !identitySettled) return;
     if (accountSuspended) {
       showSuspension();
       return;
@@ -3942,14 +3966,14 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
                     </button>
                   </div>
                 )}
-                {isSupabaseReader && (
+                {(isSupabaseReader || (arrivedBok && phase === "loading")) && (
                   <WhatToRead
                     value={readingRequest.request}
                     screenHost={readerScreen}
                     onApply={applyReadingRequest}
                     onOpenChange={setWhatToReadOpen}
                     checkAvailability={checkReadingRequest}
-                    disabled={!whatToReadOpen && (readerInteractionBlocked || storyTransition.phase !== "idle")}
+                    disabled={!isSupabaseReader || !whatToReadOpen && (readerInteractionBlocked || storyTransition.phase !== "idle")}
                   />
                 )}
                 <div className="reader-cover__buttons">

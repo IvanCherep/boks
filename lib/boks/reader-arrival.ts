@@ -1,4 +1,4 @@
-import type { AuthorPageIdentity } from "@/components/boks/client-types";
+import type { AuthorPageIdentity, Story } from "@/components/boks/client-types";
 
 /**
  * What an address asks the reader to open, known on the server and drawn from
@@ -11,12 +11,16 @@ import type { AuthorPageIdentity } from "@/components/boks/client-types";
  * name the same thing.
  */
 export type ReaderArrival =
-  | { kind: "bok"; id: string }
+  /** `arrived`: the bok itself, read on the server; without it the browser asks for it. */
+  | { kind: "bok"; id: string; arrived?: ArrivedBok }
   /** `page`: the author's name and photo, read on the server, so the page opens dressed. */
   | { kind: "author"; handle: string; page?: AuthorPageIdentity | null }
   | { kind: "reader"; handle: string }
   /** A letter's link into You or the reader's own page: what opens depends on who is asking. */
   | { kind: "account" };
+
+/** A bok that came with the page (`lib/boks/arrival-story.ts`). */
+export type ArrivedBok = { story: Story; slug: string | null; musicBy?: string };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 

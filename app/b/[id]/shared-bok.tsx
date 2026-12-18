@@ -9,18 +9,17 @@ import {
   sharedBokRefFrom,
   type SharedBok,
 } from "@/lib/boks/share-preview";
-import { ReaderFeed } from "@/app/boks-client";
-import { BoksErrorBoundary } from "@/components/boks/error-boundary";
 import { curtainCardFor, curtainPosterSize } from "@/lib/boks/curtain";
 import { OgVideo } from "@/components/boks/og-video";
+import { BokArrival } from "./bok-arrival";
 
 /**
  * A shareable link to one boks.
  *
  * Rendered on the server for one reason: a messenger asked to preview this link
  * fetches the HTML once and never runs JavaScript: the title, the opening lines
- * and the cover come from the server. A person gets the reader itself, waiting
- * for this bok from the first paint.
+ * and the cover come from the server. A person gets the reader itself, with
+ * this bok on screen from the first paint (`BokArrival`).
  *
  * The segment is a bok's slug (`/b/neznakomka-blok`, what the app shares) or
  * its id (every link shared before slugs, which keeps working). A slug is
@@ -94,10 +93,9 @@ export async function sharedBokMetadata(
 
 /**
  * The page itself: its og:video (if any), the bok in words for a crawler that
- * reads the page rather than its Open Graph tags, and the reader. Nothing of
- * the text is drawn for a person: the reader opens straight on the bok.
+ * reads the page rather than its Open Graph tags, and the reader on that bok.
  */
-export function SharedBokView({ id, bok, video }: { id: string; bok: SharedBok | null; video: { url: string; width: number; height: number } | null }) {
+export function SharedBokView({ id, bok, video, line = false }: { id: string; bok: SharedBok | null; line?: boolean; video: { url: string; width: number; height: number } | null }) {
   return (
     <>
       {video && <OgVideo url={video.url} width={video.width} height={video.height} />}
@@ -110,9 +108,7 @@ export function SharedBokView({ id, bok, video }: { id: string; bok: SharedBok |
           </article>
         </noscript>
       )}
-      <BoksErrorBoundary v44>
-        <ReaderFeed initialView="feed" arrival={id ? { kind: "bok", id } : null} />
-      </BoksErrorBoundary>
+      <BokArrival id={id} line={line} />
     </>
   );
 }

@@ -16,8 +16,10 @@ export async function generateMetadata({
 
 export default async function SharedBokPage({
   params,
+  searchParams,
 }: {
   params: RouteParams | Promise<RouteParams>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const id = await idFor(await refFrom(params));
   // The curtain loop beside the poster, once the server job has made it
@@ -25,5 +27,5 @@ export default async function SharedBokPage({
   const bok = await loadBokForShare(id);
   const card = bok ? curtainCardFor(bok) : null;
   const loop = card && (await curtainLoopReady(card)) ? `${boksOrigin}/b/${card.id}/loop.mp4?v=${card.key}` : null;
-  return <SharedBokView id={id} bok={bok} video={loop ? { url: loop, ...curtainLoopSize } : null} />;
+  return <SharedBokView id={id} bok={bok} line={Boolean((await searchParams)?.line)} video={loop ? { url: loop, ...curtainLoopSize } : null} />;
 }

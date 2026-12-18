@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { boksOrigin } from "@/app/layout";
-import { ReaderFeed } from "@/app/boks-client";
-import { BoksErrorBoundary } from "@/components/boks/error-boundary";
+import { BokArrival } from "../../b/[id]/bok-arrival";
 import { AuthorArrival } from "../../a/[handle]/author-arrival";
 import { OgVideo } from "@/components/boks/og-video";
 import { previewLabAuthor, previewLabFilePath, previewLabVariant } from "@/lib/boks/preview-lab";
@@ -56,9 +55,7 @@ export default async function PreviewLabPage({ params }: { params: RouteParams |
     <>
       {variant?.video && videoPath && <OgVideo url={`${boksOrigin}${videoPath}`} width={variant.video.width} height={variant.video.height} />}
       {variant?.bok ? (
-        <BoksErrorBoundary v44>
-          <ReaderFeed initialView="feed" arrival={{ kind: "bok", id: variant.bok.id }} />
-        </BoksErrorBoundary>
+        <BokArrival id={variant.bok.id} />
       ) : (
         <AuthorArrival handle={previewLabAuthor} />
       )}

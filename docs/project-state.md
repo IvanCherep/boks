@@ -15,6 +15,12 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**A shared bok is on screen at once (2026-12-19, ADR 0021).** The bok comes
+with the page's HTML instead of being asked for after the session, the feed and
+the account: no loading screen on `/b/<slug>` and `/?bok=`. A guest who came by
+a link is no longer met with the welcome sheet over that bok; it comes when they
+move on, as it was meant to.
+
 **Every address opens its own page at once (2026-12-19, ADR 0020, release 20261219-010303-f603a0a).** A link to
 an author, a reader or a bok, and Back from an author's books, no longer pass
 through "Opening…" and the home page or another bok: the route renders the
