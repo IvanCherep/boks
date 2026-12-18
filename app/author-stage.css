@@ -35,6 +35,12 @@
   background:linear-gradient(180deg,#21060536,transparent 37%,#1c060643),url("/share/curtain/stage/velvet.webp") left 45% / calc(var(--edge) + var(--top-flare)) 113% no-repeat;
   clip-path:var(--fabric-clip,polygon(0 0,calc(var(--edge) + var(--top-flare)) 0,var(--edge) 56%,calc(var(--edge) + var(--bottom-flare)) 100%,0 100%))
 }
+/* The server's HTML, before the stage has measured itself (no data-opening): closed, as the
+   opening starts, unless the reader is back from the author's books or wants no motion. */
+@media (prefers-reduced-motion:no-preference){
+  :root:not([data-stage-open]) .as:not([data-opening]){--edge:102%}
+  :root:not([data-stage-open]) .as:not([data-opening]) .as-fabric{clip-path:none;background-size:cover}
+}
 /* Closed for good (no photo): the whole stage is velvet, nothing to clip. */
 .as--closed .as-fabric{clip-path:none;background-size:cover}
 .as-floor{z-index:2;background:linear-gradient(0deg,#150f0e 0%,#150f0e91 8%,transparent 27%),linear-gradient(180deg,#0b050538,transparent 15%)}

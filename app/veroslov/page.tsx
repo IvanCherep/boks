@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { boksOrigin } from "@/app/layout";
 import { authorAliasFor } from "@/components/boks/author-portraits";
 import { authorAliasMetadata } from "@/lib/boks/author-alias-metadata";
-import { OpeningAuthor } from "../a/[handle]/opening-author";
+import { AuthorArrival } from "../a/[handle]/author-arrival";
 
 /**
  * `/veroslov`: Алексей Прохоров's page under the name of his book. A person
@@ -13,5 +13,5 @@ const target = authorAliasFor("veroslov")!;
 export const metadata: Metadata = authorAliasMetadata(boksOrigin, target.alias);
 
 export default function VeroslovPage() {
-  return <OpeningAuthor handle={target.portrait.handle} />;
+  return <AuthorArrival handle={target.portrait.handle} />;
 }

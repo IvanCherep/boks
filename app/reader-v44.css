@@ -239,6 +239,12 @@ html, body { background-color:var(--background); }
 /* System pages retain the same editorial geometry as account pages. */
 .reader-system-page { min-height:100svh; color:var(--foreground); background:var(--reader); padding:0 28px 104px; }
 .reader-system-page__body { width:min(100%,524px); margin:auto; }
+/* The loading screen in the place of the bok on its way (reader-feed.tsx, onTheWay), under the sections' bar;
+   over a home page when the bok goes straight to its player. Inside the app most boks come before its words do. */
+.reader-arriving { position:absolute; inset:0; z-index:20; overflow-y:auto; background:var(--reader); }
+.reader-arriving--over { position:fixed; z-index:30; }
+.reader-arriving--soft .reader-system-page__body { animation:reader-arriving-words .25s ease-out .4s both; }
+@keyframes reader-arriving-words { from { opacity:0; } }
 .reader-system-diagnostics { margin-top:28px; border-top:1px solid var(--border); padding-top:16px; font:400 13px/1.5 system-ui,sans-serif; }
 .reader-system-diagnostics summary { cursor:pointer; }
 .reader-system-diagnostics p { overflow-wrap:anywhere; font:400 12px/1.6 ui-monospace,monospace; margin-top:16px; }

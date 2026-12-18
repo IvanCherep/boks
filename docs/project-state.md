@@ -1,7 +1,7 @@
 # Where boks Stands
 
 The standing summary: what is live, what is not, and what is known to be open,
-newest first. A new session reads this after `CONTEXT.md`. Updated 2026-12-17.
+newest first. A new session reads this after `CONTEXT.md`. Updated 2026-12-19.
 
 > **⚠️ Since 2026-11-07 production is our own server, not Cloudflare/Supabase Cloud.** Release only with
 > `npm run deploy` (no downtime), migrations with `bash deploy/migrate.sh`, rollback with
@@ -14,6 +14,14 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 ---
 
 ## Live, every study switched off
+
+**Every address opens its own page at once (2026-12-19, ADR 0020).** A link to
+an author, a reader or a bok, and Back from an author's books, no longer pass
+through "Opening…" and the home page or another bok: the route renders the
+reader already opened on it. A bok chosen on a page waits on a loading screen
+instead of showing the previous bok. «Вы» no longer flashes the sign-in screen,
+and the author cabinet does not show the library before leading on to the
+Workshop. Visits through shared links are counted as before.
 
 **Hidden Series keep their picture (2026-12-19, release 20261219-002504-9288e69).**
 The 32 poems whose synthetic-voice Series were hidden on 2026-12-03 showed a
@@ -1171,7 +1179,7 @@ bok cannot reach a preview by construction), and returns `og:title` as
 line, `og:type: article` and the cover. Bounded at 2 s and swallowing every
 failure - a preview is never worth a broken page - with a generic fallback for
 an unknown id. A person still lands in the reader: the redirect moved into a
-client child, `open-shared-bok.tsx`.
+client child (gone since 2026-12-19, ADR 0020).
 
 Verified on production with Telegram's user agent: "Незнакомка — Александр
 Блок" with Blok's first lines, absolute image URLs, every asset 200, an unknown

@@ -41,7 +41,7 @@ export function EmptyFeedScreen({
     ? notice.message === "Ready" ? t("Ready", "Готово") : notice.message === "Loading" ? t("Loading…", "Загрузка…") : localizeBoksMessage(notice.message, language)
     : "";
   return (
-    <main className={`reader-system-page${loading ? " reader-system-page--loading" : ""}`}>
+    <div className={`reader-system-page${loading ? " reader-system-page--loading" : ""}`}>
       <div className="reader-system-page__body">
         <header className="reader-system-page__header"><span>boks</span></header>
         {notice.kind === "language" ? (
@@ -91,6 +91,6 @@ export function EmptyFeedScreen({
           </> : <><div className="reader-system-art reader-system-art--languages" aria-hidden="true">b.</div><h1 className="reader-system-title">{t("No boks yet.", "Здесь пока нет боков.")}</h1><p>{message}</p><Button className="mt-4" onClick={onRetry}>{t("Try again", "Попробовать снова")}</Button></>}</>
         )}
       </div>
-    </main>
+    </div>
   );
 }

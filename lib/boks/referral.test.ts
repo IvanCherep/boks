@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeReferral, encodeReferral, newShareId, rememberReferralCode, withReferral } from "./referral";
 import { authorShareUrl, bokShareUrl } from "./share-link";
-import { sharedBokForwardedKeys, sharedBokRedirectScript } from "./shared-bok-redirect";
+import { sharedBokForwardedKeys, sharedBokTarget } from "./shared-bok-redirect";
 
 describe("referral links", () => {
   beforeEach(() => {
@@ -69,8 +69,8 @@ describe("referral links", () => {
     expect(parsed.searchParams.get("line")).toBe("ab");
   });
 
-  it("survives the /b/ redirect", () => {
+  it("stays on a shared bok's link", () => {
     expect(sharedBokForwardedKeys).toContain("s");
-    expect(sharedBokRedirectScript("neznakomka")).toContain('"s"');
+    expect(sharedBokTarget({ id: "neznakomka", search: "?s=k7x9p2qa", referrer: "", hostname: "tryboks.com" })).toContain("s=k7x9p2qa");
   });
 });

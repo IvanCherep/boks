@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, BookOpen, Heart, MapPin, PenLine } from "lucide-react";
 import { ReaderBackIcon } from "@/components/boks/reader/reader-icons";
@@ -18,6 +18,8 @@ import { ReaderProfileEditor } from "./profile-editor";
 import { ReaderAvatar } from "./reader-avatar";
 import { ReaderJoinCard, ReaderQuotesSection, ReaderShareButton, ReaderShareSheet } from "./reader-page-parts";
 import { readerPageMessages } from "./page-messages";
+
+const noSubscription = () => () => undefined;
 
 type Loaded = { state: "loading" } | { state: "failed" } | { state: "missing" } | { state: "ready"; page: ReaderProfilePage };
 
@@ -115,9 +117,11 @@ export function ReaderProfileView({
 
   const backdrop = page && isReaderBackground(page.background) ? readerBackgroundSrc(page.background) : null;
 
-  if (typeof document === "undefined") return null;
-  // Above everything, outside any sheet's transform or inert region.
-  return createPortal(
+  // `/r/<handle>` draws the page on the server, where there is no body to put
+  // it into: there, and while that HTML is being taken over, it stands in place.
+  const inBrowser = useSyncExternalStore(noSubscription, () => true, () => false);
+
+  const dialog = (
     <div
       ref={rootRef}
       className="reader-profile"
@@ -288,7 +292,8 @@ export function ReaderProfileView({
           onClose={() => { setEditing(false); setAutoFormDismissed(true); }}
         />
       )}
-    </div>,
-    document.body,
+    </div>
   );
+  // Above everything, outside any sheet's transform or inert region.
+  return inBrowser ? createPortal(dialog, document.body) : dialog;
 }

@@ -116,6 +116,9 @@ import { ItalicText } from "@/components/boks/italic-text";
 import { stripItalic } from "@/lib/boks/italic";
 import { haptic } from "@/components/boks/reader-haptics";
 import { AuthorSheet } from "@/components/boks/author-sheet";
+import type { AuthorPageIdentity } from "@/components/boks/client-types";
+import type { ReaderArrival } from "@/lib/boks/reader-arrival";
+import { sharedBokTarget } from "@/lib/boks/shared-bok-redirect";
 import { ReaderSheet } from "@/components/boks/reader-sheet";
 import { CommentsSheet } from "@/components/boks/comments-sheet";
 import { BokLifecycleDialog, type BokLifecycleTarget } from "@/components/boks/admin/bok-lifecycle-dialog";
@@ -391,11 +394,6 @@ export type ReaderView = "feed" | "series" | HomeSurface;
 /** The Series on the shelf now (the registry), for the "new on the shelf" mark. */
 const seriesStoryIds = () => seriesPieces().map((piece) => piece.storyId);
 
-/** The shelf's filter: the same reading languages the feed uses. */
-function seriesContextFor(readerLanguages: readonly string[]) {
-  return { readerLanguages };
-}
-
 /**
  * A guest who tapped Follow is sent to sign in; the author is remembered here
  * (for the tab, half an hour) so that once signed in they are brought back to
@@ -471,7 +469,12 @@ function takePendingFollow(): { handle: string; authorName?: string } | null {
   }
 }
 
-export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { initialView?: ReaderView; seriesCollection?: SeriesCollection["id"] | null } = {}) {
+export function ReaderFeed({ initialView = "feed", seriesCollection = null, arrival = null }: {
+  initialView?: ReaderView;
+  seriesCollection?: SeriesCollection["id"] | null;
+  /** What the address opens, drawn from the first paint (`lib/boks/reader-arrival.ts`). */
+  arrival?: ReaderArrival | null;
+} = {}) {
   const {
     stories,
     comments,
@@ -630,12 +633,28 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     },
     [setStatus]
   );
-  const [authorSheet, setAuthorSheet] = useState<{ handle: string; authorName?: string; follow?: boolean } | null>(null);
+  const [authorSheet, setAuthorSheet] = useState<{
+    handle: string;
+    authorName?: string;
+    follow?: boolean;
+    /** The page the address opened, with its name and photo from the server. */
+    arrived?: { page: AuthorPageIdentity | null };
+  } | null>(() => arrival?.kind === "author" ? { handle: bareHandle(arrival.handle), arrived: { page: arrival.page ?? null } } : null);
   // The author search panel (the magnifier). An author opened from it covers
   // it, and Back from the author returns to the same list.
   const [searchOpen, setSearchOpen] = useState(false);
   // A reader's page (ADR 0018), opened from a comment, the You page or `/r/<handle>`.
-  const [readerProfileHandle, setReaderProfileHandle] = useState<string | null>(null);
+  const [readerProfileHandle, setReaderProfileHandle] = useState<string | null>(() => arrival?.kind === "reader" ? bareHandle(arrival.handle).toLowerCase() : null);
+  /**
+   * What the reader asked for is on its way: a bok chosen on a page, or the
+   * page the address names while it is not known whose it is. Until it is
+   * here the loading screen stands in its place. It used to be the feed: a
+   * tap on one bok showed another for half a second, and so did a shared link.
+   * `soft`: opened inside the app, where most arrive before the words of the
+   * loading screen need to appear.
+   */
+  const [onTheWay, setOnTheWay] = useState<{ bokId: string | null; soft: boolean } | null>(() =>
+    arrival?.kind === "bok" ? { bokId: arrival.id, soft: false } : arrival?.kind === "account" ? { bokId: null, soft: false } : null);
   // The profile form or its invitation is up (`ReaderProfilePrompt`).
   const [profilePromptOpen, setProfilePromptOpen] = useState(false);
   const searchWords = useMessages(authorSearchMessages);
@@ -721,15 +740,14 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   // A page shown over the feed names the tab; the feed gives it back to
   // "boks" once a page has named it (a bok opened from a link keeps its own).
   const titledBySurface = useRef(false);
+  const arrivedOnAuthor = Boolean(authorSheet?.arrived);
   useEffect(() => {
+    // An author's page the address opened keeps its own title.
+    if (arrivedOnAuthor) return;
     if (seriesOpen) titledBySurface.current = true;
     else if (!titledBySurface.current) return;
     document.title = seriesOpen ? surfaceTitleWords[homeSurface] : surfaceTitleWords.home;
-  }, [seriesOpen, homeSurface, surfaceTitleWords]);
-  /** The reader's languages, read on the client only. */
-  const [seriesContext, setSeriesContext] = useState<{
-    readerLanguages: readonly string[];
-  } | null>(null);
+  }, [arrivedOnAuthor, seriesOpen, homeSurface, surfaceTitleWords]);
   const [seriesHeard, setSeriesHeard] = useState<ReadonlySet<string>>(() => new Set());
   /** The piece being loaded from the shelf; its card shows a spinner. */
   const [seriesOpening, setSeriesOpening] = useState<string | null>(null);
@@ -1006,33 +1024,46 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     const profileTimer = window.setTimeout(() => setProfile(storedProfile), 0);
     // Read before the address bar is cleaned below, which would take the utm
     // tags and the shared-link marker with it.
-    visitAttribution.current = journeyAttribution(window.location.href, document.referrer);
     // A shared link carries the boks id. Strip it from the address bar once it
     // has been used, so a refresh does not reopen it over the reader's feed.
     const params = new URLSearchParams(window.location.search);
-    const shared = params.get("bok");
+    const shared = params.get("bok") ?? (arrival?.kind === "bok" ? arrival.id : null);
+    // `/b/<slug>` is counted as the shared link it is (`shared-bok-redirect.ts`).
+    visitAttribution.current = journeyAttribution(
+      shared && !params.has("bok")
+        ? new URL(sharedBokTarget({ id: shared, search: window.location.search, referrer: document.referrer, hostname: window.location.hostname }), window.location.origin).href
+        : window.location.href,
+      document.referrer
+    );
     const sharedLine = params.get("line");
     // A letter's links: the bok's comments open over it; the footer opens the letters' settings.
     const sharedComments = params.get("comments") === "1";
     const settingsSection = params.get("settings") === "notifications" ? "notifications" as const : null;
     // `?cabinet=me`, a letter's «Открыть мой кабинет»: the reader's own page, or sign-in first.
     const ownCabinet = params.get("cabinet") === "me";
-    const sharedAuthor = params.get("author");
+    const sharedAuthor = params.get("author") ?? (arrival?.kind === "author" ? arrival.handle : null);
     // `/r/<handle>` hands a reader's page to the reader (`app/r/[handle]`).
-    const sharedReader = params.get("reader");
+    const sharedReader = params.get("reader") ?? (arrival?.kind === "reader" ? arrival.handle : null);
     const referralToken = params.get(referralParam);
     if (referralToken) incomingReferral.current = { token: referralToken, bokId: shared };
-    // A tracked link on its own (`/?link=…`, `/series?link=…`) is cleaned too:
-    // a refresh is a new page load, and it should not arrive through the link twice.
-    // A shared bok opens in the feed, so the address it leaves is the feed's.
-    if (shared || sharedAuthor || sharedReader || referralToken || settingsSection || ownCabinet || params.has("link")) window.history.replaceState(null, "", shared && homeSurfaceFromPath(window.location.pathname) === "home" ? feedPath : window.location.pathname);
+    // The address says what is open, without what it came with: a refresh is a
+    // new page load, and it should not arrive through a tracked link twice.
+    const here = window.location.pathname;
+    const entry = window.history.state as { boksView?: string } | null;
+    if (sharedReader) window.history.replaceState({ boksView: "reader", landed: true }, "", readerProfilePath(bareHandle(sharedReader)));
+    else if (sharedAuthor) {
+      // Come back to an author's page opened inside the app (from their books,
+      // by a reload): its entry keeps what Back returns to. Any other is landed on.
+      const opened = entry?.boksView === "author" && authorFromPath(here) !== null;
+      window.history.replaceState(opened ? entry : { boksView: "author", landed: true }, "", authorPath(bareHandle(sharedAuthor)));
+    } else if (shared) window.history.replaceState(null, "", isBokPath(here) ? here : feedPath);
+    else if (referralToken || settingsSection || ownCabinet || params.has("link")) window.history.replaceState(null, "", here);
 
     // The filter has to be in place before the first feed request, or the
     // reader's first page is unfiltered and then changes under them.
     readingLanguagesRef.current = effectiveReadingLanguages(null);
     const seriesTimer = window.setTimeout(() => {
       setSeriesHeard(readHeardSeries());
-      refreshSeriesContext();
       if (initialView !== "feed") rememberSeenSeries(seriesStoryIds());
     }, 0);
 
@@ -1049,7 +1080,6 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
         const accountLanguages = effectiveReadingLanguages(context?.readingLanguages);
         if (accountLanguages.join() !== readingLanguagesRef.current.join()) {
           readingLanguagesRef.current = accountLanguages;
-          refreshSeriesContext();
           await reloadFeedReleasing();
         }
         setGuestReadCount(getAnonymousBoksReadCount());
@@ -1069,6 +1099,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
         // A link that names no bok (a slug nothing has) says so rather than
         // quietly opening the feed.
         if (shared && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(shared)) {
+          setOnTheWay(null);
           setOpenIssue({ kind: "unavailable", storyId: shared, entry: "share" });
         } else if (shared) {
           const opened = await openReadBoksRef.current(shared, "share");
@@ -1083,19 +1114,12 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           setAuthPanelOpen(true);
           setReaderChromeVisible(true);
         }
-        // A shared author link names an account, so it opens the publisher.
-        if (sharedReader) {
-          // The page keeps its own address while it is open: a reload or a copied link brings it back.
-          setReaderProfileHandle(bareHandle(sharedReader).toLowerCase());
-          window.history.replaceState({ boksView: "reader", landed: true }, "", readerProfilePath(bareHandle(sharedReader)));
-        }
-        if (sharedAuthor) {
-          setAuthorSheet({ handle: bareHandle(sharedAuthor) });
-          window.history.replaceState({ boksView: "author", landed: true }, "", authorPath(bareHandle(sharedAuthor)));
-        }
+        // You or the reader's own page is open now: nothing is waited for.
+        if (!shared) setOnTheWay(null);
       })
       .catch((error) => {
         notify(error.message);
+        setOnTheWay(null);
         // The account is still worth knowing - see `adoptIdentity`.
         void adoptIdentity();
       })
@@ -1106,7 +1130,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       window.clearTimeout(profileTimer);
       window.clearTimeout(seriesTimer);
     };
-    // `initialView` is the route's, fixed for the life of the page.
+    // `initialView` and `arrival` are the route's, fixed for the life of the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adoptIdentity, loadFeed, notify, reloadFeedReleasing, setStatus]);
 
@@ -1260,7 +1284,6 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           const languagesChanged = accountLanguages.join() !== readingLanguagesRef.current.join();
           if (languagesChanged) {
             readingLanguagesRef.current = accountLanguages;
-            setSeriesContext(seriesContextFor(accountLanguages));
           }
           (languagesChanged && !keepCommentBok ? reloadFeedReleasing() : loadFeed()).catch((error) =>
             notify(error instanceof Error ? error.message : wordsNow().couldNotRefresh)
@@ -1723,7 +1746,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     && (!user.readerProfile.complete || (user.readerProfile.rewardsWaiting ?? 0) > 0));
   const readerOverlayOpen = Boolean(onboardingOpen || whatToReadOpen || authPanelOpen || commentOpen || authorSheet || searchOpen || readerProfileHandle || profilePromptOpen || bokMenuOpen || shareOpen || hideTarget || openIssue || formatLoading || feedbackMilestone !== null || letterView || lineDraft);
   const readerInteractionBlocked = Boolean(
-    onboardingOpen || whatToReadOpen || ribbonPlaying || authPanelOpen || commentOpen || authorSheet || searchOpen || readerProfileHandle || profilePromptOpen || bokMenuOpen || shareOpen || hideTarget || cinemaOpen || poem || seriesOpen || openIssue || formatLoading || feedbackMilestone !== null || letterView || lineDraft
+    onboardingOpen || whatToReadOpen || ribbonPlaying || authPanelOpen || commentOpen || authorSheet || searchOpen || readerProfileHandle || profilePromptOpen || bokMenuOpen || shareOpen || hideTarget || cinemaOpen || poem || seriesOpen || onTheWay || openIssue || formatLoading || feedbackMilestone !== null || letterView || lineDraft
   );
   const coverInspection = useCoverInspection(coverRef, currentStoryId,
     Boolean(currentStory && getBokArtwork(currentStory) && !readerInteractionBlocked && storyTransition.phase === "idle"),
@@ -1910,13 +1933,24 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   useEffect(() => {
     if (!pendingLibraryStoryId) return;
     const index = rankedStories.findIndex((story) => story.id === pendingLibraryStoryId);
-    if (index < 0) return;
+    if (index < 0) {
+      // Hidden by this reader, it never joins the feed: nothing to wait for.
+      if (!hiddenStoryIds.has(pendingLibraryStoryId)) return;
+      const release = window.setTimeout(() => {
+        setPendingLibraryStoryId(null);
+        setOnTheWay(null);
+        setOpenIssue({ kind: "unavailable", storyId: pendingLibraryStoryId, entry: "library" });
+      }, 0);
+      return () => window.clearTimeout(release);
+    }
 
     const handle = window.setTimeout(() => {
       setCommentOpen(false);
       setSelectedIndex(index);
       setAuthPanelOpen(false);
       setPendingLibraryStoryId(null);
+      // It is here. A Series piece keeps its place until its player takes it (`openReadingFormat`).
+      if (pendingSeriesFormat.current !== pendingLibraryStoryId) setOnTheWay(null);
       // Not the same as moving through the feed, which now leaves the controls
       // alone: here they are only up because the account panel put them up, and
       // the reader has just asked to read something. Closing the panel closes
@@ -1925,7 +1959,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     }, 0);
 
     return () => window.clearTimeout(handle);
-  }, [pendingLibraryStoryId, rankedStories, hideReaderChrome]);
+  }, [pendingLibraryStoryId, rankedStories, hiddenStoryIds, hideReaderChrome]);
 
   // Activity opens a conversation only after the selected bok has arrived.
   // Opening the sheet at fetch completion would briefly show the old bok.
@@ -1983,14 +2017,29 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       // was opened on - a playing poem stays playing.
       const author = authorFromPath(window.location.pathname);
       // Leaving a bok's own entry (pushed when it was opened from a page) closes its player too.
-      const state = window.history.state as { boksView?: string } | null;
+      const state = window.history.state as { boksView?: string; bokId?: string } | null;
       const leavingBok = pushedBokEntry.current && state?.boksView !== "bok";
       if (leavingBok) pushedBokEntry.current = false;
+      const surface = homeSurfaceFromPath(window.location.pathname);
+      // A bok's entry names its bok: back on it with another one on screen (the
+      // page was reloaded since, or the reader went on), it opens again.
+      const reopenBok = () => {
+        if (state?.boksView !== "bok" || !state.bokId || state.bokId === currentStoryRef.current?.id) return;
+        void openReadBoksRef.current(state.bokId, "library");
+      };
       if (author && !leavingBok) { setAuthorSheet({ handle: author }); return; }
-      if (authorOpenRef.current && !leavingBok) { setAuthorSheet(null); return; }
+      if (authorOpenRef.current && !leavingBok) {
+        setAuthorSheet(null);
+        // The same page as before, unless it was loaded again on the author's: then the one the address names.
+        if (surface) { setSeriesOpen(true); setHomeSurface(surface); }
+        else if (window.location.pathname === feedPath) setSeriesOpen(false);
+        reopenBok();
+        return;
+      }
       formatRequest.current += 1;
       storyOpenRequest.current += 1;
       pendingSeriesFormat.current = null;
+      setOnTheWay(null);
       setPendingCommentStoryId(null);
       setFormatLoading(false); setSeriesOpening(null); setOpenIssue(null);
       flushAftertasteRef.current();
@@ -1998,9 +2047,9 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       setCommentOpen(false); setShareOpen(false); setBokMenuOpen(false);
       // Back to the author's page the bok was opened from: the page, over whatever it was on.
       if (author) { setAuthorSheet({ handle: author }); return; }
-      const surface = homeSurfaceFromPath(window.location.pathname);
       setSeriesOpen(surface !== null);
-      if (surface) { setHomeSurface(surface); refreshSeriesContext(); }
+      if (surface) setHomeSurface(surface);
+      reopenBok();
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -2094,10 +2143,10 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
   // Expose only the bok actually drawn in the reader or its real player.
   useEffect(() => {
     const { currentStory: story, recordReaderEvent: record } = arrivalContext.current;
-    if (!story || (seriesOpen && !formatOnScreen) || exposedStories.current.has(story.id)) return;
+    if (!story || onTheWay || (seriesOpen && !formatOnScreen) || exposedStories.current.has(story.id)) return;
     exposedStories.current.add(story.id);
     record("impression", story);
-  }, [currentStoryId, seriesOpen, formatOnScreen]);
+  }, [currentStoryId, onTheWay, seriesOpen, formatOnScreen]);
 
   /**
    * A guest's read count. Separate from arrival because it has a second
@@ -2105,7 +2154,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
    * boks is counted when that answer arrives, not when the boks does.
    */
   useEffect(() => {
-    if (!currentStoryId || !isGuestReader || countedAnonymousStories.current.has(currentStoryId)) return;
+    // A bok still on its way is not the one under the loading screen.
+    if (!currentStoryId || onTheWay || !isGuestReader || countedAnonymousStories.current.has(currentStoryId)) return;
     const anonymousState = readAnonymousReadState();
     const alreadyRead = anonymousState.storyIds.includes(currentStoryId);
 
@@ -2136,7 +2186,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       if (due) setGuestNoticeStep(due);
     }, 500);
     return () => window.clearInterval(handle);
-  }, [currentStoryId, isGuestReader]);
+  }, [currentStoryId, onTheWay, isGuestReader]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -2412,6 +2462,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     const request = ++storyOpenRequest.current;
     setOpenIssue(null);
     if (currentStoryId === storyId) {
+      setOnTheWay(null);
       formatFromSeries.current = entry === "series";
       entryRef.current = { storyId, entry, arrived: true };
       if (storyScroll.current) storyScroll.current.scrollTop = 0;
@@ -2429,10 +2480,14 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     // pointed at a different boks once the second landed. If the feed has the
     // boks too, the feed's copy wins in `rankedStories`.
 
+    // From a shelf the card itself says it is opening; everything else waits in the bok's place.
+    if (entry !== "series") setOnTheWay((waiting) => waiting?.bokId === storyId ? waiting : { bokId: storyId, soft: true });
+
     try {
       const loaded = await loadSupabaseStory(storyId);
       if (request !== storyOpenRequest.current) return false;
       if (!loaded) {
+        setOnTheWay(null);
         setAuthPanelOpen(false);
         setOpenIssue({ kind: "unavailable", storyId, entry });
         return false;
@@ -2449,15 +2504,11 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       return true;
     } catch {
       if (request !== storyOpenRequest.current) return false;
+      setOnTheWay(null);
       setAuthPanelOpen(false);
       setOpenIssue({ kind: "story", storyId, entry });
       return false;
     }
-  }
-
-  /** Read on the client: the browser's languages are not known on the server. */
-  function refreshSeriesContext() {
-    setSeriesContext(seriesContextFor(readingLanguagesRef.current));
   }
 
   /**
@@ -2467,6 +2518,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
    */
   function openReadingFormat(storyId: string) {
     seriesAsText.current = false;
+    setOnTheWay(null);
     setOpenIssue(null);
     setFormatEnded(false);
     const request = ++formatRequest.current;
@@ -2519,12 +2571,12 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
    */
   function openHome(surface: HomeSurface = "home") {
     flushAftertaste();
-    refreshSeriesContext();
     rememberSeenSeries(seriesStoryIds());
     setCommentOpen(false);
     setBokMenuOpen(false);
     setAuthorSheet(null);
     setSearchOpen(false);
+    setOnTheWay(null);
     setSeriesOpen(true);
     setHomeSurface(surface);
     if (homeSurfaceFromPath(window.location.pathname) !== surface) {
@@ -2537,6 +2589,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       formatFromSeries.current = false;
       formatRequest.current += 1; storyOpenRequest.current += 1;
       pendingSeriesFormat.current = null;
+      setOnTheWay(null);
       setFormatLoading(false); setSeriesOpening(null); setOpenIssue(null);
     }
     setSeriesOpen(false);
@@ -2817,7 +2870,6 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     const next = normalizeReadingLanguages(languages);
     readingLanguagesRef.current = next;
     rememberReadingLanguages(next);
-    setSeriesContext(seriesContextFor(next));
 
     try {
       if (hasSignedInAccount) {
@@ -3026,7 +3078,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
    * Series replaces the address instead of adding to it.
    */
   function pushBokEntry(storyId: string, replace = false) {
-    const state = { boksView: "bok" };
+    const state = { boksView: "bok", bokId: storyId };
     if (replace && pushedBokEntry.current) window.history.replaceState(state, "", bokPath(storyId));
     else { window.history.pushState(state, "", bokPath(storyId)); pushedBokEntry.current = true; }
     addressedBok.current = storyId;
@@ -3048,7 +3100,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     addressedBok.current = storyId;
     void loadBokSlug(storyId).then((slug) => {
       if (addressedBok.current !== storyId || authorOpenRef.current || homeSurfaceFromPath(window.location.pathname) !== null) return;
-      window.history.replaceState({ boksView: "bok" }, "", bokPath(slug ?? storyId));
+      window.history.replaceState({ boksView: "bok", bokId: storyId }, "", bokPath(slug ?? storyId));
     });
   }
 
@@ -3141,8 +3193,6 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       const previous = readingLanguagesRef.current;
       const next = normalizeReadingLanguages(languages);
       readingLanguagesRef.current = next;
-      // The shelf follows the same setting as the feed.
-      setSeriesContext(seriesContextFor(next));
 
       if (readingLanguageChangeKeepsFeed(previous, next)) {
         feedExhausted.current = false;
@@ -3184,7 +3234,6 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
         if (languages.length && languages.join() !== readingLanguagesRef.current.join()) {
           rememberReadingLanguages(languages);
           readingLanguagesRef.current = languages;
-          setSeriesContext(seriesContextFor(languages));
         }
         return reloadFeedReleasing();
       })
@@ -3582,6 +3631,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           notice={authNotice}
           guestReadCount={guestReadCount}
           currentUser={user}
+          identityPending={!identitySettled}
           onClose={closeAccount}
           onOpenReadBoks={async (storyId, openComments) => {
             // A boks from the library is read in the feed, so the shelf steps aside.
@@ -3722,7 +3772,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       />
     );
   }
-  const homeSurfaceView = seriesContext && (
+  const homeSurfaceView = seriesOpen && (
     <HomeSurfaceView
       surface={homeSurface}
       heard={seriesHeard}
@@ -3746,8 +3796,10 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
       followOnOpen={authorSheet.follow}
       handle={authorSheet.handle}
       authorName={authorSheet.authorName}
+      initialPage={authorSheet.arrived?.page}
       currentStoryId={currentStoryId}
       canFollow={hasSignedInAccount}
+      identityPending={!identitySettled}
       onClose={() => closeAuthor("back")}
       onOpenWriter={(writer) => openAuthor(authorSheet.handle, writer)}
       onOpenAccount={authorSheet.authorName ? () => openAuthor(authorSheet.handle) : undefined}
@@ -3761,7 +3813,12 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
         // Opening it in the feed under the shelf left the shelf on screen.
         if (seriesOpen) {
           const piece = seriesPieceFor(storyId);
-          if (piece) { void openSeriesPiece(piece); return; }
+          if (piece) {
+            // Straight from the author's page to the player, without the page under it in between.
+            if (!seriesOpening) setOnTheWay({ bokId: storyId, soft: true });
+            void openSeriesPiece(piece);
+            return;
+          }
           openFeed();
         }
         pushBokEntry(storyId);
@@ -3778,71 +3835,33 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
     />
   );
 
-  if (!currentStory && seriesOpen && seriesContext) {
-    // The shelf does not wait for the feed: a reader who landed on /series
-    // sees it while the feed is still on its way, or if it never arrives.
-    return (
-      <main className="reader-shell reader-v44 reader-viewport reader-shell--focus overflow-hidden text-[var(--foreground)]">
-        {homeSurfaceView}
-        {searchPanel}
-        {authorPanel}
-        {accountPanel}
-        {dailyOverlays}
-        {openIssuePanel}
-      </main>
-    );
-  }
-
-  if (!currentStory) {
-    return (
-      <div className="reader-v44">
-        <div style={{ display: "contents" }} inert={readerOverlayOpen}>
-          <EmptyFeedScreen
-            loading={phase === "loading"}
-            notice={emptyFeedNotice({
-              phase,
-              message: status,
-              languages: readingLanguagesRef.current,
-              coverage: user?.languageCoverage,
-              uiLanguage,
-            })}
-            onAddLanguages={(offer) => void applyReadingLanguages([...readingLanguagesRef.current, ...offer])}
-            onChangeLanguages={() => openAccount("manual", "general", "languages")}
-            onRetry={() => void retryFeed()}
-          />
-        </div>
-        {readerNav("feed", "bx-nav--feed")}
-        {searchPanel}
-        {authorPanel}
-        {accountPanel}
-        {dailyOverlays}
-        {openIssuePanel}
-      </div>
-    );
-  }
-
+  // One tree for every state, so nothing on screen is thrown away and built
+  // again: the home page, an author's page or You opened before the feed has
+  // arrived stay as they are when it does. `bare`: no bok is drawn under them.
+  const bare = !currentStory || Boolean(onTheWay);
+  const waitingScreen = onTheWay ? !formatOnScreen : !currentStory && !seriesOpen;
   return (
     <main
-      style={{ ...bokCoverStyle(currentStory.id), ...bokArtworkStyle(currentStory.id) } as React.CSSProperties}
-      className={`reader-shell reader-v44 reader-viewport reader-phase--${readingPhase} overflow-hidden text-[var(--foreground)] ${
-        readerChromeVisible || commentOpen ? "reader-shell--chrome" : "reader-shell--focus"
+      style={currentStory && !bare ? { ...bokCoverStyle(currentStory.id), ...bokArtworkStyle(currentStory.id) } as React.CSSProperties : undefined}
+      className={`reader-shell reader-v44 reader-viewport ${bare ? "" : `reader-phase--${readingPhase}`} overflow-hidden text-[var(--foreground)] ${
+        !bare && (readerChromeVisible || commentOpen) ? "reader-shell--chrome" : "reader-shell--focus"
       } ${guestNoticeVisible ? "reader-shell--notice" : ""} ${coverInspection ? "reader-shell--artwork" : ""}`}
     >
       <section
         ref={setReaderScreen}
         className="reader-request-host relative mx-auto grid h-full min-w-0 w-full max-w-[1120px] grid-cols-1 overflow-hidden"
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
-        onTouchCancel={onTouchCancel}
-        onPointerDown={onReaderPointerDown}
-        onPointerMove={onReaderPointerMove}
-        onPointerUp={onReaderPointerUp}
-        onPointerCancel={onReaderPointerCancel}
+        onTouchStart={bare ? undefined : onTouchStart}
+        onTouchMove={bare ? undefined : onTouchMove}
+        onTouchEnd={bare ? undefined : onTouchEnd}
+        onTouchCancel={bare ? undefined : onTouchCancel}
+        onPointerDown={bare ? undefined : onReaderPointerDown}
+        onPointerMove={bare ? undefined : onReaderPointerMove}
+        onPointerUp={bare ? undefined : onReaderPointerUp}
+        onPointerCancel={bare ? undefined : onReaderPointerCancel}
       >
         {/* The sections first, as on screen: Tab reaches them before the bok. */}
-        {seriesContext && !seriesOpen && !formatOnScreen && readerNav("feed", "bx-nav--feed reader-ui")}
-        <article
+        {!seriesOpen && !formatOnScreen && readerNav("feed", bare ? "bx-nav--feed" : "bx-nav--feed reader-ui")}
+        {currentStory && <article
           className="reader-card relative grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[var(--reader)]"
           inert={readerInteractionBlocked ? true : undefined}
         >
@@ -3902,7 +3921,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
                 }}><BoksLogo seasonal /></a>
                 <button type="button" onClick={openBokMenu} aria-label={t("More about this bok", "Об этом боке")}><ReaderMoreIcon size={23} /></button>
               </header>
-              {getBokArtwork(currentStory) ? <CoverArtwork bokId={currentStory.id} artwork={getBokArtwork(currentStory)!} active={!readerInteractionBlocked && storyTransition.phase === "idle"} later={seriesOpen} /> : <span className="reader-cover__letter" aria-hidden="true">{currentStory.title.charAt(0)}</span>}
+              {getBokArtwork(currentStory) ? <CoverArtwork bokId={currentStory.id} artwork={getBokArtwork(currentStory)!} active={!readerInteractionBlocked && storyTransition.phase === "idle"} later={seriesOpen || Boolean(onTheWay)} /> : <span className="reader-cover__letter" aria-hidden="true">{currentStory.title.charAt(0)}</span>}
               <CoverHeading artwork={getBokArtwork(currentStory)}>
                 <h1>{currentStory.title}</h1>
                 <button type="button" className="reader-cover__byline" onClick={() => openAuthor(currentStory.authorHandle, currentStory.authorName)} disabled={!currentStory.authorHandle}>{currentAuthorLabel}</button>
@@ -3971,17 +3990,34 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
               <span style={{ transform: `scaleX(${boundaryPull.progress})`, opacity: .35 + boundaryPull.progress * .65 }} />
             </div>
           )}
-        </article>
+        </article>}
 
-        <nav className="reader-actions reader-ui" aria-label={t("Bok actions", "Действия с боком")} inert={readerInteractionBlocked}>
+        {currentStory && <nav className="reader-actions reader-ui" aria-label={t("Bok actions", "Действия с боком")} inert={readerInteractionBlocked}>
           <button type="button" className="reader-previous" aria-label={t("Previous bok", "Предыдущий бок")} disabled={selectedIndex === 0} onClick={() => previousStory("button")}><ReaderBackIcon size={23} /></button>
           <button type="button" className="reader-counted-action" aria-label={`${t(isCurrentStoryLiked ? "Remove like" : "Like", isCurrentStoryLiked ? "Убрать отметку нравится" : "Нравится")}, ${currentLikeCount}`} aria-pressed={isCurrentStoryLiked} onClick={() => void likeStory()}><ReaderHeartIcon size={23} fill={isCurrentStoryLiked ? "currentColor" : "none"} /><span className="reader-action-count" aria-hidden="true">{formatCompactCount(currentLikeCount)}</span></button>
           <button type="button" className="reader-counted-action" aria-label={`${t("Comments", "Комментарии")}, ${currentCommentCount}`} onClick={() => setCommentOpen(true)}><ReaderCommentsIcon size={23} /><span className="reader-action-count" aria-hidden="true">{formatCompactCount(currentCommentCount)}</span></button>
           <button type="button" aria-label={t("Share", "Поделиться")} onClick={() => void shareStory()}><ReaderShareIcon size={23} /></button>
           <button type="button" className="reader-next-arrow" onClick={(event) => { releaseFocus(event); nextStory("button"); }}>{t("Next bok", "Следующий бок")}</button>
-        </nav>
+        </nav>}
 
-        {seriesOpen && seriesContext && homeSurfaceView}
+        {homeSurfaceView}
+        {waitingScreen && (
+          <div className={`reader-arriving${onTheWay?.soft ? " reader-arriving--soft" : ""}${seriesOpen ? " reader-arriving--over" : ""}`} inert={readerOverlayOpen}>
+            <EmptyFeedScreen
+              loading={Boolean(onTheWay) || phase === "loading"}
+              notice={emptyFeedNotice({
+                phase: onTheWay ? "loading" : phase,
+                message: status,
+                languages: readingLanguagesRef.current,
+                coverage: user?.languageCoverage,
+                uiLanguage,
+              })}
+              onAddLanguages={(offer) => void applyReadingLanguages([...readingLanguagesRef.current, ...offer])}
+              onChangeLanguages={() => openAccount("manual", "general", "languages")}
+              onRetry={() => void retryFeed()}
+            />
+          </div>
+        )}
 
         {passageSelection.selection && !readerInteractionBlocked && (
           <SelectionMenu selection={passageSelection.selection} onShareWorld={(text) => sendSelectedLine(text, "world")} onSend={(text) => sendSelectedLine(text, "link")} onSave={(text) => void saveSelectedLine(text)} />
@@ -4081,8 +4117,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           </div>
         )}
 
-        {shareOpen && <ShareCard story={currentStory} artwork={getBokArtwork(currentStory)} onClose={() => setShareOpen(false)} onShared={() => recordReaderEvent("share", currentStory)} />}
-        {formatLoading && <div className="format-loading">
+        {shareOpen && currentStory && <ShareCard story={currentStory} artwork={getBokArtwork(currentStory)} onClose={() => setShareOpen(false)} onShared={() => recordReaderEvent("share", currentStory)} />}
+        {formatLoading && currentStory && <div className="format-loading">
           {getBokArtwork(currentStory) && <img className="format-status__cover" src={getBokArtwork(currentStory)!} alt="" />}
           <header className="format-top"><button type="button" aria-label={t("Back", "Назад")} onClick={backFromFormatLoading}><ReaderBackIcon /></button><span className="format-top__title">{currentStory.title}</span><span /></header>
           <FormatStatus onReadText={() => readText()} />
@@ -4108,7 +4144,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null }: { 
           /></div>
         )}
 
-        {poem && (
+        {poem && currentStory && (
           <div style={{ display: "contents" }} inert={readerOverlayOpen}><ImmersivePoem manifest={poem} finale={finale} recording={recording} autoPlay musicBy={currentMusicBy}
             curtain={Boolean(currentSeriesPiece)}
             coverArtwork={getBokArtwork(currentStory) ?? undefined}

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { boksOrigin } from "@/app/layout";
 import { authorShareTitle } from "@/lib/boks/share-link";
 import { authorSharePitch, loadAuthorForShare, loadMovedAuthorHandle } from "@/lib/boks/author-preview";
-import { OpeningAuthor } from "./opening-author";
+import { AuthorArrival } from "./author-arrival";
 import { authorPortraitFor } from "@/components/boks/author-portraits";
 import { authorShareImage } from "@/lib/boks/author-share-image";
 import { OgVideo } from "@/components/boks/og-video";
@@ -11,7 +11,7 @@ import { OgVideo } from "@/components/boks/og-video";
 /**
  * A shareable link to one author: `/a/<handle>`, shared as `/@<handle>`
  * (`proxy.ts`). Rendered on the server so a messenger previews it with the
- * author's name and boks; a person is handed to the reader (`OpeningAuthor`).
+ * author's name and boks; a person gets the reader, opened on the page (`AuthorArrival`).
  */
 type RouteParams = { handle: string };
 
@@ -61,7 +61,7 @@ export default async function SharedAuthorPage({ params }: { params: RouteParams
   return (
     <>
       {loop && <OgVideo url={`${boksOrigin}${loop}`} width={960} height={504} />}
-      <OpeningAuthor />
+      <AuthorArrival handle={handle} />
     </>
   );
 }

@@ -38,6 +38,19 @@ export function forgetStageOpen(storage = sessionStore()) {
   }
 }
 
+/**
+ * Before first paint: the page's HTML draws the curtain closed, unless this
+ * tab came back from the author's books (`author-stage.css`). The component
+ * then decides for itself with `stageWasOpened`.
+ */
+export const stageOpenBootScript = `(function () {
+  try {
+    var saved = JSON.parse(window.sessionStorage.getItem(${JSON.stringify(key)}));
+    var handle = decodeURIComponent(window.location.pathname).replace(/^\\/(@|a\\/)/, "").replace(/\\/$/, "").toLowerCase();
+    if (saved && saved.handle === handle && Date.now() - saved.at < ${lifetimeMs}) document.documentElement.setAttribute("data-stage-open", "");
+  } catch (error) {}
+})();`;
+
 function sessionStore(): Pick<Storage, "getItem" | "setItem" | "removeItem"> | null {
   try {
     return typeof window === "undefined" ? null : window.sessionStorage;

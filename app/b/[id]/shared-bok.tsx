@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import { boksOrigin } from "@/app/layout";
 import {
@@ -10,8 +9,8 @@ import {
   sharedBokRefFrom,
   type SharedBok,
 } from "@/lib/boks/share-preview";
-import { sharedBokRedirectScript } from "@/lib/boks/shared-bok-redirect";
-import { OpenSharedBok, OpeningSharedBok } from "./open-shared-bok";
+import { ReaderFeed } from "@/app/boks-client";
+import { BoksErrorBoundary } from "@/components/boks/error-boundary";
 import { curtainCardFor, curtainPosterSize } from "@/lib/boks/curtain";
 import { OgVideo } from "@/components/boks/og-video";
 
@@ -19,10 +18,9 @@ import { OgVideo } from "@/components/boks/og-video";
  * A shareable link to one boks.
  *
  * Rendered on the server for one reason: a messenger asked to preview this link
- * fetches the HTML once and never runs JavaScript. Before this, the route was a
- * client-side redirect, so a shared poem previewed as the bare word "boks".
- * Now the title, the opening lines and the cover come from the server, and the
- * redirect below still takes a person to the reader.
+ * fetches the HTML once and never runs JavaScript: the title, the opening lines
+ * and the cover come from the server. A person gets the reader itself, waiting
+ * for this bok from the first paint.
  *
  * The segment is a bok's slug (`/b/neznakomka-blok`, what the app shares) or
  * its id (every link shared before slugs, which keeps working). A slug is
@@ -95,44 +93,26 @@ export async function sharedBokMetadata(
 }
 
 /**
- * What the link is, for a crawler that reads the page rather than its Open
- * Graph tags. Streamed behind the redirect script, so the script reaches a
- * person's browser without waiting for this lookup.
+ * The page itself: its og:video (if any), the bok in words for a crawler that
+ * reads the page rather than its Open Graph tags, and the reader. Nothing of
+ * the text is drawn for a person: the reader opens straight on the bok.
  */
-async function SharedBokText({ id }: { id: string }) {
-  const bok = await loadBokForShare(id);
-  if (!bok) return null;
-  return (
-    <>
-      <h1 className="mt-8">{bok.title}</h1>
-      <p className="text-sm text-[var(--muted-foreground)]">
-        {[bok.authorName, shareReadingNote(bok)].filter(Boolean).join(" · ")}
-      </p>
-      <p className="mt-4">{shareDescription(bok.text, 320)}</p>
-    </>
-  );
-}
-
-/** The page itself: its og:video (if any), the redirect for a person, the text for a crawler. */
-export function SharedBokView({ id, video }: { id: string; video: { url: string; width: number; height: number } | null }) {
+export function SharedBokView({ id, bok, video }: { id: string; bok: SharedBok | null; video: { url: string; width: number; height: number } | null }) {
   return (
     <>
       {video && <OgVideo url={video.url} width={video.width} height={video.height} />}
-      {/* Before anything below is painted: a person goes straight to the
-          reader, and a crawler, which runs no script, keeps the page. */}
-      <script dangerouslySetInnerHTML={{ __html: sharedBokRedirectScript(id) }} />
-      <main className="reader-v44 reader-system-page">
-        <article className="reader-system-page__body">
-          <a href="/" className="brand-word brand-button">
-            boks
-          </a>
-          <Suspense fallback={null}>
-            <SharedBokText id={id} />
-          </Suspense>
-          <p className="mt-8 text-sm text-[var(--muted-foreground)]"><OpeningSharedBok /></p>
-        </article>
-        <OpenSharedBok id={id} />
-      </main>
+      {bok && (
+        <noscript>
+          <article>
+            <h1>{bok.title}</h1>
+            <p>{[bok.authorName, shareReadingNote(bok)].filter(Boolean).join(" · ")}</p>
+            <p>{shareDescription(bok.text, 320)}</p>
+          </article>
+        </noscript>
+      )}
+      <BoksErrorBoundary v44>
+        <ReaderFeed initialView="feed" arrival={id ? { kind: "bok", id } : null} />
+      </BoksErrorBoundary>
     </>
   );
 }

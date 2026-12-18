@@ -170,6 +170,8 @@ type UserAuthPanelProps = {
   notice?: string;
   guestReadCount: number;
   currentUser: BoksUserContext | null;
+  /** The account behind this browser is still being looked up: nobody is a guest yet. */
+  identityPending?: boolean;
   onClose: () => void;
   onOpenReadBoks: (storyId: string, openComments?: boolean) => void;
   onUserChanged: (user: BoksUserContext | null) => void;
@@ -200,6 +202,7 @@ export function UserAuthPanel({
   notice = "",
   guestReadCount,
   currentUser,
+  identityPending = false,
   onClose,
   onOpenReadBoks,
   onUserChanged,
@@ -224,9 +227,13 @@ export function UserAuthPanel({
   const panelRef = useRef<HTMLElement>(null);
   /** The You page answers Escape first: its open dialog, or the screen it is on (`you-settings.tsx`). */
   const youEscape = useRef<(() => boolean) | null>(null);
-  const [user, setUser] = useState<BoksUserContext | null>(null);
+  const [ownUser, setUser] = useState<BoksUserContext | null>(null);
+  // The panel's own copy follows its refreshes; until there is one, the account the page already knows.
+  const user = ownUser ?? currentUser;
   const [library, setLibrary] = useState<ReaderLibraryItem[]>([]);
   const [follows, setFollows] = useState<FollowedAuthor[]>([]);
+  /** The reader's own likes and follows are read (or could not be): until then their tiles wait, empty. */
+  const [activityLoaded, setActivityLoaded] = useState(false);
   const [unfollowing, setUnfollowing] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [handle, setHandle] = useState("");
@@ -263,7 +270,6 @@ export function UserAuthPanel({
   const [codeRecovery, setCodeRecovery] = useState(false);
   const [authRequestFailed, setAuthRequestFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [accountLoading, setAccountLoading] = useState(false);
   const visibleLibrary = useMemo(() => {
     return selectReaderLibraryItems(library, libraryView, libraryQuery);
   }, [library, libraryQuery, libraryView]);
@@ -338,11 +344,6 @@ export function UserAuthPanel({
     seededHandleFor.current = null;
   }, [open]);
 
-  // Read when the panel opens, without reopening it each time the account changes.
-  const currentUserRef = useRef(currentUser);
-  useEffect(() => {
-    currentUserRef.current = currentUser;
-  }, [currentUser]);
   const signedInNow = Boolean(currentUser && !currentUser.isAnonymous);
   useEffect(() => {
     // Signed in, here or by the link in another tab: the code is spent.
@@ -355,12 +356,16 @@ export function UserAuthPanel({
     wasOpen.current = open;
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handle = window.setTimeout(() => {
+  // Each opening starts on its own screen from the first frame, not on the one
+  // the last opening left: settled while rendering, as an effect would draw the
+  // old one first.
+  const opening = open ? [reason, intent, surface, initialSection ?? ""].join("|") : null;
+  const [openedAs, setOpenedAs] = useState<string | null>(null);
+  if (openedAs !== opening) {
+    setOpenedAs(opening);
+    if (opening !== null) {
       // A code sent before a reload or a close: back to entering it (pending-email-code.ts).
-      const signedIn = Boolean(currentUserRef.current && !currentUserRef.current.isAnonymous);
-      const pending = signedIn ? null : readPendingEmailCode(surface);
+      const pending = signedInNow || typeof window === "undefined" ? null : readPendingEmailCode(surface);
       setStatus("");
       setSentMagicLink(pending ? { email: pending.email } : null);
       if (pending) setEmail(pending.email);
@@ -370,9 +375,8 @@ export function UserAuthPanel({
       setShowAuth(Boolean(pending) || reason !== "manual" || intent !== "general" || surface === "author");
       // The You page opens on its home; activity is below it.
       setShowSettings(true);
-    }, 0);
-    return () => window.clearTimeout(handle);
-  }, [open, reason, intent, surface, initialSection]);
+    }
+  }
 
   useEffect(() => {
     if (!open || !notice) return;
@@ -401,10 +405,9 @@ export function UserAuthPanel({
   useEffect(() => {
     if (!open) return;
     const handle = window.setTimeout(() => {
-      setAccountLoading(true);
       refreshUser()
         .catch((error) => setStatus(readableBoksError(error, failure().loadAccount)))
-        .finally(() => setAccountLoading(false));
+        .finally(() => setActivityLoaded(true));
     }, 0);
     return () => window.clearTimeout(handle);
   }, [open, refreshUser]);
@@ -680,7 +683,7 @@ export function UserAuthPanel({
   const authVisible = showAuth || reason !== "manual" || intent !== "general" || surface === "author";
   const emailInputId = "boks-email";
   const emailCodeInputId = "boks-email-code";
-  const settingsVisible = !showingAccount && !authVisible && !accountLoading || showingAccount && showSettings;
+  const settingsVisible = !showingAccount && !authVisible || showingAccount && showSettings;
   const gate = required && surface === "reader" && !showingAccount && !sentMagicLink;
   // The You page (and signing in from it): a page beside the side column on a computer.
   // A sign-up asked for by a like, a comment or the limit stays a dialog over the bok.
@@ -789,7 +792,7 @@ export function UserAuthPanel({
       onTouchStart={(event) => event.stopPropagation()} onTouchEnd={(event) => event.stopPropagation()}>
       <section className={`auth-panel social-page you-page${!showingAccount && authVisible ? " auth-v44-page" : ""}${gate ? " auth-v44-gate" : ""}${youPage && !youScreens ? " you-page--auth" : ""}`} ref={panelRef}>
         {settingsVisible ? <>
-          <YouSettings key={settingsSection ?? "home"} initialSection={settingsSection ?? initialSection} user={accountUser} busy={busy} handle={handle} setHandle={value => setHandle(normalizeHandleInput(value))} languages={readingLanguages} saveLanguages={saveLanguages} saveHandle={saveSettings} follows={follows} unfollowing={unfollowing} unfollow={unfollowAuthor} deleteConfirmation={deleteConfirmation} setDeleteConfirmation={setDeleteConfirmation} deleteError={deleteError} deleteAccount={deleteAccount} signOut={signOut} onSignIn={() => setShowAuth(true)} below={accountUser?.bannedAt ? bannedBlock : undefined} library={library} onOpenActivity={(view) => { setLibraryQuery(""); setLibraryView(view); setShowSettings(false); panelRef.current?.scrollTo({ top: 0 }); }} escapeRef={youEscape} onClose={onClose} onFeed={surface === "reader" ? onOpenFeed : undefined} onSearch={surface === "reader" ? onOpenSearch : undefined} onHome={surface === "reader" ? onOpenHome : undefined} onIntroduction={surface === "reader" ? onOpenIntroduction : undefined} daily={daily && { ...daily, onStatus: setStatus }} onOpenProfile={onOpenProfile} onReaderProfileSaved={(profile) => {
+          <YouSettings key={settingsSection ?? "home"} initialSection={settingsSection ?? initialSection} user={accountUser} identityPending={identityPending && !user} activityLoaded={activityLoaded} busy={busy} handle={handle} setHandle={value => setHandle(normalizeHandleInput(value))} languages={readingLanguages} saveLanguages={saveLanguages} saveHandle={saveSettings} follows={follows} unfollowing={unfollowing} unfollow={unfollowAuthor} deleteConfirmation={deleteConfirmation} setDeleteConfirmation={setDeleteConfirmation} deleteError={deleteError} deleteAccount={deleteAccount} signOut={signOut} onSignIn={() => setShowAuth(true)} below={accountUser?.bannedAt ? bannedBlock : undefined} library={library} onOpenActivity={(view) => { setLibraryQuery(""); setLibraryView(view); setShowSettings(false); panelRef.current?.scrollTo({ top: 0 }); }} escapeRef={youEscape} onClose={onClose} onFeed={surface === "reader" ? onOpenFeed : undefined} onSearch={surface === "reader" ? onOpenSearch : undefined} onHome={surface === "reader" ? onOpenHome : undefined} onIntroduction={surface === "reader" ? onOpenIntroduction : undefined} daily={daily && { ...daily, onStatus: setStatus }} onOpenProfile={onOpenProfile} onReaderProfileSaved={(profile) => {
             const next = user ? { ...user, readerProfile: profile } : user;
             setUser(next);
             if (onReaderProfileSaved) onReaderProfileSaved(profile);
@@ -802,7 +805,7 @@ export function UserAuthPanel({
             <span>{showingAccount && !accountUser?.bannedAt ? t("Your activity", "Ваша активность") : sentMagicLink ? t("Check your email", "Проверьте почту") : t("Your account", "Ваш аккаунт")}</span>
             <span />
           </header>}
-          {accountLoading && !user ? <p className="social-status" role="status">{t("Checking account…", "Проверяем аккаунт…")}</p> : showingAccount && accountUser?.bannedAt ? <>
+          {identityPending && !user ? <p className="social-status" role="status">{t("Checking account…", "Проверяем аккаунт…")}</p> : showingAccount && accountUser?.bannedAt ? <>
             {bannedBlock}
           </> : showingAccount ? <>
             {activityScreen()}

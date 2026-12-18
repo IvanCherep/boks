@@ -1,4 +1,5 @@
 import { sharePitch } from "@/lib/boks/share-preview";
+import type { AuthorPageIdentity } from "@/components/boks/client-types";
 
 /**
  * What a shared author link (`/@prokhorov`) looks like in a messenger.
@@ -127,6 +128,25 @@ export async function loadAuthorForShare(handle: string, options: RpcOptions = {
     ? page.shareVideo
     : null;
   return author;
+}
+
+/**
+ * The name, photo and buttons of an author's page, for the page to arrive
+ * with them (`app/a/[handle]/author-arrival.tsx`). What `get_boks_author_page`
+ * tells any visitor; null leaves it to the browser, which asks again anyway.
+ */
+export async function loadAuthorPageIdentityForArrival(handle: string, options: RpcOptions = {}): Promise<AuthorPageIdentity | null> {
+  const bare = bareHandle(handle);
+  if (!bare) return null;
+  const page = await publicRpc<AuthorPageIdentity | null>("get_boks_author_page", { p_handle: bare }, options);
+  if (!page || typeof page !== "object") return null;
+  return {
+    name: typeof page.name === "string" ? page.name : null,
+    photoVersion: typeof page.photoVersion === "number" ? page.photoVersion : null,
+    stagePhoto: typeof page.stagePhoto === "string" ? page.stagePhoto : null,
+    books: typeof page.books === "number" ? page.books : 0,
+    card: page.card === true,
+  };
 }
 
 /**

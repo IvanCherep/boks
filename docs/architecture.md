@@ -14,9 +14,9 @@ The module map and the data flows. Terms are defined in `CONTEXT.md`; the decisi
 ### Routes (`app/`)
 
 - `app/page.tsx`, `app/series/page.tsx`, `app/author/page.tsx`, `app/admin/page.tsx`: route entrypoints only. `app/boks-client.tsx` re-exports the three client surfaces.
-- `app/b/[id]/page.tsx`: a shared bok. Server-rendered so messengers get a title, description and cover (`lib/boks/share-preview.ts`); `open-shared-bok.tsx` then opens it in the reader.
+- `app/b/[id]/page.tsx`: a shared bok. Server-rendered so messengers get a title, description and cover (`lib/boks/share-preview.ts`); the page is the reader itself, waiting for that bok (`lib/boks/reader-arrival.ts`, ADR 0020).
 - `app/b/[id]/image/route.tsx` + `lib/boks/curtain.tsx`: the curtain link card (1200x630 JPEG) for a shared published bok: its registered cover behind the shared boks curtain (`public/share/curtain/`), title and byline. The publication check runs before the in-memory render cache; only owned static assets are read; `next/og` draws it. The image URL carries the card's key, which changes with anything drawn. `app/b/[id]/loop.mp4` serves the 10 s curtain loop (og:video) made by the server job `deploy/curtain/` from the layers at `app/b/[id]/curtain/[layer]`, after the same check.
-- `app/a/[handle]/page.tsx`: an author's public page.
+- `app/a/[handle]/page.tsx`: an author's public page: the reader opened on it (`author-arrival.tsx`, ADR 0020); `app/r/[handle]/page.tsx` does the same for a reader's page.
 - `app/api/feed/route.ts`: the canonical feed. Forwards the reader's Supabase JWT (the Worker holds no elevated credential), assigns the arm, ranks, records the served feed.
 - `app/api/geo/route.ts`: the two-letter country from Cloudflare's `CF-IPCountry`; the IP is never read.
 - `app/privacy/page.tsx`, `app/terms/page.tsx`: legal pages.

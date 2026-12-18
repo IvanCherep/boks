@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { boksOrigin } from "@/app/layout";
-import { OpeningAuthor } from "../../a/[handle]/opening-author";
-import { OpenSharedBok, OpeningSharedBok } from "../../b/[id]/open-shared-bok";
-import { sharedBokRedirectScript } from "@/lib/boks/shared-bok-redirect";
+import { ReaderFeed } from "@/app/boks-client";
+import { BoksErrorBoundary } from "@/components/boks/error-boundary";
+import { AuthorArrival } from "../../a/[handle]/author-arrival";
 import { OgVideo } from "@/components/boks/og-video";
 import { previewLabAuthor, previewLabFilePath, previewLabVariant } from "@/lib/boks/preview-lab";
 
@@ -56,22 +56,11 @@ export default async function PreviewLabPage({ params }: { params: RouteParams |
     <>
       {variant?.video && videoPath && <OgVideo url={`${boksOrigin}${videoPath}`} width={variant.video.width} height={variant.video.height} />}
       {variant?.bok ? (
-        <>
-          {/* A person goes straight to the reader; a crawler, which runs no script, keeps the page. */}
-          <script dangerouslySetInnerHTML={{ __html: sharedBokRedirectScript(variant.bok.id) }} />
-          <main className="reader-v44 reader-system-page">
-            <article className="reader-system-page__body">
-              <a href="/" className="brand-word brand-button">
-                boks
-              </a>
-              <h1 className="mt-8">{variant.bok.title}</h1>
-              <p className="mt-8 text-sm text-[var(--muted-foreground)]"><OpeningSharedBok /></p>
-            </article>
-            <OpenSharedBok id={variant.bok.id} />
-          </main>
-        </>
+        <BoksErrorBoundary v44>
+          <ReaderFeed initialView="feed" arrival={{ kind: "bok", id: variant.bok.id }} />
+        </BoksErrorBoundary>
       ) : (
-        <OpeningAuthor handle={previewLabAuthor} />
+        <AuthorArrival handle={previewLabAuthor} />
       )}
     </>
   );

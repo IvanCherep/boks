@@ -6,7 +6,7 @@ import { seriesSectionFromPath, seriesSectionPages } from "@/components/boks/ser
 import { ReaderFeed } from "../../boks-client";
 import { authorAliasFor } from "@/components/boks/author-portraits";
 import { authorAliasMetadata } from "@/lib/boks/author-alias-metadata";
-import { OpeningAuthor } from "../../a/[handle]/opening-author";
+import { AuthorArrival } from "../../a/[handle]/author-arrival";
 
 /**
  * A section of the series shelf at an address of its own, for its author to
@@ -53,7 +53,7 @@ export default async function SeriesSectionPage({ params }: { params: RouteParam
   if (!page) notFound();
   // A section that now stands for its author's page (`/series/veroslov`) opens it.
   const alias = page.profileAlias ? authorAliasFor(page.profileAlias) : null;
-  if (alias) return <OpeningAuthor handle={alias.portrait.handle} />;
+  if (alias) return <AuthorArrival handle={alias.portrait.handle} />;
   return (
     <BoksErrorBoundary v44>
       <ReaderFeed initialView="series" seriesCollection={page.collection} />

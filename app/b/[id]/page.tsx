@@ -25,5 +25,5 @@ export default async function SharedBokPage({
   const bok = await loadBokForShare(id);
   const card = bok ? curtainCardFor(bok) : null;
   const loop = card && (await curtainLoopReady(card)) ? `${boksOrigin}/b/${card.id}/loop.mp4?v=${card.key}` : null;
-  return <SharedBokView id={id} video={loop ? { url: loop, ...curtainLoopSize } : null} />;
+  return <SharedBokView id={id} bok={bok} video={loop ? { url: loop, ...curtainLoopSize } : null} />;
 }

@@ -4,7 +4,7 @@ import { authorShareTitle } from "@/lib/boks/share-link";
 import { authorSharePitch, bareHandle, loadAuthorForShare } from "@/lib/boks/author-preview";
 import { ribbonCardForAuthor, ribbonPreview } from "@/lib/boks/ribbon";
 import { OgVideo } from "@/components/boks/og-video";
-import { OpeningAuthor } from "../opening-author";
+import { AuthorArrival } from "../author-arrival";
 
 /**
  * The ribbon card under test (2026-11-11) for an author: `/a/<handle>/ribbon`
@@ -43,7 +43,7 @@ export default async function RibbonAuthorPage({ params }: { params: RouteParams
   return (
     <>
       {preview && <OgVideo url={preview.video.url} width={preview.video.width} height={preview.video.height} />}
-      <OpeningAuthor handle={handle} />
+      <AuthorArrival handle={handle} />
     </>
   );
 }

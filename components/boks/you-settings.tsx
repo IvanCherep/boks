@@ -80,8 +80,13 @@ function firstLine(passage: string | null) {
  * game, gifts for quests), then settings and the rest. Presentation only: the
  * parent retains every account and language controller.
  */
-export function YouSettings({ user, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSearch, onHome, onIntroduction, initialSection, daily, below, onOpenProfile, onReaderProfileSaved, library, onOpenActivity, escapeRef }: {
-  user: BoksUserContext | null; busy: boolean; handle: string; setHandle: (value: string) => void;
+export function YouSettings({ user, identityPending = false, activityLoaded = true, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSearch, onHome, onIntroduction, initialSection, daily, below, onOpenProfile, onReaderProfileSaved, library, onOpenActivity, escapeRef }: {
+  user: BoksUserContext | null;
+  /** Not known yet whether there is an account: the card keeps its place and says nothing. */
+  identityPending?: boolean;
+  /** The likes and follows below are this reader's, not merely not read yet. */
+  activityLoaded?: boolean;
+  busy: boolean; handle: string; setHandle: (value: string) => void;
   languages: string[]; saveLanguages: (languages: string[]) => Promise<void>; saveHandle: () => Promise<void>;
   follows: FollowedAuthor[]; unfollowing: string | null; unfollow: (id: string) => Promise<void>;
   deleteConfirmation: string; setDeleteConfirmation: (value: string) => void; deleteError: string; deleteAccount: () => Promise<void>;
@@ -236,7 +241,7 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
       <span className="you-hero__face you-hero__face--mark" aria-hidden="true">@</span>
       <span className="you-hero__name"><strong translate="no">@{user.handle}</strong><small translate="no">{user.email}</small></span>
     </div>
-  ) : (
+  ) : identityPending ? <div className="you-hero" role="status" aria-label={t("Checking account…", "Проверяем аккаунт…")} /> : (
     <div className="you-hero you-hero--guest">
       <span className="you-hero__name">
         <strong>{t("Your account", "Ваш аккаунт")}</strong>
@@ -265,8 +270,8 @@ export function YouSettings({ user, busy, handle, setHandle, languages, saveLang
     .filter((art): art is string => Boolean(art));
   const followedFaces = follows.filter((author) => author.photoVersion)
     .map((author) => authorPhotoPath(author.authorHandle, author.photoVersion, "s")).filter((src): src is string => Boolean(src));
-  const historyCovers = (readCovers.length ? readCovers : shelf.flatMap((section) => section.pieces.map((piece) => piece.cover)).filter(Boolean)).slice(0, 3);
-  const portraits = (followedFaces.length ? followedFaces : shelf.map((section) => section.photo).filter((src): src is string => Boolean(src))).slice(0, 3);
+  const historyCovers = (readCovers.length || !activityLoaded ? readCovers : shelf.flatMap((section) => section.pieces.map((piece) => piece.cover)).filter(Boolean)).slice(0, 3);
+  const portraits = (followedFaces.length || !activityLoaded ? followedFaces : shelf.map((section) => section.photo).filter((src): src is string => Boolean(src))).slice(0, 3);
   const likedCount = selectReaderLibraryItems(library, "liked").length;
   const libraryTiles = signedIn && !restricted && (
     <section className="you-section" aria-labelledby="you-library-title">

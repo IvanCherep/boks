@@ -50,6 +50,10 @@ export type AuthorSheetProps = {
   onOpenAccount?: () => void;
   /** Follow as soon as the author is loaded: a guest tapped Follow and has just signed in. */
   followOnOpen?: boolean;
+  /** The name, photo and buttons the server already sent with the page (`/@handle`). */
+  initialPage?: AuthorPageIdentity | null;
+  /** Who is reading is not known yet: Follow waits rather than asking an account holder to sign in. */
+  identityPending?: boolean;
 };
 
 export function AuthorSheet({
@@ -64,11 +68,13 @@ export function AuthorSheet({
   onOpenWriter,
   onOpenAccount,
   followOnOpen = false,
+  initialPage = null,
+  identityPending = false,
 }: AuthorSheetProps) {
   const { t } = useReaderPreferences();
   const [author, setAuthor] = useState<AuthorProfile | null>(null);
   // The name and photo the author set in the cabinet, if any.
-  const [page, setPage] = useState<AuthorPageIdentity | null>(null);
+  const [page, setPage] = useState<AuthorPageIdentity | null>(initialPage);
   // Why the page has no boks to show: still loading, unavailable, or a failed follow.
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -203,7 +209,7 @@ export function AuthorSheet({
       author={author}
       profileLink={profileLink}
       following={Boolean(author?.following)}
-      busy={busy}
+      busy={busy || identityPending}
       currentStoryId={currentStoryId}
       status={status}
       publishedBy={author?.byline ? author.authorHandle : null}

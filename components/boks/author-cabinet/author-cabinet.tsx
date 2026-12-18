@@ -77,6 +77,12 @@ type SheetState =
   | { kind: "confirm"; action: BokAction; item: AuthorBokSubmission }
   | { kind: "info"; title: string; body: string };
 
+/** Something on My page waits for its author: a reply from the team, or a work to look at. */
+function pageWaits(page: MyAuthorSpace | null) {
+  return Boolean(page?.space && ((page.unread ?? 0) > 0
+    || page.items.some((item) => item.work && ["ready", "changes_requested", "preparing"].includes(item.work.status))));
+}
+
 export function AuthorCabinet() {
   const w = useMessages(cabinetMessages);
   const previewText = useMessages(previewWords);
@@ -116,6 +122,8 @@ export function AuthorCabinet() {
   const seriesOpen = Boolean(series?.allowed && seriesRecorderOpenTo(series));
   /** An author with an open page publishes from My page, straight away (`docs/author-publishing.md`). */
   const [direct, setDirect] = useState(false);
+  /** My page and the way of publishing are read (or could not be): where the bare address leads is known. */
+  const [steerable, setSteerable] = useState(false);
   const libraryScroll = useRef(0);
   const bookLeave = useRef<(() => void) | null>(null);
   const setBookLeave = useCallback((leave: (() => void) | null) => { bookLeave.current = leave; }, []);
@@ -299,8 +307,10 @@ export function AuthorCabinet() {
   useEffect(() => {
     if (!user || user.isAnonymous) return;
     let active = true;
-    loadMyAuthorSpace().then((answer) => active && setMyPage(answer)).catch(() => undefined);
-    loadPublishing(null).then((answer) => active && setDirect(answer.direct)).catch(() => undefined);
+    void Promise.all([
+      loadMyAuthorSpace().then((answer) => active && setMyPage(answer)).catch(() => undefined),
+      loadPublishing(null).then((answer) => active && setDirect(answer.direct)).catch(() => undefined),
+    ]).then(() => { if (active) setSteerable(true); });
     // Access and invitations together: an account the team has invited never sees the page for authors.
     void Promise.all([loadMyAuthorAccess().catch(() => null), loadMyInvites().catch(() => [] as InviteOffer[]), loadMySeriesAccess()]).then(([value, invites, seriesAccess]) => {
       if (!active) return;
@@ -319,26 +329,27 @@ export function AuthorCabinet() {
   // Only from the bare cabinet address, once, and never for someone who
   // already publishes here (their library is what they come for).
   const steered = useRef(false);
+  /** Led on once; the library opened after that is the library. */
+  const [ledOn, setLedOn] = useState(false);
   useEffect(() => {
     if (steered.current || !access.loaded || view !== "library" || window.location.hash) return;
     if (access.value?.admin) return;
     const firstTime = (access.value?.published ?? 0) === 0;
     if (firstTime && offers.length > 0 && !inviteToken) {
       steered.current = true;
-      const timer = window.setTimeout(() => { setOffer(offers[0]); setView("invite"); }, 0);
+      const timer = window.setTimeout(() => { setLedOn(true); setOffer(offers[0]); setView("invite"); }, 0);
       return () => window.clearTimeout(timer);
     }
     // An author who publishes straight away works from the Workshop (My page is one tap away there).
     if (direct) {
       steered.current = true;
-      const timer = window.setTimeout(() => (workshopEnabled ? window.location.replace("/author/desk") : show("my-page", "replace")), 0);
+      const timer = window.setTimeout(() => (workshopEnabled ? window.location.replace("/author/desk") : (setLedOn(true), show("my-page", "replace"))), 0);
       return () => window.clearTimeout(timer);
     }
     // Also later: a reply from the team, or a work back from changes, is what they come for.
-    const waiting = myPage?.space && ((myPage.unread ?? 0) > 0 || myPage.items.some((item) => item.work && ["ready", "changes_requested", "preparing"].includes(item.work.status)));
-    if (waiting) {
+    if (pageWaits(myPage)) {
       steered.current = true;
-      const timer = window.setTimeout(() => show("my-page", "replace"), 0);
+      const timer = window.setTimeout(() => { setLedOn(true); show("my-page", "replace"); }, 0);
       return () => window.clearTimeout(timer);
     }
   }, [access, offers, myPage, view, inviteToken, show, direct]);
@@ -655,6 +666,20 @@ export function AuthorCabinet() {
   const withoutCabinet = access.value && !access.value.admin && access.value.published === 0 && !access.value.hasPage
     && offers.length === 0 && !inviteToken && !myPage?.space && !seriesOpen;
   if (withoutCabinet) return <AuthorLanding access={access.value} signedIn />;
+
+  // The bare address leads on - to the Workshop, My page or an invitation (the effect above). The
+  // library used to stand there meanwhile, and then be replaced.
+  const leadsOn = !ledOn && view === "library" && !inviteToken && !access.value?.admin && !window.location.hash
+    && (!steerable || direct || pageWaits(myPage) || (offers.length > 0 && (access.value?.published ?? 0) === 0));
+  if (leadsOn) {
+    return (
+      <div className="acab">
+        <main className="page detail-page">
+          <p className="desk-note">{w.loading}</p>
+        </main>
+      </div>
+    );
+  }
 
   // The recorder, on its own page: Studio's paper and ink, outside the cabinet's own styles.
   if (shown === "series" && seriesOpen) {
