@@ -15,7 +15,7 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
-**A shared bok is on screen at once (2026-12-19, ADR 0021).** The bok comes
+**A shared bok is on screen at once (2026-12-19, ADR 0021, release 20261219-011524-68547c8).** The bok comes
 with the page's HTML instead of being asked for after the session, the feed and
 the account: no loading screen on `/b/<slug>` and `/?bok=`. A guest who came by
 a link is no longer met with the welcome sheet over that bok; it comes when they
