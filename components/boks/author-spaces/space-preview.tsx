@@ -87,7 +87,7 @@ export function SpacePreviewPage() {
   const t = useMessages(words);
   const [preview, setPreview] = useState<SpacePreview | null>(null);
   const [status, setStatus] = useState("");
-  const [open, setOpen] = useState<PreviewItem | null>(null);
+  const [open, setOpen] = useState<{ item: PreviewItem; listen: boolean } | null>(null);
   // An open page's books and визитка, so «Книги» and «Ресурсы» stand as readers see them.
   const [identity, setIdentity] = useState<AuthorPageIdentity | null>(null);
   useEffect(() => {
@@ -130,12 +130,12 @@ export function SpacePreviewPage() {
         busy={false}
         preview={{ label: preview.access === "owner" ? t.visibleToOwner : t.visibleToEditors }}
         onToggleFollow={() => undefined}
-        onOpenBok={(id) => setOpen(built.byId.get(id) ?? null)}
+        onOpenBok={(id, series) => { const item = built.byId.get(id); setOpen(item ? { item, listen: series?.mode === "listen" } : null); }}
         onClose={() => { if (!embedded) window.location.href = "/author#my-page"; }}
         books={typeof identity?.books === "number" ? identity.books : 0}
         card={identity?.card === true}
       />
-      {open && <WorkPreview item={open} t={t} onClose={() => setOpen(null)} />}
+      {open && <WorkPreview item={open.item} t={t} watchFirst={open.listen} onClose={() => setOpen(null)} />}
     </>
   );
 }

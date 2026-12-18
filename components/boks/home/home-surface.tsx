@@ -9,7 +9,7 @@ import { loadFollowedAuthors, searchBoks, searchBoksAuthors, type BokSearchResul
 import { getBokArtwork } from "@/components/boks/reader/bok-artwork";
 import { coverVariant } from "@/lib/boks/cover-variant";
 import { authorPath, homeSurfacePath, type HomeSurface } from "@/lib/boks/reader-address";
-import { ReaderBookIcon, ReaderChevronIcon, ReaderChevronLeftIcon, ReaderCloseIcon, ReaderPlayIcon, ReaderSearchIcon } from "@/components/boks/reader/reader-icons";
+import { ReaderChevronIcon, ReaderChevronLeftIcon, ReaderCloseIcon, ReaderSearchIcon } from "@/components/boks/reader/reader-icons";
 import { SeriesLanguageSheet, useSeriesShelf } from "@/components/boks/series/series-view";
 import type { SeriesCollection, SeriesPiece } from "@/components/boks/series/series-catalogue";
 import { authorSearchTargetKey, type AuthorSearchResult } from "@/components/boks/author-search/author-search-controller";
@@ -17,6 +17,7 @@ import { AuthorCard, bokCount, inPageClick, Shelf, WorkCard } from "./home-cards
 import { clockLabel, followedPieces, premiereHeading, premieres, premiereWeeks, sectionAuthors, splitHomeSections, type DrawnSection } from "./home-data";
 import { PromoBanner } from "./promo-banner";
 import { useHomeWords } from "./home-words";
+import { useWorkChoice, type OpenMode } from "./work-choice";
 import { ThemeButton } from "./theme-button";
 
 /**
@@ -27,8 +28,6 @@ import { ThemeButton } from "./theme-button";
  *
  * A Series piece opens with a choice: listen (the Series) or read the text.
  */
-export type OpenMode = "listen" | "read";
-
 export type HomeSurfaceProps = {
   surface: HomeSurface;
   heard: ReadonlySet<string>;
@@ -61,13 +60,13 @@ export function HomeSurfaceView(props: HomeSurfaceProps) {
   const { surface, heard, focusCollection = null, onPiecesChanged, inert = false, navLive = false, nav } = props;
   const words = useHomeWords();
   const shelf = useSeriesShelf({ heard, focusCollection, onPiecesChanged });
-  const [choice, setChoice] = useState<{ piece: SeriesPiece; sequence: SeriesPiece[]; trigger: HTMLElement | null } | null>(null);
+  const choice = useWorkChoice();
   const [languagesOpen, setLanguagesOpen] = useState(false);
   // A sheet belongs to the page it was opened on: Back, Forward or a section closes it.
   const [sheetsOn, setSheetsOn] = useState(surface);
   if (sheetsOn !== surface) {
     setSheetsOn(surface);
-    setChoice(null);
+    choice.dismiss();
     setLanguagesOpen(false);
   }
   const scroller = useRef<HTMLDivElement>(null);
@@ -84,7 +83,7 @@ export function HomeSurfaceView(props: HomeSurfaceProps) {
   }, [surface]);
 
   function open(piece: SeriesPiece, trigger: HTMLElement, sequence: SeriesPiece[]) {
-    setChoice({ piece, sequence, trigger });
+    choice.ask(piece, trigger, (mode) => props.onOpenPiece(piece, mode, sequence));
   }
   const context: SurfaceContext = { ...props, sections, classicIds, newest, open, shelfState: shelf };
 
@@ -113,21 +112,7 @@ export function HomeSurfaceView(props: HomeSurfaceProps) {
           {surface === "search" && <SearchPage context={context} />}
         </div>
       </div>
-      {choice && (
-        <WorkChoice
-          piece={choice.piece}
-          onClose={() => {
-            const trigger = choice.trigger;
-            setChoice(null);
-            if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-          }}
-          onChoose={(mode) => {
-            const { piece, sequence } = choice;
-            setChoice(null);
-            props.onOpenPiece(piece, mode, sequence);
-          }}
-        />
-      )}
+      {choice.dialog}
       {languagesOpen && <SeriesLanguageSheet languages={shelf.languages} activeFilter={shelf.activeFilter} changeFilter={shelf.changeFilter} onClose={() => setLanguagesOpen(false)} />}
     </div>
   );
@@ -602,55 +587,6 @@ function SearchPage({ context }: { context: SurfaceContext }) {
         )}
       </div>
     </div>
-  );
-}
-
-// ------------------------------------------------------------------ the choice
-
-/**
- * Listen or read: the choice a Series piece opens with. A centred panel on a
- * computer, a sheet from the bottom on a phone. Esc, the close button and a
- * tap outside close it; focus stays inside while it is open.
- */
-function WorkChoice({ piece, onClose, onChoose }: { piece: SeriesPiece; onClose: () => void; onChoose: (mode: OpenMode) => void }) {
-  const words = useHomeWords();
-  const authorName = useAuthorName();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const length = clockLabel(piece.durationSeconds);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (!element.open) element.showModal();
-    return () => { if (element.open) element.close(); };
-  }, []);
-  return (
-    <dialog
-      ref={dialog}
-      className="bx-choice"
-      aria-labelledby="bx-choice-title"
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-    >
-      <div className="bx-choice__panel">
-        <header className="bx-choice__heading">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="bx-choice__cover" src={coverVariant(piece.cover, "t")} alt="" draggable={false} style={{ objectPosition: piece.coverFocus || undefined }} />
-          <div>
-            <h2 id="bx-choice-title">{piece.title}</h2>
-            <p>{authorName(piece.author)}</p>
-          </div>
-          <button type="button" className="bx-icon-button bx-choice__close" aria-label={words.close} onClick={onClose} autoFocus><ReaderCloseIcon size={20} /></button>
-        </header>
-        <div className="bx-choice__actions">
-          <button type="button" className="bx-choice__action bx-choice__action--listen" onClick={() => onChoose("listen")}>
-            <ReaderPlayIcon size={21} /><span>{words.listen}</span>{length && <time>{length}</time>}
-          </button>
-          <button type="button" className="bx-choice__action bx-choice__action--read" onClick={() => onChoose("read")}>
-            <ReaderBookIcon size={21} /><span>{words.read}</span>
-          </button>
-        </div>
-      </div>
-    </dialog>
   );
 }
 

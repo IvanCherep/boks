@@ -73,7 +73,8 @@ import type { PoemManifest } from "@/lib/boks/poetry/manifest";
 import { isBoksSeriesPiece } from "@/components/boks/cinema/series";
 import { loadLiveSeries, useLiveSeries } from "@/components/boks/series/live-series";
 import { InviteNudge } from "@/components/boks/author-spaces/invite-nudge";
-import { HomeSurfaceView, type OpenMode } from "@/components/boks/home/home-surface";
+import { HomeSurfaceView } from "@/components/boks/home/home-surface";
+import type { OpenMode } from "@/components/boks/home/work-choice";
 import { ReaderNav } from "@/components/boks/home/reader-nav";
 import {
   seriesPieceFor,
@@ -668,6 +669,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   const addressedBok = useRef<string | null>(null);
   /** A bok opened from a page (home, an author) got its own history entry: Back returns to that page. */
   const pushedBokEntry = useRef(false);
+  /** The Series piece last chosen on a page, and how: "Try again" repeats that choice. */
+  const chosenPiece = useRef<{ storyId: string; mode: OpenMode; sequence: SeriesPiece[] } | null>(null);
   useEffect(() => { authorOpenRef.current = Boolean(authorSheet); }, [authorSheet]);
   /** Where this visit came from; sent once the reader's identity is known. */
   const visitAttribution = useRef<JourneyAttribution | null>(null);
@@ -2653,29 +2656,45 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
       pendingSeriesFormat.current = null;
       setSeriesOpening(null);
       closedFormat();
-      if (pushedBokEntry.current && (window.history.state as { boksView?: string } | null)?.boksView === "bok") window.history.back();
     }
   }
 
 
   /**
-   * A Series piece chosen on a home page: listened to as the Series, or read
-   * as text in the feed, from its first line. Either way it carries the
-   * `series` entry and continues through the row it was chosen from.
+   * A Series piece chosen on a page (home, search, an author's): listened to
+   * as the Series, or read as text in the feed, from its first line. Either
+   * way it carries the `series` entry and continues through the row it was
+   * chosen from, and Back returns to the page.
    */
-  async function openHomePiece(piece: SeriesPiece, mode: OpenMode, sequence: SeriesPiece[]) {
-    if (mode === "listen") { void openSeriesPiece(piece, false, sequence); return; }
+  async function openChosenPiece(storyId: string, mode: OpenMode, sequence: SeriesPiece[]) {
     if (seriesOpening) return;
+    chosenPiece.current = { storyId, mode, sequence };
+    // Straight from an author's page to the bok, without the page under it in between.
+    if (authorSheet) { setAuthorSheet(null); setSearchOpen(false); setOnTheWay({ bokId: storyId, soft: true }); }
+    const piece = seriesPieceFor(storyId);
+    if (mode === "listen" && piece) { void openSeriesPiece(piece, false, sequence); return; }
     setSeriesSequence(sequence);
-    setSeriesOpening(piece.storyId);
-    const found = await openReadBoks(piece.storyId, "series");
+    setSeriesOpening(storyId);
+    pushBokEntry(storyId);
+    const found = await openReadBoks(storyId, "series");
     setSeriesOpening(null);
     if (!found) return;
     seriesAsText.current = true;
-    pendingTextOpen.current = piece.storyId;
+    pendingTextOpen.current = storyId;
     openFeed(false);
-    addressBok(piece.storyId);
-    if (currentStoryId === piece.storyId) { pendingTextOpen.current = null; showText(true); }
+    if (currentStoryId === storyId) { pendingTextOpen.current = null; showText(true); }
+  }
+
+  /** The address names a bok chosen on a page that never came on screen. */
+  function unopenedBokEntry() {
+    const state = window.history.state as { boksView?: string; bokId?: string } | null;
+    return pushedBokEntry.current && state?.boksView === "bok" && (seriesOpen || state.bokId !== currentStory?.id);
+  }
+
+  /** "It did not open" closes back to the page the bok was chosen on. */
+  function dismissOpenIssue() {
+    setOpenIssue(null);
+    if (unopenedBokEntry()) window.history.back();
   }
 
   /** A bok found by search that is not a Series piece: in the feed, as a shared link opens it. */
@@ -3103,7 +3122,10 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
    */
   function pushBokEntry(storyId: string, replace = false) {
     const state = { boksView: "bok", bokId: storyId };
-    if (replace && pushedBokEntry.current) window.history.replaceState(state, "", bokPath(storyId));
+    // Tried again after a failure, the bok already has its entry.
+    const here = window.history.state as { boksView?: string; bokId?: string } | null;
+    const again = here?.boksView === "bok" && here.bokId === storyId;
+    if ((replace || again) && pushedBokEntry.current) window.history.replaceState(state, "", bokPath(storyId));
     else { window.history.pushState(state, "", bokPath(storyId)); pushedBokEntry.current = true; }
     addressedBok.current = storyId;
     void loadBokSlug(storyId).then((slug) => {
@@ -3625,21 +3647,27 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   }
 
   const issueTitle = openIssue?.kind === "unavailable" ? t("Bok unavailable.", "Бок недоступен.") : openIssue?.kind === "audio" ? t("Audio unavailable", "Аудио недоступно") : t("Couldn’t load the bok.", "Не удалось загрузить бок.");
-  const openIssuePanel = openIssue && <ReaderSheet label={issueTitle} onClose={() => setOpenIssue(null)} className="reader-system-dialog">
+  const openIssuePanel = openIssue && <ReaderSheet label={issueTitle} onClose={dismissOpenIssue} className="reader-system-dialog">
     <div className="reader-system-page__body">
-      <header className="reader-system-page__header"><button type="button" aria-label={t("Back", "Назад")} onClick={() => setOpenIssue(null)}><ReaderBackIcon size={21} /></button><span>{openIssue.kind === "unavailable" ? t("Shared bok", "Ссылка на бок") : t("Connection error", "Ошибка соединения")}</span><span /></header>
+      <header className="reader-system-page__header"><button type="button" aria-label={t("Back", "Назад")} onClick={dismissOpenIssue}><ReaderBackIcon size={21} /></button><span>{openIssue.kind === "unavailable" ? t("Shared bok", "Ссылка на бок") : t("Connection error", "Ошибка соединения")}</span><span /></header>
       {openIssue.kind === "unavailable" ? <div className="reader-system-missing" aria-hidden="true"><span>b.</span><i /></div> : <div className="reader-system-art reader-system-art--offline" aria-hidden="true">·<i>—</i>·</div>}
       <h1 className="reader-system-title">{openIssue.kind === "unavailable" ? <>{t("Bok", "Бок")}<br />{t("unavailable.", "недоступен.")}</> : issueTitle}</h1>
     <div className="reader-system-actions">
       <p className="text-sm text-[var(--muted-foreground)]">{openIssue.kind === "unavailable" ? t("It may have been removed or is no longer published. You can keep reading from your feed.", "Возможно, его удалили или сняли с публикации. Вы можете продолжить чтение в ленте.") : t("Check your connection and try again.", "Проверьте соединение и попробуйте снова.")}</p>
       {openIssue.kind !== "unavailable" && <Button className="w-full" onClick={() => {
         const issue = openIssue;
+        const chosen = chosenPiece.current;
         if (issue.kind === "audio") openReadingFormat(issue.storyId);
+        else if (issue.entry === "series" && chosen?.storyId === issue.storyId) void openChosenPiece(chosen.storyId, chosen.mode, chosen.sequence);
         else if (issue.entry === "series" && seriesPieceFor(issue.storyId)) void openSeriesPiece(seriesPieceFor(issue.storyId)!);
         else void openReadBoks(issue.storyId, issue.entry);
       }}>{t("Try again", "Попробовать снова")}</Button>}
       {openIssue.kind === "audio" && <Button className="w-full" variant="secondary" onClick={() => readText()}>{t("Read text", "Читать текст")}</Button>}
-      <Button className="w-full" variant={openIssue.kind === "unavailable" ? "default" : "ghost"} onClick={() => { setOpenIssue(null); openFeed(); }}>{openIssue.kind === "unavailable" ? t("Open another bok", "Открыть другой бок") : t("Back to the feed", "Вернуться в ленту")}</Button>
+      <Button className="w-full" variant={openIssue.kind === "unavailable" ? "default" : "ghost"} onClick={() => {
+        if (unopenedBokEntry()) { pushedBokEntry.current = false; addressedBok.current = null; window.history.replaceState({ boksView: "feed" }, "", feedPath); }
+        setOpenIssue(null);
+        openFeed();
+      }}>{openIssue.kind === "unavailable" ? t("Open another bok", "Открыть другой бок") : t("Back to the feed", "Вернуться в ленту")}</Button>
       {openIssue.kind === "unavailable" && <Button variant="ghost" onClick={() => { setOpenIssue(null); openAccount("manual", "general", "feedback"); }}>{t("Report a broken link", "Сообщить о нерабочей ссылке")}</Button>}
     </div>
     </div>
@@ -3804,7 +3832,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
       openingStoryId={seriesOpening}
       signedIn={hasSignedInAccount}
       onPiecesChanged={setPublishedSeriesPieces}
-      onOpenPiece={(piece, mode, sequence) => void openHomePiece(piece, mode, sequence)}
+      onOpenPiece={(piece, mode, sequence) => void openChosenPiece(piece.storyId, mode, sequence)}
       onOpenBok={openSearchBok}
       onOpenAuthor={(handle, name) => openAuthor(handle, name)}
       onNavigate={openHome}
@@ -3827,24 +3855,14 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
       onClose={() => closeAuthor("back")}
       onOpenWriter={(writer) => openAuthor(authorSheet.handle, writer)}
       onOpenAccount={authorSheet.authorName ? () => openAuthor(authorSheet.handle) : undefined}
-      onOpenBok={(storyId) => {
-        // The author's address stays in history under the bok's own entry: Back and the
-        // player's ← return to this page (it used to be replaced by Главная).
+      // The author's address stays in history under the bok's own entry: Back and the
+      // player's ← return to this page (it used to be replaced by Главная).
+      onOpenBok={(storyId, series) => {
+        if (series) { void openChosenPiece(storyId, series.mode, series.sequence); return; }
         setAuthorSheet(null);
         setSearchOpen(false);
-        // Opened over the Series shelf: a series piece starts its player, as
-        // from the shelf itself; anything else leaves the shelf for the feed.
-        // Opening it in the feed under the shelf left the shelf on screen.
-        if (seriesOpen) {
-          const piece = seriesPieceFor(storyId);
-          if (piece) {
-            // Straight from the author's page to the player, without the page under it in between.
-            if (!seriesOpening) setOnTheWay({ bokId: storyId, soft: true });
-            void openSeriesPiece(piece);
-            return;
-          }
-          openFeed();
-        }
+        // Opened over the home page: the text leaves it for the feed.
+        if (seriesOpen) openFeed();
         pushBokEntry(storyId);
         void openReadBoks(storyId, "author");
       }}

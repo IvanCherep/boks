@@ -86,7 +86,7 @@ function pageWaits(page: MyAuthorSpace | null) {
 export function AuthorCabinet() {
   const w = useMessages(cabinetMessages);
   const previewText = useMessages(previewWords);
-  const [reading, setReading] = useState<PreviewItem | null>(null);
+  const [reading, setReading] = useState<{ item: PreviewItem; listen: boolean } | null>(null);
   const language = useUiLanguage();
   const toast = useToast();
   const [user, setUser] = useState<BoksUserContext | null>(null);
@@ -797,13 +797,14 @@ export function AuthorCabinet() {
           books={previewExtras?.books ?? 0}
           card={previewExtras?.card ?? false}
           onToggleFollow={() => undefined}
-          onOpenBok={async (id) => {
+          onOpenBok={async (id, series) => {
             const preview = await loadSpacePreview(null);
-            setReading(preview.items.find(item=>item.bokId===id) ?? null);
+            const item = preview.items.find(item=>item.bokId===id);
+            setReading(item ? { item, listen: series?.mode === "listen" } : null);
           }}
           onClose={() => go("my-page")}
         />
-        {reading && <WorkPreview item={reading} t={previewText} onClose={()=>setReading(null)} />}
+        {reading && <WorkPreview item={reading.item} t={previewText} watchFirst={reading.listen} onClose={()=>setReading(null)} />}
       </>
     );
   }

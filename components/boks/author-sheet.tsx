@@ -9,7 +9,7 @@ import { haptic } from "@/components/boks/reader-haptics";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { currentUiLanguage } from "@/components/boks/ui-language";
 import { authorPortraitFor } from "@/components/boks/author-portraits";
-import { AuthorPortraitPage } from "@/components/boks/author-portrait-page";
+import { AuthorPortraitPage, type SeriesChoice } from "@/components/boks/author-portrait-page";
 import { setAuthorPageFollow } from "@/components/boks/author-spaces/data";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
 
@@ -37,7 +37,7 @@ export type AuthorSheetProps = {
   currentStoryId?: string;
   canFollow: boolean;
   onClose: () => void;
-  onOpenBok: (storyId: string) => void;
+  onOpenBok: (storyId: string, series?: SeriesChoice) => void;
   onRequestAccount: () => void;
   onFollowChanged?: (authorUserId: string, following: boolean) => void;
   /** Opens one writer from a publisher's list. */

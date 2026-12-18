@@ -12,7 +12,8 @@ import type { AuthorProfile } from "@/components/boks/client-types";
 import { splitAuthorName } from "@/components/boks/author-rings";
 import { AuthorStage } from "@/components/boks/author-stage/author-stage";
 import { bokArtworkFocus, getBokArtwork } from "@/components/boks/reader/bok-artwork";
-import { seriesPieceFor } from "@/components/boks/series/series-catalogue";
+import { seriesPieceFor, type SeriesPiece } from "@/components/boks/series/series-catalogue";
+import { useWorkChoice, type OpenMode } from "@/components/boks/home/work-choice";
 import { poemManifestFor } from "@/components/boks/poetry/poems";
 import { LinkOnlyPoem } from "@/components/boks/link-only/link-only-poem";
 import { linkOnlyCover } from "@/lib/boks/link-only";
@@ -34,7 +35,9 @@ const authorCardSizes = "(min-width: 1051px) 30vw, (min-width: 761px) and (orien
  * Follow, and a link down "To the boks". A small Share opens the public
  * profile link with a picture of the page for a story or a post, the
  * "Page" card of "For social media" (`docs/story-kit.md`). Below, on the same dark ground, the boks as equal square
- * covers; a publisher of many writers also gets an index of them.
+ * covers; a publisher of many writers also gets an index of them. A Series
+ * asks how to open it, listen or read, with the home page's own dialog
+ * (`home/work-choice.tsx`); a text opens at once.
  *
  * Replaces the author sheet, and keeps its behaviour: Escape and Back close
  * it, Follow is the real follow.
@@ -47,6 +50,9 @@ export type AuthorPageIdentity = {
   thumb?: string | null;
   focus?: string;
 };
+
+/** How a Series was chosen to open, and the page's other Series: what plays next. */
+export type SeriesChoice = { mode: OpenMode; sequence: SeriesPiece[] };
 
 export function AuthorPortraitPage({
   identity,
@@ -77,7 +83,8 @@ export function AuthorPortraitPage({
   /** The account that publishes this writer, when it is not their own (`@boks`). */
   publishedBy?: string | null;
   onToggleFollow: () => void;
-  onOpenBok: (storyId: string) => void;
+  /** With `series`, a Series the reader chose to listen to or to read; without it, a text. */
+  onOpenBok: (storyId: string, series?: SeriesChoice) => void;
   onOpenWriter?: (name: string) => void;
   onOpenAccount?: () => void;
   onClose: () => void;
@@ -103,6 +110,7 @@ export function AuthorPortraitPage({
   useEffect(() => { if (startOpen) forgetStageOpen(); }, [startOpen]);
   /** A Series played here, from its link-only folder: not yet one the reader can open. */
   const [playing, setPlaying] = useState<string | null>(null);
+  const { ask: askHow, dialog: choiceDialog, open: choosing } = useWorkChoice();
   const [notice, setNotice] = useState("");
   const [copyFallback, setCopyFallback] = useState(false);
   const page = useRef<HTMLDivElement>(null);
@@ -124,14 +132,15 @@ export function AuthorPortraitPage({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      // The open choice takes Escape itself; the page stays.
+      if (event.key !== "Escape" || choosing) return;
       event.preventDefault();
       if (sharing) setSharing(false);
       else onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sharing, onClose]);
+  }, [sharing, choosing, onClose]);
 
   // Covers rise in as they come into view; reduced motion shows them at once (CSS).
   useEffect(() => {
@@ -167,9 +176,22 @@ export function AuthorPortraitPage({
   const openShare = () => { if (preview) return; setCopyFallback(false); setSharing(true); };
   const boks = author?.boks ?? [];
   const writers = author && !author.byline && author.writers.length > 1 ? author.writers : [];
+  /** A text opens at once; a Series asks first, as on the home page. */
+  function openCard(bok: AuthorBok, trigger: HTMLElement) {
+    const own = ownSeriesOf(bok);
+    const piece = bok.seriesHeld ? null : seriesPieceFor(bok.id);
+    if (!own && !piece) { onOpenBok(bok.id); return; }
+    const work = piece ?? { title: bok.title, author: bok.authorName || identity.name, cover: bokCover(bok) ?? "", coverFocus: bokArtworkFocus(bok.id), durationSeconds: 0 };
+    askHow(work, trigger, (mode) => {
+      if (own && mode === "listen") { setPlaying(own); return; }
+      const sequence = boks.flatMap((other) => (other.seriesHeld ? [] : seriesPieceFor(other.id) ?? []));
+      onOpenBok(bok.id, { mode, sequence });
+    });
+  }
   const shareIcon = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 19 8-19 8 4-8zm4 8h15" /></svg>;
 
   return (
+    <>
     <div ref={page} className={`ap${preview ? " ap--preview" : ""}`} role="dialog" aria-modal="true" aria-label={shownName} tabIndex={-1}>
       {preview && <div className="ap-preview-flag" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>{preview.label}</div>}
       <AuthorStage
@@ -247,17 +269,13 @@ export function AuthorPortraitPage({
           )}
           <ul className="ap-grid" aria-label={t(`All boks by ${shownName}`, `Все боки: ${shownName}`)}>
             {boks.map((bok, index) => {
-              // A Series the page holds itself, until the reader can open it as one.
-              const ownSeries = bok.seriesPiece && !poemManifestFor(bok.id) ? bok.seriesPiece : null;
-              const artwork = bok.artwork ?? getBokArtwork({ id: bok.id, coverVersion: bok.coverVersion }) ?? (bok.seriesPiece ? linkOnlyCover(bok.seriesPiece) : null);
-              // Series by what the page published, or, for pages from before
-              // that, by the production registered for the bok - unless a
-              // Series version is attached and still closed.
-              const series = bok.format === "series" || Boolean(ownSeries) || (Boolean(seriesPieceFor(bok.id)) && !bok.seriesHeld);
+              const artwork = bokCover(bok);
+              const series = bokIsSeries(bok);
               return (
                 <li key={bok.id}>
                   <button type="button" className={`ap-card ap-reveal${bok.id === currentStoryId ? " is-current" : ""}`}
-                    style={{ "--ap-delay": `${(index % 3) * 55}ms` } as CSSProperties} onClick={() => (ownSeries ? setPlaying(ownSeries) : onOpenBok(bok.id))}>
+                    style={{ "--ap-delay": `${(index % 3) * 55}ms` } as CSSProperties} 
+                    onClick={(event) => openCard(bok, event.currentTarget)}>
                     <span className="ap-card__art" aria-hidden="true">
                       {artwork ? <>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -326,6 +344,9 @@ export function AuthorPortraitPage({
         </div>
       )}
     </div>
+    {/* Beside the page, not in it: `.ap` styles every button and icon inside it. */}
+    {choiceDialog}
+    </>
   );
 }
 
@@ -333,9 +354,17 @@ export function AuthorPortraitPage({
 function bokCover(bok: AuthorBok) {
   return bok.artwork ?? getBokArtwork({ id: bok.id, coverVersion: bok.coverVersion }) ?? (bok.seriesPiece ? linkOnlyCover(bok.seriesPiece) : null);
 }
+/** A Series the page holds itself, until the reader can open it as one. */
+function ownSeriesOf(bok: AuthorBok) {
+  return bok.seriesPiece && !poemManifestFor(bok.id) ? bok.seriesPiece : null;
+}
+/**
+ * Series by what the page published, or, for pages from before that, by the
+ * production registered for the bok - unless a Series version is attached and
+ * still closed.
+ */
 function bokIsSeries(bok: AuthorBok) {
-  const ownSeries = bok.seriesPiece && !poemManifestFor(bok.id);
-  return bok.format === "series" || Boolean(ownSeries) || (Boolean(seriesPieceFor(bok.id)) && !bok.seriesHeld);
+  return bok.format === "series" || Boolean(ownSeriesOf(bok)) || (Boolean(seriesPieceFor(bok.id)) && !bok.seriesHeld);
 }
 
 /**
