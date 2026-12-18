@@ -15,6 +15,13 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**Hidden Series keep their picture (2026-12-19, release 20261219-002504-9288e69).**
+The 32 poems whose synthetic-voice Series were hidden on 2026-12-03 showed a
+letter instead of a cover in the feed, and their curtain loops opened on an
+empty window: the registry named a hidden Series only by id. Migration
+`20261219110000` adds `hiddenCovers` to `get_boks_series_registry`; such a bok
+reads as a text with the Series' picture, and the curtain job remade its loop.
+
 **Redesign QA round (2026-12-18, release 20261218-235444-547c02e).** A
 second pass over every reader and author path after the v130 roll-out. Reader:
 the phone wordmark (the seasonal hat no longer hides the «s»), the kit's tab
