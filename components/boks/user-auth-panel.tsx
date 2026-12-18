@@ -1,6 +1,7 @@
 "use client";
 
 import type React from "react";
+import { browserKeepsAccount } from "@/lib/boks/kept-account";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Mail, MessageCircle, Pause, Search } from "lucide-react";
 import { coverVariant } from "@/lib/boks/cover-variant";
@@ -202,7 +203,7 @@ export function UserAuthPanel({
   notice = "",
   guestReadCount,
   currentUser,
-  identityPending = false,
+  identityPending: lookupPending = false,
   onClose,
   onOpenReadBoks,
   onUserChanged,
@@ -361,9 +362,13 @@ export function UserAuthPanel({
   // old one first.
   const opening = open ? [reason, intent, surface, initialSection ?? ""].join("|") : null;
   const [openedAs, setOpenedAs] = useState<string | null>(null);
+  /** A browser that keeps no account is a guest's: nothing to wait for. */
+  const [mayHaveAccount, setMayHaveAccount] = useState(true);
+  const identityPending = lookupPending && mayHaveAccount;
   if (openedAs !== opening) {
     setOpenedAs(opening);
     if (opening !== null) {
+      if (typeof window !== "undefined") setMayHaveAccount(browserKeepsAccount());
       // A code sent before a reload or a close: back to entering it (pending-email-code.ts).
       const pending = signedInNow || typeof window === "undefined" ? null : readPendingEmailCode(surface);
       setStatus("");
