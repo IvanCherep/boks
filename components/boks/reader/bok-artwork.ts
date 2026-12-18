@@ -1,4 +1,5 @@
 import { seriesPieceFor } from "@/components/boks/series/series-catalogue";
+import { hiddenSeriesCoverFor } from "@/components/boks/series/live-series";
 import { catalogueBokArtwork } from "@/lib/boks/catalogue-artwork";
 import { ownCoverPath } from "@/lib/boks/own-cover";
 
@@ -9,7 +10,9 @@ function artworkFor(bokId?: string) {
   // The Series shelf continues to own its separate authored coverFocus.
   if (series) return { cover: series.cover, coverFocus: "50% 50%" };
   const artwork = Object.prototype.hasOwnProperty.call(catalogueBokArtwork, bokId) ? catalogueBokArtwork[bokId] : undefined;
-  return artwork ? { cover: `/covers/${bokId}.webp`, ...artwork } : null;
+  if (artwork) return { cover: `/covers/${bokId}.webp`, ...artwork };
+  // A Series the team hid reads as a text, but its picture stays the cover.
+  return hiddenSeriesCoverFor(bokId);
 }
 
 /**

@@ -150,6 +150,8 @@ export type SeriesRegistry = {
   sections: readonly RegistrySection[];
   /** Authors' names in Latin letters chosen by the team, for the English interface (`authorNameIn`). */
   latin?: LatinNames;
+  /** A hidden Series' picture, still the bok's cover (`hiddenSeriesCoverFor`). */
+  hiddenCovers?: ReadonlyMap<string, { cover: string; coverFocus: string }>;
 };
 
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -210,7 +212,16 @@ export function readSeriesRegistry(answer: unknown): SeriesRegistry {
       position: typeof item.position === "number" && Number.isInteger(item.position) && item.position >= 0 ? item.position : null,
     });
   }
-  return { pieces, hidden, sections, latin: readLatinNames((raw as { latin?: unknown }).latin) };
+  const hiddenCovers = new Map<string, { cover: string; coverFocus: string }>();
+  const kept = (raw as { hiddenCovers?: unknown }).hiddenCovers;
+  if (kept && typeof kept === "object" && !Array.isArray(kept)) {
+    for (const [storyId, value] of Object.entries(kept as Record<string, { cover?: unknown; coverFocus?: unknown } | null>)) {
+      if (!hidden.has(storyId) || typeof value?.cover !== "string" || !coverShape.test(value.cover)) continue;
+      const focus = typeof value.coverFocus === "string" && /^[0-9. %a-z-]{1,40}$/i.test(value.coverFocus) ? value.coverFocus : "50% 40%";
+      hiddenCovers.set(storyId, { cover: value.cover, coverFocus: focus });
+    }
+  }
+  return { pieces, hidden, sections, latin: readLatinNames((raw as { latin?: unknown }).latin), hiddenCovers };
 }
 
 /** What this build knew: the snapshot, until the live answer replaces it. */
@@ -230,6 +241,11 @@ export function seriesRegistry(): SeriesRegistry {
 /** Did the team hide this bok's Series? Then it opens, and is listed, as an ordinary text. */
 export function isSeriesHidden(storyId: string | null | undefined): boolean {
   return Boolean(storyId && registry.hidden.has(storyId));
+}
+
+/** The picture of a Series the team hid: the bok reads as a text but keeps its cover. */
+export function hiddenSeriesCoverFor(storyId: string | null | undefined): { cover: string; coverFocus: string } | null {
+  return storyId ? (registry.hiddenCovers?.get(storyId) ?? null) : null;
 }
 
 export function registryPieceFor(storyId: string | null | undefined): RegistryPiece | null {

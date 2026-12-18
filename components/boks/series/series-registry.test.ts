@@ -3,6 +3,7 @@ import { isBoksSeriesPiece } from "@/components/boks/cinema/series";
 import { poemManifestFor, poemStoryIds, sandboxPoems } from "@/components/boks/poetry/poems";
 import { readSeriesRegistry, setLiveSeries, setSeriesRegistry, type SeriesRegistry } from "@/components/boks/series/live-series";
 import { fixtureRegistry } from "@/components/boks/series/registry-test-setup";
+import { getBokArtwork, getBokPosterArtwork } from "@/components/boks/reader/bok-artwork";
 import { seriesCollections, seriesPieceFor, seriesPieces, seriesShelfOrder, shelfRegistry } from "@/components/boks/series/series-catalogue";
 
 const classic = seriesPieces().find((piece) => piece.format === "poem" && piece.storyId && poemManifestFor(piece.storyId)?.startsWith("/poetry/"))!;
@@ -69,6 +70,23 @@ describe("the Series registry is the only list", () => {
     expect(poemManifestFor(classic.storyId)).toBeNull();
     expect(isBoksSeriesPiece(lion.storyId)).toBe(false);
     expect(seriesPieceFor(classic.storyId)).toBeNull();
+  });
+
+  it("keeps a hidden Series' picture as the bok's cover", () => {
+    const other = "3f0f0f0f-1111-4222-8333-444444444444";
+    use(readSeriesRegistry({
+      ...answer, pieces: [], hidden: [classic.storyId],
+      hiddenCovers: {
+        [classic.storyId]: { cover: "/series/winter-morning.webp", coverFocus: "40% 30%" },
+        [other]: { cover: "/series/not-hidden.webp" },
+        [lion.storyId]: { cover: "https://evil.example/x.webp" },
+      },
+    }));
+    expect(seriesPieceFor(classic.storyId)).toBeNull();
+    expect(getBokArtwork({ id: classic.storyId })).toBe("/series/winter-morning.webp");
+    expect(getBokPosterArtwork(classic.storyId)).toBe("/share/art/winter-morning.jpg");
+    expect(getBokArtwork({ id: other })).toBeNull();
+    expect(readSeriesRegistry({ ...answer, hidden: [lion.storyId], hiddenCovers: { [lion.storyId]: { cover: "https://evil.example/x.webp" } } }).hiddenCovers?.size).toBe(0);
   });
 
   it("draws each piece once on the shelf, none hidden, no cinema without code", () => {
