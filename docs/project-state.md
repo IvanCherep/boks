@@ -15,6 +15,14 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**An author's page asks: listen or read (2026-12-19, release
+20261219-020526-246a82a).** A Series card on an author's page, and in the
+cabinet's preview of it, opens the home page's dialog
+(`components/boks/home/work-choice.tsx`, one for every page); a text still
+opens at once. Back returns to the page, Next goes on through that author's
+Series instead of the whole shelf. A bok that does not load says so until the
+message is closed, and "Try again" repeats the choice.
+
 **A shared bok is on screen at once (2026-12-19, ADR 0021, release 20261219-011524-68547c8).** The bok comes
 with the page's HTML instead of being asked for after the session, the feed and
 the account: no loading screen on `/b/<slug>` and `/?bok=`. A guest who came by
