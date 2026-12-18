@@ -15,6 +15,20 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**Redesign QA round (2026-12-18, release 20261218-235444-547c02e).** A
+second pass over every reader and author path after the v130 roll-out. Reader:
+the phone wordmark (the seasonal hat no longer hides the «s»), the kit's tab
+icons, badges in «Каждый день» keep their text on hover, «Подписки» shows faces
+and names (migration `20261219100000`: `get_my_followed_authors` also returns
+`name` and `photoVersion`, additive), Back from a bok returns to the author
+page, a missing `/@handle` says so, `/r/` links keep their address, «‹ Главная»
+on subpages, search in the kit's form, light gifts / welcome / profile sheets.
+Author: terms cards no longer overlap, the guest header on cabinet pages,
+billing asks a guest to sign in, «Как видят читатели» with books, resources and
+an inert Follow, hints in an empty chat and an empty order. Full backup before
+the migration: `/opt/boks/backups/full-20261218-235159-pre-redesign-qa`
+(database part also in `~/boks-secrets/backups`).
+
 **Author shelves' colour bands reach the page's edges (2026-12-17, release
 20261217-162909-40b7c32).** In the dark theme the band under each author
 shelf on Главная stopped at the content column: off-screen skipping
