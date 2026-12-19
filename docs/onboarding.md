@@ -23,7 +23,26 @@ see `docs/local-agent-infrastructure.md`.
 - The record is `localStorage["boks-onboarding"]`, with `tour: 2`. Finishing the
   first introduction does not count: those guests see the banner too.
 - **Anyone**, signed in or not, opens it again from Settings > «Знакомство с
-  boks». `/?welcome=1` opens it on purpose; the mark leaves the address.
+  boks».
+
+## The link to share: `/start`
+
+`https://tryboks.com/start` (`app/start/page.tsx`) opens the tour at once, for
+anyone, also for a browser that has finished it. It is for social networks:
+whoever follows the link is in the tour from the first paint, with the home
+page under it. The address stays `/start` while the tour is open, so a reload
+or a copied address opens it again, and becomes `/` when it closes.
+
+- In Telegram share `https://go.tryboks.com/start`: Telegram cannot reach our
+  server, so only that address gets a preview there (`deploy/link-preview`).
+- `utm_source`, `link` and a reader's code `s` are counted as on any page.
+- The preview's picture is one for every language: the mosaic «Приглашаем
+  почитать в boks» (`public/voices/start-share.jpg`, 1200x630, cut from the
+  designers' 2160x1440). Its words follow the language the bot asks for,
+  Russian when it names none. Networks keep a picture by its address: a new
+  picture needs a new file name.
+
+`/?welcome=1` opens it too; the mark leaves the address.
 
 ## Leaving it
 

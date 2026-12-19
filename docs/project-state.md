@@ -15,6 +15,12 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**The introduction has an address to share: `/start` (2026-12-19).** A link from
+a social network opens the tour from the first paint, over the home page, for
+anyone; closed, the address becomes `/`. In Telegram share
+`go.tryboks.com/start`. The cookie notice now waits for the tour to close: it
+used to count itself as seen under it. `docs/onboarding.md`.
+
 **An author's page asks: listen or read (2026-12-19, release
 20261219-020526-246a82a).** A Series card on an author's page, and in the
 cabinet's preview of it, opens the home page's dialog

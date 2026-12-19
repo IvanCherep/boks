@@ -1,8 +1,9 @@
 /**
  * Who meets the introduction to boks (docs/onboarding.md). It never opens by
  * itself: a guest sees an invitation on the home page and on the feed's cover
- * until they finish it or close the invitation. `?welcome=1` opens it on
- * purpose, and Settings opens it again for anyone.
+ * until they finish it or close the invitation. `/start` (the link for social
+ * networks) and `?welcome=1` open it on purpose, and Settings opens it again
+ * for anyone.
  */
 
 export const onboardingStorageKey = "boks-onboarding";

@@ -12,7 +12,7 @@ import { defineMessages } from "@/lib/i18n/messages";
  * no advertising or third-party trackers, so this informs rather than asks.
  *
  * It waits for the reading to be free: never over the guest welcome, the day
- * card or an open sheet, and never inside a frame (Studio's previews).
+ * card or an open sheet, never unseen under the introduction (a modal dialog), and never inside a frame (Studio's previews).
  *
  * Shown once is enough (2026-11-20, the same evening): it informs, it does not
  * ask, so it counts as seen the moment it appears, and it leaves by itself after
@@ -74,7 +74,7 @@ function markSeen() {
 
 /** Something already asks for the reader's attention: the notice waits its turn. */
 function busy() {
-  return Boolean(document.querySelector(".guest-card, .day-card, [aria-modal='true'], .auth-overlay, .scrim"));
+  return Boolean(document.querySelector(".guest-card, .day-card, dialog[open], .tour-arriving, [aria-modal='true'], .auth-overlay, .scrim"));
 }
 
 export function CookieNotice() {

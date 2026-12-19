@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authorFromPath, authorPath, bokPath, feedPath, homeSurfaceFromPath, homeSurfacePath, isBokPath } from "@/lib/boks/reader-address";
+import { authorFromPath, authorPath, bokPath, feedPath, homeSurfaceFromPath, homeSurfacePath, isBokPath, isStartPath, startPath } from "@/lib/boks/reader-address";
 
 describe("the reader's sections", () => {
   it("opens the home page at / and at the shelf's old addresses", () => {
@@ -7,6 +7,15 @@ describe("the reader's sections", () => {
     expect(homeSurfaceFromPath("/series")).toBe("home");
     expect(homeSurfaceFromPath("/series/")).toBe("home");
     expect(homeSurfaceFromPath("/series/classics")).toBe("home");
+  });
+
+  it("keeps the home page under the introduction at /start", () => {
+    expect(homeSurfaceFromPath(startPath)).toBe("home");
+    expect(homeSurfacePath("home")).toBe("/");
+    expect(isStartPath("/start")).toBe(true);
+    expect(isStartPath("/start/")).toBe(true);
+    expect(isStartPath("/")).toBe(false);
+    expect(isStartPath("/started")).toBe(false);
   });
 
   it("knows search, premieres, authors and the classics, and nothing else", () => {

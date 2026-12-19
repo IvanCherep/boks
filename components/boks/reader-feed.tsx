@@ -152,7 +152,7 @@ import { useReadingRequest } from "@/components/boks/what-to-read/use-reading-re
 import { cancelIntentMotion, captureIntentCover, playIntentMotion, ribbonDuration } from "@/components/boks/what-to-read/intent-motion";
 import { isEmptyReadingRequest, normalizeReadingRequest, strictFacets, type ReadingRequest } from "@/lib/boks/facets/request";
 import { bokShareUrl } from "@/lib/boks/share-link";
-import { authorFromPath, authorPath, bokPath, feedPath, homeSurfaceFromPath, homeSurfacePath, isBokPath, type HomeSurface } from "@/lib/boks/reader-address";
+import { authorFromPath, authorPath, bokPath, feedPath, homeSurfaceFromPath, homeSurfacePath, isBokPath, isStartPath, type HomeSurface } from "@/lib/boks/reader-address";
 import { emptyReaderSignals, type ReaderSignals } from "@/lib/boks/recommendations";
 import { completePendingBoksMagicLinkProfile, consumeBoksMagicLinkRedirectNotice, getCurrentSupabaseUser, supabase } from "@/lib/boks/supabase-client";
 import { currentBoksTermsVersion, UserAuthPanel } from "@/components/boks/user-auth-panel";
@@ -550,7 +550,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   const readingRequest = useReadingRequest(() => onReadingRequestExpired.current());
   const [user, setUser] = useState<BoksUserContext | null>(null);
   /** The introduction to boks is over the page (docs/onboarding.md). */
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(arrival?.kind === "introduction");
   const [authPanelOpen, setAuthPanelOpen] = useState(false);
   /** Signing up from the introduction's last scene: the same email flow, in its look. */
   const [fromIntroduction, setFromIntroduction] = useState(false);
@@ -756,14 +756,14 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   // A page shown over the feed names the tab; the feed gives it back to
   // "boks" once a page has named it (a bok opened from a link keeps its own).
   const titledBySurface = useRef(false);
-  const arrivedOnAuthor = Boolean(authorSheet?.arrived);
+  // An author's page or the introduction the address opened keeps its own title.
+  const ownTitle = Boolean(authorSheet?.arrived) || (arrival?.kind === "introduction" && onboardingOpen);
   useEffect(() => {
-    // An author's page the address opened keeps its own title.
-    if (arrivedOnAuthor) return;
+    if (ownTitle) return;
     if (seriesOpen) titledBySurface.current = true;
     else if (!titledBySurface.current) return;
     document.title = seriesOpen ? surfaceTitleWords[homeSurface] : surfaceTitleWords.home;
-  }, [arrivedOnAuthor, seriesOpen, homeSurface, surfaceTitleWords]);
+  }, [ownTitle, seriesOpen, homeSurface, surfaceTitleWords]);
   const [seriesHeard, setSeriesHeard] = useState<ReadonlySet<string>>(() => new Set());
   /** The piece being loaded from the shelf; its card shows a spinner. */
   const [seriesOpening, setSeriesOpening] = useState<string | null>(null);
@@ -2069,6 +2069,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
       if (author) { setAuthorSheet({ handle: author }); return; }
       setSeriesOpen(surface !== null);
       if (surface) setHomeSurface(surface);
+      // Forward to the introduction's own address, left by closing it.
+      if (isStartPath(window.location.pathname)) setOnboardingOpen(true);
       reopenBok();
     };
     window.addEventListener("popstate", onPopState);
@@ -3272,7 +3274,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
     return () => { live = false; window.removeEventListener("storage", read); };
   }, []);
   // The introduction never opens by itself (docs/onboarding.md): the home page
-  // and the cover invite a guest, and `?welcome=1` opens it on purpose.
+  // and the cover invite a guest, and `/start` or `?welcome=1` opens it on purpose.
   useEffect(() => {
     if (!identitySettled || onboardingChecked.current) return;
     const timer = window.setTimeout(() => {
@@ -3294,6 +3296,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
     setOnboardingRecord(rememberIntroduction(completed ? "completed" : "skipped"));
     setGuestWelcomeSeen(true);
     setOnboardingOpen(false);
+    // `/start` is the introduction's address: closed, the page under it is the home page.
+    if (isStartPath(window.location.pathname)) window.history.replaceState(window.history.state, "", homeSurfacePath("home"));
     if (register && !hasSignedInAccount) {
       openAccount("notice");
       setFromIntroduction(true);

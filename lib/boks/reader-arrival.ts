@@ -17,7 +17,9 @@ export type ReaderArrival =
   | { kind: "author"; handle: string; page?: AuthorPageIdentity | null }
   | { kind: "reader"; handle: string }
   /** A letter's link into You or the reader's own page: what opens depends on who is asking. */
-  | { kind: "account" };
+  | { kind: "account" }
+  /** `/start`: the introduction to boks over the home page (docs/onboarding.md). */
+  | { kind: "introduction" };
 
 /** A bok that came with the page (`lib/boks/arrival-story.ts`). */
 export type ArrivedBok = { story: Story; slug: string | null; musicBy?: string };
