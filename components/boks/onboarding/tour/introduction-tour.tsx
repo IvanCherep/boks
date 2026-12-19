@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { UiLanguage } from "@/lib/i18n/ui-language";
 import { ReaderVoices } from "./reader-voices";
 import { voices } from "./voice-copy";
@@ -26,7 +26,8 @@ export function IntroductionTour({ language, signedIn, onFinish }: {
   /** How it is being left: what the buttons said, or nothing for the browser's Back. */
   const leaving = useRef<Parameters<Finish> | null>(null);
 
-  useEffect(() => {
+  // Before the first paint, so the page underneath never flashes through.
+  useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();
     element?.querySelector("main")?.focus({ preventScroll: true });

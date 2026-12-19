@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -118,8 +118,21 @@ export function VoiceGuide({ language, chapter, go, film, leaving, music, finish
   const labels = [w.label, w.actions, w.events, w.kids, w.account + " " + w.accountEnd];
   const advance = () => (end ? finish(!signedIn) : go(chapters[step + 1]));
   const preview = chapter === "events" || chapter === "kids";
+
+  // The new colours come up over the ones just left. Over the section's own
+  // near-black every change of scene began with a dark blink (2026-12-19).
+  const surface = useRef<HTMLElement>(null);
+  const left = useRef("");
+  useLayoutEffect(() => {
+    const section = surface.current;
+    const palette = section?.querySelector(".wg-palette");
+    if (!section || !palette) return;
+    const colours = chapter === "feed" ? "" : getComputedStyle(palette).backgroundImage;
+    section.style.backgroundImage = colours && left.current;
+    left.current = colours;
+  }, [chapter, topic]);
   return (
-    <section className="wg" inert={leaving} data-chapter={chapter} data-topic={topic}>
+    <section className="wg" ref={surface} inert={leaving} data-chapter={chapter} data-topic={topic}>
       <div className="wg-palette" key={chapter + topic} aria-hidden="true" />
       {chapter === "feed" && <Snow />}
       <header className="wg-head">

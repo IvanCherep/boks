@@ -327,6 +327,8 @@
 
 /* While the introduction's own scripts and styles arrive (lazy-tour.tsx). */
 .tour-arriving { position:fixed;inset:0;z-index:10001;display:grid;place-items:center;background:#101731 }
-.tour-arriving span { width:34px;height:34px;border-radius:50%;border:2px solid #fffaec40;border-top-color:#fffaec;animation:tour-arriving .9s linear infinite }
+.tour-arriving span { width:34px;height:34px;border-radius:50%;border:2px solid #fffaec40;border-top-color:#fffaec;animation:tour-arriving .9s linear infinite,tour-arriving-late .2s .35s both }
+/* Scenes already loaded arrive at once: no wheel for a frame or two. */
+@keyframes tour-arriving-late { from { opacity:0 } }
 @keyframes tour-arriving { to { transform:rotate(1turn) } }
-@media (prefers-reduced-motion:reduce) { .tour-arriving span { animation-duration:3s } }
+@media (prefers-reduced-motion:reduce) { .tour-arriving span { animation-duration:3s,.2s } }

@@ -60,24 +60,28 @@ export function Snow() {
       cancelAnimationFrame(frame);
       if (!canvas || !ctx) return;
       const dpr = Math.min(2, window.devicePixelRatio);
-      width = Math.max(1, canvas.clientWidth);
-      height = Math.max(1, canvas.clientHeight);
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      // Not laid out yet (the dialog around it is still closed): drawn at 1x1 and
+      // stretched over the screen, every flake was a white flash (2026-12-19).
+      if (!width || !height) return;
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       ctx.scale(dpr, dpr);
       if (!reduce.matches && !document.hidden) frame = requestAnimationFrame(draw);
     }
     function move(event: PointerEvent) {
-      target = event.clientX / width - 0.5;
+      target = event.clientX / window.innerWidth - 0.5;
     }
-    start();
-    window.addEventListener("resize", start);
+    // Its first report is the size the canvas opens with, the later ones every resize.
+    const size = new ResizeObserver(start);
+    size.observe(canvas);
     window.addEventListener("pointermove", move, { passive: true });
     document.addEventListener("visibilitychange", start);
     reduce.addEventListener("change", start);
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("resize", start);
+      size.disconnect();
       window.removeEventListener("pointermove", move);
       document.removeEventListener("visibilitychange", start);
       reduce.removeEventListener("change", start);

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode, type FormEventHandler } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type FormEventHandler } from "react";
 import { ArrowRight, ArrowLeft, Check, ChevronRight } from "lucide-react";
 import type { UiLanguage } from "@/lib/i18n/ui-language";
 import { defineMessages } from "@/lib/i18n/messages";
@@ -327,7 +327,8 @@ function Scene({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // Before the first paint: a frame later the page underneath flashed through.
+  useLayoutEffect(() => {
     const el = dialog.current;
     el?.showModal();
     return () => el?.close();
