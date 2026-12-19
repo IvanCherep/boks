@@ -51,14 +51,14 @@ const words = defineMessages(
     } as Record<DocumentKind, string>,
     highlights: {
       author_partner_offer: [
-        { title: "Free of charge", body: "The page, the cabinet and Boks Series in your voice at no cost. No requirements for views or followers, no penalties." },
+        { title: "Free of charge", body: "The page, the cabinet and Boks Series in your voice at no cost. The page stays on the platform with no time limit, as long as Boks runs. No requirements for views or followers, no penalties." },
         { title: "Your part", body: "For each published Series, a post with a link to it in your public account, within 30 days and kept up for at least 30 days. If there are no posts, the editors may stop work on new Series." },
-        { title: "Rights and responsibility", body: "The rights to your texts and recordings stay with you, and you are responsible for them. You watch each release first, publish it yourself and can take it down at any time; after a rights holder's complaint or in a disputed case, the editors may take it down or delete it." },
+        { title: "Rights and responsibility", body: "The rights to your texts and recordings stay with you, and you are responsible for them. You watch each release first, publish it yourself and can take it down at any time; after a rights holder's complaint or in a disputed case, the editors may take it down or delete it. The editors may also hide an author's whole page, for example for breaking the platform's rules or the norms of morality and ethics." },
       ],
       author_offer: [
-        { title: "What is included", body: "An author's page, a cabinet and Boks Series in your voice: 1 to 5 at the start, up to 12 a year in total, no more than one a week. Series have no separate price: you pay for creating the page and hosting it for a year." },
-        { title: "Payment", body: "“Author's cabinet” costs 30,000 ₽ a year. The cabinet opens at once, and you can pay within 30 days; the year counts from the day of payment." },
-        { title: "Rights and responsibility", body: "The rights to your texts and recordings stay with you, and you are responsible for them. You watch each release first, publish it yourself and can take it down at any time; after a rights holder's complaint or in a disputed case, the editors may take it down or delete it." },
+        { title: "What is included", body: "An author's page, a cabinet and Boks Series in your voice: 1 to 5 at the start, up to 12 a year in total, no more than one a week. Series have no separate price: you pay for creating the page and a year of work on Series. The page stays on the platform after that year, as long as Boks runs." },
+        { title: "Payment", body: "“Author's cabinet” costs 30,000 ₽ a year. The cabinet opens at once, and you can pay within 30 days; the year for Series counts from the day of payment." },
+        { title: "Rights and responsibility", body: "The rights to your texts and recordings stay with you, and you are responsible for them. You watch each release first, publish it yourself and can take it down at any time; after a rights holder's complaint or in a disputed case, the editors may take it down or delete it. The editors may also hide an author's whole page, for example for breaking the platform's rules or the norms of morality and ethics." },
       ],
       author_pd_processing: [
         { title: "Why", body: "To conclude and perform the contract: the cabinet, the page, Series, contact with you and payments." },
@@ -133,14 +133,14 @@ const words = defineMessages(
       },
       highlights: {
         author_partner_offer: [
-          { title: "Без оплаты", body: "Страница, кабинет и Boks Series вашим голосом бесплатно. Требований к просмотрам и подписчикам нет, штрафов нет." },
+          { title: "Без оплаты", body: "Страница, кабинет и Boks Series вашим голосом бесплатно. Страница остаётся на платформе без ограничения срока, пока работает Boks. Требований к просмотрам и подписчикам нет, штрафов нет." },
           { title: "Ваша часть", body: "О каждой вышедшей Series пост со ссылкой на неё в вашем открытом аккаунте, в течение 30 дней и не меньше чем на 30 дней. Если постов нет, редакция может остановить работу над новыми Series." },
-          { title: "Права и ответственность", body: "Права на тексты и записи остаются у вас, и отвечаете за них вы. Выпуск вы смотрите первым, публикуете сами и можете снять в любой момент; по жалобе правообладателя или в спорной ситуации его может снять или удалить редакция." },
+          { title: "Права и ответственность", body: "Права на тексты и записи остаются у вас, и отвечаете за них вы. Выпуск вы смотрите первым, публикуете сами и можете снять в любой момент; по жалобе правообладателя или в спорной ситуации его может снять или удалить редакция. Редакция также вправе скрыть страницу автора целиком, например за нарушение правил платформы или норм морали и этики." },
         ],
         author_offer: [
-          { title: "Что входит", body: "Авторская страница, кабинет и Boks Series вашим голосом: от 1 до 5 на старте, всего до 12 за год, не чаще одной в неделю. Series отдельной цены не имеют: вы платите за создание страницы и её размещение на год." },
-          { title: "Оплата", body: "«Кабинет автора» стоит 30 000 ₽ за год. Кабинет открывается сразу, оплатить можно в течение 30 дней; год считается со дня оплаты." },
-          { title: "Права и ответственность", body: "Права на тексты и записи остаются у вас, и отвечаете за них вы. Выпуск вы смотрите первым, публикуете сами и можете снять в любой момент; по жалобе правообладателя или в спорной ситуации его может снять или удалить редакция." },
+          { title: "Что входит", body: "Авторская страница, кабинет и Boks Series вашим голосом: от 1 до 5 на старте, всего до 12 за год, не чаще одной в неделю. Series отдельной цены не имеют: вы платите за создание страницы и год работы над Series. Страница остаётся на платформе и после этого года, пока работает Boks." },
+          { title: "Оплата", body: "«Кабинет автора» стоит 30 000 ₽ за год. Кабинет открывается сразу, оплатить можно в течение 30 дней; год для Series считается со дня оплаты." },
+          { title: "Права и ответственность", body: "Права на тексты и записи остаются у вас, и отвечаете за них вы. Выпуск вы смотрите первым, публикуете сами и можете снять в любой момент; по жалобе правообладателя или в спорной ситуации его может снять или удалить редакция. Редакция также вправе скрыть страницу автора целиком, например за нарушение правил платформы или норм морали и этики." },
         ],
         author_pd_processing: [
           { title: "Зачем", body: "Чтобы заключить и исполнять договор: кабинет, страница, Series, связь с вами и расчёты." },
