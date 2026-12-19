@@ -12,7 +12,7 @@ import { privacyEn } from "@/app/privacy/privacy-en";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { defineMessages } from "@/lib/i18n/messages";
 import { loadLegalDocument, loadLegalDocuments, type LegalDocument, type LegalDocumentEntry } from "./terms-data";
-import { documentHeadings } from "./terms-titles";
+import { documentHeadings, offerBeforePageStays } from "./terms-titles";
 
 /**
  * The documents for authors (`docs/author-agreements.md`), in the frame of
@@ -49,6 +49,19 @@ const words = defineMessages(
       author_pd_processing: "Which of the author's data the contract and the cabinet need, why, where they are kept and how to withdraw consent.",
       author_pd_distribution: "What readers see about the author on the page and in Series, and how to stop it.",
     } as Record<DocumentKind, string>,
+    // Offers before 2026-12-19: the page was placed for the year, and hiding a whole page was not in them.
+    highlightsBeforePageStays: {
+      author_partner_offer: [
+        { title: "Free of charge", body: "The page, the cabinet and Boks Series in your voice at no cost. No requirements for views or followers, no penalties." },
+        { title: "Your part", body: "For each published Series, a post with a link to it in your public account, within 30 days and kept up for at least 30 days. If there are no posts, the editors may stop work on new Series." },
+        { title: "Rights and responsibility", body: "The rights to your texts and recordings stay with you, and you are responsible for them. You watch each release first, publish it yourself and can take it down at any time; after a rights holder's complaint or in a disputed case, the editors may take it down or delete it." },
+      ],
+      author_offer: [
+        { title: "What is included", body: "An author's page, a cabinet and Boks Series in your voice: 1 to 5 at the start, up to 12 a year in total, no more than one a week. Series have no separate price: you pay for creating the page and hosting it for a year." },
+        { title: "Payment", body: "“Author's cabinet” costs 30,000 ₽ a year. The cabinet opens at once, and you can pay within 30 days; the year counts from the day of payment." },
+        { title: "Rights and responsibility", body: "The rights to your texts and recordings stay with you, and you are responsible for them. You watch each release first, publish it yourself and can take it down at any time; after a rights holder's complaint or in a disputed case, the editors may take it down or delete it." },
+      ],
+    } as Pick<Highlights, "author_partner_offer" | "author_offer">,
     highlights: {
       author_partner_offer: [
         { title: "Free of charge", body: "The page, the cabinet and Boks Series in your voice at no cost. The page stays on the platform with no time limit, as long as Boks runs. No requirements for views or followers, no penalties." },
@@ -130,6 +143,19 @@ const words = defineMessages(
         author_offer: "Условия, на которых Boks делает авторскую страницу и Boks Series. Договор заключается на сайте: по приглашению редакции, отметкой в кабинете.",
         author_pd_processing: "Какие данные автора нужны для договора и кабинета, зачем, где они хранятся и как отозвать согласие.",
         author_pd_distribution: "Что из сведений об авторе видят читатели на странице и в Series и как это прекратить.",
+      },
+      // Offers before 2026-12-19: the page was placed for the year, and hiding a whole page was not in them.
+      highlightsBeforePageStays: {
+        author_partner_offer: [
+          { title: "Без оплаты", body: "Страница, кабинет и Boks Series вашим голосом бесплатно. Требований к просмотрам и подписчикам нет, штрафов нет." },
+          { title: "Ваша часть", body: "О каждой вышедшей Series пост со ссылкой на неё в вашем открытом аккаунте, в течение 30 дней и не меньше чем на 30 дней. Если постов нет, редакция может остановить работу над новыми Series." },
+          { title: "Права и ответственность", body: "Права на тексты и записи остаются у вас, и отвечаете за них вы. Выпуск вы смотрите первым, публикуете сами и можете снять в любой момент; по жалобе правообладателя или в спорной ситуации его может снять или удалить редакция." },
+        ],
+        author_offer: [
+          { title: "Что входит", body: "Авторская страница, кабинет и Boks Series вашим голосом: от 1 до 5 на старте, всего до 12 за год, не чаще одной в неделю. Series отдельной цены не имеют: вы платите за создание страницы и её размещение на год." },
+          { title: "Оплата", body: "«Кабинет автора» стоит 30 000 ₽ за год. Кабинет открывается сразу, оплатить можно в течение 30 дней; год считается со дня оплаты." },
+          { title: "Права и ответственность", body: "Права на тексты и записи остаются у вас, и отвечаете за них вы. Выпуск вы смотрите первым, публикуете сами и можете снять в любой момент; по жалобе правообладателя или в спорной ситуации его может снять или удалить редакция." },
+        ],
       },
       highlights: {
         author_partner_offer: [
@@ -449,6 +475,8 @@ function AuthorDocumentPage({ slug, version }: { slug: string; version: string |
     );
   }
 
+  const points = offerBeforePageStays(kind, doc?.version ?? version) ? t.highlightsBeforePageStays[kind] : t.highlights[kind];
+
   return (
     <Frame active={kind}>
       <div className="legal-hero aterm-hero">
@@ -470,7 +498,7 @@ function AuthorDocumentPage({ slug, version }: { slug: string; version: string |
       <section className="legal-highlights" aria-labelledby="aterm-highlights">
         <h2 id="aterm-highlights">{t.summary}</h2>
         <ul>
-          {t.highlights[kind].map((item) => (
+          {points.map((item) => (
             <li key={item.title}><h3>{item.title}</h3><p>{item.body}</p></li>
           ))}
         </ul>

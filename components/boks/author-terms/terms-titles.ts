@@ -73,3 +73,12 @@ export function termsEditionMetadata(doc: string, version: string, language: UiL
   // «Сотрудничество» is opened by link only: not in search.
   return doc === "partner" ? { title, robots: { index: false, follow: false } } : { title };
 }
+
+/**
+ * Whether an edition of an offer is older than 2026-12-19, when the author's page began to stay after the
+ * year and the editors got the right to hide it: the short summary above an old edition must say what that
+ * edition says, since it is the one an earlier contract names.
+ */
+export function offerBeforePageStays(kind: string, version: string | null | undefined): kind is "author_offer" | "author_partner_offer" {
+  return (kind === "author_offer" || kind === "author_partner_offer") && Boolean(version) && String(version).slice(0, 10) < "2026-12-19";
+}
