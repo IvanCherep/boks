@@ -23,6 +23,7 @@ export function ReaderSheet({
   onExpandedChange,
   className = "",
   inactive = false,
+  onShade,
 }: {
   /** Names the dialog for a screen reader, and both close controls. */
   label: string;
@@ -34,6 +35,8 @@ export function ReaderSheet({
   className?: string;
   /** The sheet stays mounted underneath a dialog that currently owns input. */
   inactive?: boolean;
+  /** Darkens what is behind the sheet; a press there calls this. */
+  onShade?: () => void;
 }) {
   const { t } = useReaderPreferences();
   const dragStartY = useRef<number | null>(null);
@@ -86,7 +89,7 @@ export function ReaderSheet({
     else if (distance > 72) onClose();
   }
 
-  return (
+  const sheet = (
     <div
       ref={panel}
       tabIndex={-1}
@@ -128,6 +131,23 @@ export function ReaderSheet({
       />
       {children}
     </div>
+  );
+  if (!onShade) return sheet;
+  return (
+    <>
+      {/* For a pointer only: the keyboard has Escape, a screen reader the close button. */}
+      <div
+        className="reader-sheet-shade"
+        aria-hidden="true"
+        inert={inactive}
+        onClick={(event) => { event.stopPropagation(); onShade(); }}
+        onPointerDown={(event) => event.stopPropagation()}
+        onPointerUp={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
+        onTouchEnd={(event) => event.stopPropagation()}
+      />
+      {sheet}
+    </>
   );
 }
 

@@ -524,7 +524,7 @@ function SearchPage({ context }: { context: SurfaceContext }) {
             </a>
           </div>
           {recommended.length > 0 && (
-            <Shelf title={words.recommended} className="bx-shelf--wide">
+            <Shelf title={words.recommended} className="bx-shelf--recommended">
               <WorkRow pieces={recommended} context={context} />
             </Shelf>
           )}

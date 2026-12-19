@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
 } from "lucide-react";
-import { ReaderHeartIcon, ReaderCommentsIcon, ReaderShareIcon, ReaderMoreIcon, ReaderDownIcon, ReaderBackIcon, ReaderPlayIcon, ReaderTypeIcon } from "@/components/boks/reader/reader-icons";
+import { ReaderHeartIcon, ReaderCommentsIcon, ReaderShareIcon, ReaderMoreIcon, ReaderBookIcon, ReaderBackIcon, ReaderNextIcon, ReaderPlayIcon, ReaderTypeIcon } from "@/components/boks/reader/reader-icons";
 import { AuthorSearchContent, authorSearchMessages } from "@/components/boks/author-search/author-search-content";
 import type { AuthorSearchResult } from "@/components/boks/author-search/author-search-controller";
 import { Button } from "@/components/ui/button";
@@ -71,7 +71,8 @@ import { giveScreenBack, takeScreen } from "@/components/boks/reading-fullscreen
 import { loadPoemManifest, poemManifestFor } from "@/components/boks/poetry/poems";
 import type { PoemManifest } from "@/lib/boks/poetry/manifest";
 import { isBoksSeriesPiece } from "@/components/boks/cinema/series";
-import { loadLiveSeries, useLiveSeries } from "@/components/boks/series/live-series";
+import { clockLabel } from "@/components/boks/home/home-data";
+import { authorPortraitFor, loadLiveSeries, useLiveSeries } from "@/components/boks/series/live-series";
 import { InviteNudge } from "@/components/boks/author-spaces/invite-nudge";
 import { HomeSurfaceView } from "@/components/boks/home/home-surface";
 import type { OpenMode } from "@/components/boks/home/work-choice";
@@ -180,7 +181,7 @@ import { bokCoverStyle } from "@/components/boks/reader/bok-cover-palette";
 import { BoksLogo } from "@/components/boks/reader/boks-logo";
 import { bokArtworkStyle, getBokArtwork } from "@/components/boks/reader/bok-artwork";
 import { CoverArtwork } from "@/components/boks/reader/cover-artwork";
-import { CoverHeading } from "@/components/boks/reader/cover-heading";
+import { CoverHeading, coverTitleWord } from "@/components/boks/reader/cover-heading";
 import { textReadingState, type TextReadingPhase } from "@/components/boks/reader/text-reading-state";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { ShareCard } from "@/components/boks/share-card";
@@ -1678,6 +1679,8 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   /** The formats open without their interface, for filming. */
   const recording = recordingAsked && isAdminReader;
   const currentSeriesPiece = seriesPieceFor(currentStory?.id);
+  const currentPortrait = authorPortraitFor(currentStory?.authorHandle);
+  const currentLength = clockLabel(currentSeriesPiece?.durationSeconds ?? 0);
   /** Exactly the condition the two players below are rendered under. */
   const formatOnScreen = Boolean(poem) || (cinemaOpen && Boolean(currentStory) && cinemaOffered);
 
@@ -3673,6 +3676,21 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
     </div>
   </ReaderSheet>;
 
+  const youOnPage = authPanelOpen && authReason === "manual" && authIntent === "general";
+  const sectionOnPage = youOnPage || (Boolean(readerProfileHandle) && !profilePromptOpen);
+  function closeReaderProfile() {
+    setReaderProfileHandle(null);
+    if (window.location.pathname.startsWith("/r/")) window.history.replaceState(null, "", seriesOpen ? homeSurfacePath(homeSurface) : feedPath);
+  }
+  /** The four sections work over You and over a reader's page: what is open steps aside first. */
+  function leaveForSection(section: "feed" | "search" | "home" | "you") {
+    if (readerProfileHandle) { closeReaderProfile(); setCommentOpen(false); }
+    if (section === "you") { openAccount("manual"); return; }
+    if (youOnPage) setAuthPanelOpen(false);
+    if (section !== "feed") openHome(section);
+    else if (seriesOpen) openFeed();
+  }
+
   const accountPanel = (
         <>
         <UserAuthPanel
@@ -3733,10 +3751,9 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
           key={readerProfileHandle}
           handle={readerProfileHandle}
           viewer={hasSignedInAccount ? user : null}
-          onClose={() => {
-            setReaderProfileHandle(null);
-            if (window.location.pathname.startsWith("/r/")) window.history.replaceState(null, "", seriesOpen ? homeSurfacePath(homeSurface) : feedPath);
-          }}
+          onClose={closeReaderProfile}
+          backLabel={youOnPage ? t("You", "Вы") : undefined}
+          nav={{ onFeed: () => leaveForSection("feed"), onSearch: () => leaveForSection("search"), onHome: () => leaveForSection("home"), onYou: () => leaveForSection("you") }}
           onProfileSaved={adoptReaderProfile}
           onJoin={() => {
             // A guest signs up (the welcome form follows); an account with only
@@ -3808,18 +3825,16 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
    */
   // You, opened by the reader (not a sign-in prompt), is a page beside the side
   // column on a computer: the column stays usable, marks You, and leaves it.
-  const youOnPage = authPanelOpen && authReason === "manual" && authIntent === "general";
   function readerNav(active: "feed" | "search" | "home", className = "") {
-    const leaveYou = () => { if (youOnPage) setAuthPanelOpen(false); };
     return (
       <ReaderNav
         className={className}
-        inert={readerOverlayOpen && !youOnPage}
-        active={youOnPage ? "you" : active}
-        onFeed={() => { leaveYou(); if (seriesOpen) openFeed(); }}
-        onSearch={() => { leaveYou(); openHome("search"); }}
-        onHome={() => { leaveYou(); openHome("home"); }}
-        onYou={() => openAccount("manual")}
+        inert={readerOverlayOpen && !sectionOnPage}
+        active={youOnPage ? "you" : readerProfileHandle ? null : active}
+        onFeed={() => leaveForSection("feed")}
+        onSearch={() => leaveForSection("search")}
+        onHome={() => leaveForSection("home")}
+        onYou={() => leaveForSection("you")}
         youHasNews={profileWaiting}
       />
     );
@@ -3837,7 +3852,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
       onOpenAuthor={(handle, name) => openAuthor(handle, name)}
       onNavigate={openHome}
       inert={readerOverlayOpen || formatOnScreen}
-      navLive={youOnPage && !formatOnScreen}
+      navLive={sectionOnPage && !formatOnScreen}
       nav={!formatOnScreen && readerNav(homeSurface === "search" ? "search" : "home")}
     />
   );
@@ -3908,10 +3923,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
           inert={readerInteractionBlocked ? true : undefined}
         >
           <header className="reader-topbar z-10 flex items-center justify-between px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 sm:pt-6">
-            {readingPhase === "cover" ? (
-              // Search, once here, is one of the sections now; the place stays, so the menu keeps its side.
-              <span className="reader-topbar__spacer size-11" aria-hidden="true" />
-            ) : (
+            {readingPhase !== "cover" && (
               <button className="reader-account-trigger reader-ui" onClick={() => storyScroll.current?.scrollTo({ top: 0, behavior: "smooth" })} aria-label={t("Back to cover", "К обложке")}>
                 <ReaderBackIcon className="size-5" />
               </button>
@@ -3954,18 +3966,12 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
           >
             <div className="reader-cover" ref={coverRef}>
               <header className="reader-cover__desktop-bar">
-                {/* Search's place, now in the sections: the wordmark stays in the middle. */}
-                <span className="size-11 shrink-0" aria-hidden="true" />
-                <a className="reader-home-link" href={homeSurfacePath("home")} aria-label={coverWords.home} onClick={(event) => {
-                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  openHome("home");
-                }}><BoksLogo seasonal /></a>
+                {/* The wordmark stands at the top of the column beside it. */}
                 <button type="button" onClick={openBokMenu} aria-label={t("More about this bok", "Об этом боке")}><ReaderMoreIcon size={23} /></button>
               </header>
               {getBokArtwork(currentStory) ? <CoverArtwork bokId={currentStory.id} artwork={getBokArtwork(currentStory)!} active={!readerInteractionBlocked && storyTransition.phase === "idle"} later={seriesOpen || Boolean(onTheWay)} /> : <span className="reader-cover__letter" aria-hidden="true">{currentStory.title.charAt(0)}</span>}
               <CoverHeading artwork={getBokArtwork(currentStory)}>
-                <h1>{currentStory.title}</h1>
+                <h1 style={coverTitleWord(currentStory.title)}>{currentStory.title}</h1>
                 <button type="button" className="reader-cover__byline" onClick={() => openAuthor(currentStory.authorHandle, currentStory.authorName)} disabled={!currentStory.authorHandle}>{currentAuthorLabel}</button>
                 {currentMusicBy && musicCreditLine(currentMusicBy, t) && <p className="reader-cover__music" translate="no">{musicCreditLine(currentMusicBy, t)}</p>}
                 {currentStory.summary && <p className="reader-cover__summary" lang={currentStory.language || "und"} translate="no">{currentStory.summary}</p>}
@@ -3995,8 +4001,13 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
                   />
                 )}
                 <div className="reader-cover__buttons">
-                  <button type="button" className="reader-read-button" onClick={() => readText(true)}>{t("Read", "Читать")}<ReaderDownIcon size={19} /></button>
-                  {currentSeriesPiece && <button type="button" className="reader-play-button" onClick={() => openReadingFormat(currentStory.id)}><ReaderPlayIcon size={18} />{t("Play", "Слушать")}</button>}
+                  <button type="button" className="reader-read-button" onClick={() => readText(true)}><ReaderBookIcon size={19} />{t("Read", "Читать")}</button>
+                  {currentSeriesPiece && <button type="button" className="reader-play-button" onClick={() => openReadingFormat(currentStory.id)}><ReaderPlayIcon size={18} />{t("Play", "Слушать")}{currentLength && <span className="reader-play-button__length">{currentLength}</span>}</button>}
+                </div>
+                {/* A computer has no swipe: two arrows where a phone shows the gesture. */}
+                <div className="feed-cover-arrows">
+                  <button type="button" disabled={selectedIndex === 0} onClick={() => previousStory("button")} aria-label={t("Previous bok", "Предыдущий бок")} title={t("Previous bok", "Предыдущий бок")}><ReaderBackIcon size={26} /></button>
+                  <button type="button" onClick={() => void nextStory("button")} aria-label={t("Next bok", "Следующий бок")} title={t("Next bok", "Следующий бок")}><ReaderNextIcon size={26} /></button>
                 </div>
                 <button type="button" className="feed-swipe-hint" onClick={() => void nextStory("button")}>
                   <span>{selectedIndex > 0 ? t("Swipe between boks", "Листайте боки в обе стороны") : t("Swipe left for next bok", "Смахните влево к следующему боку")}</span>
@@ -4006,7 +4017,17 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
             </div>
             <div className="reader-content">
               {letterReturn && letterReturn.bokId === currentStory.id && <button type="button" className="daily-back-to-letter" onClick={() => showLetter(letterReturn)}><ReaderBackIcon size={16} />{dailyWords.backToLetter}</button>}
-              <div className="reader-text-heading"><span className="reader-text-heading__eyebrow">boks</span><div className="reader-text-heading__desktop-tools"><span>{currentAuthorLabel}</span><button type="button" aria-label={t("Reading settings", "Настройки чтения")} onClick={() => openAccount("manual", "general", "typography")}><ReaderTypeIcon size={23} /></button></div><h2>{currentStory.title}</h2><button type="button" onClick={() => openAuthor(currentStory.authorHandle, currentStory.authorName)} disabled={!currentStory.authorHandle}>{currentAuthorLabel}</button></div>
+              <div className="reader-text-heading">
+                <div className="feed-byline">
+                  <button type="button" className="feed-byline__author" onClick={() => openAuthor(currentStory.authorHandle, currentStory.authorName)} disabled={!currentStory.authorHandle}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {currentPortrait && <img src={currentPortrait} alt="" width={36} height={36} loading="lazy" decoding="async" />}
+                    <span>{currentAuthorLabel}</span>
+                  </button>
+                  <button type="button" className="feed-byline__settings" aria-label={t("Reading settings", "Настройки чтения")} onClick={() => openAccount("manual", "general", "typography")}><ReaderTypeIcon size={23} /></button>
+                </div>
+                <h2>{currentStory.title}</h2>
+              </div>
               <div ref={textRegion} className={`story-copy${readsAsProse(storyBlocks) ? " story-copy--prose" : ""}`} lang={currentStory.language || "und"} translate="no">
                 {storyBlocks.map((block, index) => {
                   const text = block.lines.join("\n");
@@ -4022,7 +4043,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
                 })}
               </div>
               <div className="bok-endmark" aria-hidden="true">b.</div>
-              <ReadingFinale key={currentStory.id} inline actions={finale} onAgain={() => readText(true)} />
+              <ReadingFinale key={currentStory.id} inline actions={finale} />
             </div>
           </div>
 
@@ -4136,6 +4157,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
             onSettings={() => { setBokMenuOpen(false); openAccount("manual", "general", "typography"); }}
             formatLabel={cinemaOffered ? (cinemaIsFinished || poemManifestUrl ? t("Listen and read", "Слушать и читать") : t("Preview audio (admin)", "Проверить аудио (администратор)")) : undefined}
             onOpenFormat={cinemaOffered ? () => { setBokMenuOpen(false); openReadingFormat(currentStory.id); } : undefined}
+            length={currentLength}
             musicOn={musicOn}
             onToggleMusic={() => { if (musicOn) stopReadingMusic(); else startReadingMusic(); setMusicOn(!musicOn); }}
             onHide={isAdminReader ? () => { setBokMenuOpen(false); openHideBok(); } : undefined}

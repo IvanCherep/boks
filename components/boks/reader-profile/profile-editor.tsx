@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Check, Lock, X } from "lucide-react";
-import type { MyReaderProfile, ReaderWardrobeItem } from "@/components/boks/client-types";
+import { Check, X } from "lucide-react";
+import type { MyReaderProfile } from "@/components/boks/client-types";
 import { readableBoksError } from "@/lib/boks/errors";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
-import { authorPhotoAvatar, initialsAvatar, isHouseAvatar, isReaderBackground, readerBackgroundSrc, readerItemName } from "./catalog";
+import { initialsAvatar, readerBackgroundSrc } from "./catalog";
 import { saveMyReaderProfile } from "./data";
 import {
   fieldFromServerHint,
@@ -19,6 +19,7 @@ import {
 } from "./identity";
 import { readerProfileMessages } from "./messages";
 import { ReaderAvatar } from "./reader-avatar";
+import { avatarChoices, backgroundChoices } from "./wardrobe";
 
 /**
  * The reader profile form, as a dialog over whatever is on screen.
@@ -51,7 +52,6 @@ export function ReaderProfileEditor({
   const words = useMessages(readerProfileMessages);
   const language = useUiLanguage();
   const isAuthor = Boolean(profile?.isAuthor);
-  const canUseAuthorPhoto = isAuthor && Boolean(profile?.authorPhotoVersion);
   const [draft, setDraft] = useState<ReaderProfileDraft>(() => ({
     firstName: profile?.firstName ?? "",
     lastName: profile?.lastName ?? "",
@@ -62,8 +62,6 @@ export function ReaderProfileEditor({
     avatar: profile?.avatar ?? initialsAvatar,
     background: profile?.background ?? null,
   }));
-  // A locked item tapped: say how it is earned, under its row.
-  const [lockedNote, setLockedNote] = useState<{ kind: "avatar" | "background"; text: string } | null>(null);
   const [problemField, setProblemField] = useState<ReaderProfileField | null>(null);
   const [problemText, setProblemText] = useState("");
   const [saving, setSaving] = useState(false);
@@ -142,38 +140,8 @@ export function ReaderProfileEditor({
   const title = mode === "welcome" ? words.welcomeTitle : words.formTitle;
   const lead = mode === "welcome" ? words.welcomeLead : mode === "invite" ? words.inviteLead : null;
 
-  // The wardrobe as the database sees it for this account, limited to what
-  // this build can draw. Held first, then the rest, locked, in pass order.
-  const wardrobe = (profile?.wardrobe ?? []).filter((item) => item.kind === "avatar" ? isHouseAvatar(item.id) : isReaderBackground(item.id));
-  const heldAvatars = wardrobe.filter((item) => item.kind === "avatar" && item.held);
-  const lockedAvatars = wardrobe.filter((item) => item.kind === "avatar" && !item.held);
-  const heldBackgrounds = wardrobe.filter((item) => item.kind === "background" && item.held);
-  const lockedBackgrounds = wardrobe.filter((item) => item.kind === "background" && !item.held);
-  const avatarChoices: { id: string | null; label: string }[] = [
-    ...(canUseAuthorPhoto ? [{ id: authorPhotoAvatar, label: words.authorPhoto }] : []),
-    { id: initialsAvatar, label: words.noAvatar },
-    ...heldAvatars.map((item) => ({ id: item.id, label: readerItemName(item.id, language) })),
-  ];
-  const howToGet = (item: ReaderWardrobeItem) => item.tier === "quest"
-    ? words.lockedQuest
-    : item.tier === "gift"
-    ? words.lockedGift
-    : item.passLevel ? words.lockedPass(item.passLevel, item.tier === "pass_paid") : words.lockedSoon;
-  const showLocked = (item: ReaderWardrobeItem) => setLockedNote({ kind: item.kind, text: `${readerItemName(item.id, language)}: ${howToGet(item)}` });
-  const lockedButton = (item: ReaderWardrobeItem, picture: ReactNode) => (
-    <button
-      key={item.id}
-      type="button"
-      aria-disabled="true"
-      aria-label={`${readerItemName(item.id, language)}. ${howToGet(item)}`}
-      title={howToGet(item)}
-      className={`reader-profile-form__${item.kind === "avatar" ? "avatar" : "background"} is-locked`}
-      onClick={() => showLocked(item)}
-    >
-      {picture}
-      <i className="reader-profile-form__lock" aria-hidden="true"><Lock /></i>
-    </button>
-  );
+  const avatars = avatarChoices(profile, words, language);
+  const backgrounds = backgroundChoices(profile, words, language);
 
   if (typeof document === "undefined") return null;
   // Above everything, outside any sheet's transform or inert region.
@@ -203,18 +171,18 @@ export function ReaderProfileEditor({
           <fieldset className="reader-profile-form__avatars">
             <legend>{words.avatar}</legend>
             <div role="radiogroup" aria-label={words.avatar}>
-              {avatarChoices.map((choice) => {
+              {avatars.map((choice) => {
                 const selected = draft.avatar === choice.id;
                 return (
                   <button
-                    key={choice.id ?? "none"}
+                    key={choice.id}
                     type="button"
                     role="radio"
                     aria-checked={selected}
                     aria-label={choice.label}
                     title={choice.label}
                     className={`reader-profile-form__avatar${selected ? " is-selected" : ""}`}
-                    onClick={() => { setLockedNote(null); update({ avatar: choice.id }); }}
+                    onClick={() => update({ avatar: choice.id })}
                   >
                     <ReaderAvatar size="small" look={{ handle, displayName: previewName, avatar: choice.id, photoVersion: profile?.authorPhotoVersion }} />
                     {selected && <i aria-hidden="true"><Check /></i>}
@@ -222,18 +190,12 @@ export function ReaderProfileEditor({
                 );
               })}
             </div>
-            {lockedAvatars.length > 0 && (
-              <div className="reader-profile-form__locked" aria-label={words.lockedRow}>
-                {lockedAvatars.map((item) => lockedButton(item, <ReaderAvatar size="small" look={{ handle, displayName: previewName, avatar: item.id }} />))}
-              </div>
-            )}
-            {lockedNote?.kind === "avatar" && <p className="reader-profile-form__locked-note" role="status">{lockedNote.text}</p>}
           </fieldset>
 
-          <fieldset className="reader-profile-form__backgrounds">
+          {backgrounds.length > 0 && <fieldset className="reader-profile-form__backgrounds">
             <legend>{words.background}</legend>
             <div role="radiogroup" aria-label={words.background}>
-              {[{ id: null as string | null, label: words.houseBackground }, ...heldBackgrounds.map((item) => ({ id: item.id as string | null, label: readerItemName(item.id, language) }))].map((choice) => {
+              {backgrounds.map((choice) => {
                 const selected = draft.background === choice.id;
                 return (
                   <button
@@ -244,7 +206,7 @@ export function ReaderProfileEditor({
                     aria-label={choice.label}
                     title={choice.label}
                     className={`reader-profile-form__background${selected ? " is-selected" : ""}`}
-                    onClick={() => { setLockedNote(null); update({ background: choice.id }); }}
+                    onClick={() => update({ background: choice.id })}
                   >
                     {choice.id
                       // eslint-disable-next-line @next/next/no-img-element
@@ -254,12 +216,8 @@ export function ReaderProfileEditor({
                   </button>
                 );
               })}
-              {lockedBackgrounds.map((item) => lockedButton(item,
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={readerBackgroundSrc(item.id).thumb} alt="" loading="lazy" decoding="async" />))}
             </div>
-            {lockedNote?.kind === "background" && <p className="reader-profile-form__locked-note" role="status">{lockedNote.text}</p>}
-          </fieldset>
+          </fieldset>}
 
           {isAuthor ? (
             <div className="reader-profile-form__author-name">

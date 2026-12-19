@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { liveSeriesManifestFor, liveSeriesPieceFor, readLiveSeries, setLiveSeries } from "./live-series";
+import { authorPortraitFor, liveSeriesManifestFor, liveSeriesPieceFor, readLiveSeries, setLiveSeries } from "./live-series";
 import { activeCollections, arrangeSeriesShelf, liveCollections, withLivePieces, publishedSeriesShelf, seriesCollections, seriesPieceFor, seriesPieces, seriesShelfOrder, shelfSections, tokenPrint } from "./series-catalogue";
 import { poemManifestFor } from "@/components/boks/poetry/poems";
 
@@ -23,6 +23,14 @@ const answer = [
 afterEach(() => setLiveSeries([]));
 
 describe("live Series sections", () => {
+  it("finds an author's portrait by @handle, however it is written", () => {
+    expect(authorPortraitFor("vodennikov")).toBeNull();
+    setLiveSeries(readLiveSeries(answer));
+    expect(authorPortraitFor("@Vodennikov")).toBe("/a/vodennikov/photo?v=3&s=s");
+    expect(authorPortraitFor("nobody")).toBeNull();
+    expect(authorPortraitFor(null)).toBeNull();
+  });
+
   it("reads the answer, keeping the author's order and dropping anything malformed", () => {
     const sections = readLiveSeries([
       ...answer,

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Heart, MessageCircle, UserRound, X } from "lucide-react";
+import { UserRound, X } from "lucide-react";
+import { ReaderCommentsIcon, ReaderHeartIcon, ReaderSendIcon } from "@/components/boks/reader/reader-icons";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { buildCommentThreads } from "@/components/boks/comment-threads";
@@ -315,7 +316,7 @@ export function CommentsSheet({
           aria-label={`${comment.likedByMe ? t(`Unlike comment by ${signature}`, `Убрать лайк комментария: ${signature}`) : t(`Like comment by ${signature}`, `Лайк комментарию: ${signature}`)}, ${comment.likesCount}`}
           aria-pressed={comment.likedByMe}
         >
-          <Heart className="size-5" fill={comment.likedByMe ? "currentColor" : "none"} />
+          <ReaderHeartIcon size={19} fill={comment.likedByMe ? "currentColor" : "none"} />
           <span aria-hidden="true">{formatCompactCount(comment.likesCount)}</span>
         </button>
       </article>
@@ -331,10 +332,14 @@ export function CommentsSheet({
       expanded={expanded}
       onExpandedChange={setExpanded}
       className="comments-sheet"
+      // A press beside the panel never loses words already typed.
+      onShade={commentText.trim() ? () => composerRef.current?.focus() : onClose}
     >
       <ReaderSheetHeader
         label={t("Comments", "Комментарии")}
         onClose={onClose}
+        expanded={expanded}
+        onExpandedChange={setExpanded}
         title={<>{t("Comments", "Комментарии")} <small>{comments.length}</small></>}
       />
 
@@ -394,7 +399,7 @@ export function CommentsSheet({
           </div>
         ) : (
           <div className="comment-empty">
-            <MessageCircle aria-hidden="true" />
+            <ReaderCommentsIcon size={32} strokeWidth={1.4} />
             <p>{t("No comments yet", "Комментариев пока нет")}</p>
             <span>{t("Be the first to comment.", "Оставьте первый комментарий.")}</span>
           </div>
@@ -427,7 +432,7 @@ export function CommentsSheet({
             <Textarea
               ref={composerRef}
               aria-label={replyTarget ? t(`Reply to ${replyTarget.name}`, `Ответ: ${replyTarget.name}`) : t("Add a comment", "Добавить комментарий")}
-              placeholder={replyTarget ? t(`Reply to ${replyTarget.name}…`, `Ответ: ${replyTarget.name}…`) : t("Add a comment…", "Добавить комментарий…")}
+              placeholder={replyTarget ? t(`Reply to ${replyTarget.name}…`, `Ответ: ${replyTarget.name}…`) : t("Comment…", "Комментарий…")}
               rows={1}
               maxLength={1200}
               value={commentText}
@@ -445,14 +450,14 @@ export function CommentsSheet({
               disabled={submitting || !commentText.trim()}
               aria-label={replyTarget ? t("Send reply", "Отправить ответ") : t("Send comment", "Отправить комментарий")}
             >
-              <ArrowUp className="size-4" />
+              <ReaderSendIcon size={23} />
             </Button>
           </div>
         ) : (
           <button type="button" className="comment-signup" onClick={() => { setReplyTarget(null); onRequestAccount(); }}>
             <span className="comment-avatar" aria-hidden="true"><UserRound className="size-4" /></span>
             <span>{t("Sign in to comment…", "Войдите, чтобы комментировать…")}</span>
-            <i className="comment-guest-send" aria-hidden="true"><ArrowUp /></i>
+            <i className="comment-guest-send" aria-hidden="true"><ReaderSendIcon size={23} /></i>
           </button>
         )}
       </div>

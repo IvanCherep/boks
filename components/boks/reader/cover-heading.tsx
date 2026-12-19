@@ -1,6 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+
+/** The longest word of a title, for the stylesheet: a long one makes the title smaller instead of breaking in two. */
+export function coverTitleWord(title: string): CSSProperties {
+  const longest = title.split(/[\s\u00a0-]+/).reduce((most, word) => Math.max(most, Array.from(word).length), 1);
+  return { "--cover-word": longest } as CSSProperties;
+}
 
 const ink = [255, 248, 235];
 const shade = [7, 16, 20];

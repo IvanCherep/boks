@@ -242,7 +242,7 @@ export type MyReaderProfile = {
   /** A held background id, or null for the house background. */
   background: string | null;
   chosenBackground: string | null;
-  /** Every avatar and background, held or not: the form shows the locked ones too. */
+  /** The avatars and backgrounds this account holds, nothing else (migration `20261219120000`); the team holds all. */
   wardrobe: ReaderWardrobeItem[];
   /** The cabinet's quests and where this account stands (`boks_reader_quests_json`). */
   quests: ReaderQuest[];

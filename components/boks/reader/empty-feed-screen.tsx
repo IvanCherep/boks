@@ -58,6 +58,13 @@ export function EmptyFeedScreen({
               {t("Change my languages", "Изменить языки чтения")}
             </Button>
           </>
+        ) : notice.kind === "later" ? (
+          <>
+            <div className="reader-system-art reader-system-art--languages" aria-hidden="true">b.</div>
+            <h1 className="reader-system-title">{t("The feed is taking a short break.", "Лента взяла короткую паузу.")}</h1>
+            <p className="mt-2 text-sm leading-6 text-[var(--muted-foreground)]">{t("New boks will be here a little later. Meanwhile, look at Home or Search.", "Новые боки появятся чуть позже. А пока загляните на Главную или в Поиск.")}</p>
+            <Button className="mt-4" onClick={onRetry}>{t("Try again", "Попробовать снова")}</Button>
+          </>
         ) : notice.kind === "unreachable" ? (
           <>
             <div className="reader-system-art reader-system-art--offline" aria-hidden="true">·<i>—</i>·</div>

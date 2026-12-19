@@ -277,8 +277,8 @@ function Frame({ section, known, children }: { section: CabinetSection | "hash";
             {current === "workshop" && <div className="writers-table" aria-hidden="true" ref={tableRef} />}
             <header className="ow-phone pn">
               <a href="/author/desk" className="ow-return" aria-label={t.home}><Mark /></a>
-              {current === "workshop" && <div id="workshop-mail" ref={mailRef} />}
               {account("phone")}
+              {current === "workshop" && <div id="workshop-mail" ref={mailRef} />}
               {accountMenu("phone")}
             </header>
             <div className="ow-paper"><div id="manuscript">{children}</div></div>

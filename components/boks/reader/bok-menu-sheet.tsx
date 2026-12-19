@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Clapperboard, Flag, Music, Trash2, UserRound, X } from "lucide-react";
-import { ReaderBackIcon, ReaderShareIcon as Share2 } from "./reader-icons";
+import { Flag, Music, Play, Trash2, X } from "lucide-react";
+import { ReaderArrowOutIcon, ReaderBackIcon, ReaderChevronIcon, ReaderLinkIcon, ReaderShareIcon as Share2, ReaderTypeIcon } from "./reader-icons";
+import { coverVariant } from "@/lib/boks/cover-variant";
 import { readableBoksError } from "@/lib/boks/errors";
 import { Button } from "@/components/ui/button";
 import type { Story } from "@/components/boks/client-types";
@@ -18,7 +19,8 @@ export type BokReportKind = "copyright" | "other";
 export type BokReportOutcome = "received" | "already";
 
 /**
- * The bok's own menu: copy its link, or report it to an admin.
+ * The bok's own menu (design kit v130): share, text settings, its links, its
+ * recording and music, the author, and a report to an admin.
  *
  * Mounted only while open, so every opening starts with an empty report -
  * the form state lives here and goes when the sheet does.
@@ -30,7 +32,7 @@ export function BokMenuSheet({
   onCopyLink,
   onReport,
   onShare, onSettings, onAuthor,
-  onOpenFormat, formatLabel, onToggleMusic, musicOn, onHide,
+  onOpenFormat, formatLabel, length, onToggleMusic, musicOn, onHide,
 }: {
   story: Story;
   onClose: () => void;
@@ -42,6 +44,8 @@ export function BokMenuSheet({
   onAuthor: () => void;
   onOpenFormat?: () => void;
   formatLabel?: string | null;
+  /** The recording's length as a clock, "0:37"; empty when it has none. */
+  length?: string;
   onToggleMusic?: () => void;
   musicOn?: boolean;
   onHide?: () => void;
@@ -50,6 +54,7 @@ export function BokMenuSheet({
 }) {
   const { t } = useReaderPreferences();
   const [reportOpen, setReportOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
   const artwork = getBokArtwork(story);
   const palette = bokCoverPalette(story.id);
   const [reportKind, setReportKind] = useState<BokReportKind>("copyright");
@@ -104,27 +109,47 @@ export function BokMenuSheet({
     </ReaderSheet>;
   }
 
+  if (copyOpen) {
+    const heading = t("Copy link", "Скопировать ссылку");
+    return <ReaderSheet label={heading} onClose={onClose} onShade={onClose} className="bok-menu-v44">
+      <header className="bok-menu-bar">
+        <button type="button" onClick={() => setCopyOpen(false)} aria-label={t("Back", "Назад")}><ReaderBackIcon size={21} /></button>
+        <h2>{heading}</h2>
+        <button className="bok-menu-close" type="button" onClick={onClose} aria-label={t("Close menu", "Закрыть меню")}><X /></button>
+      </header>
+      <div className="bok-menu-body bok-menu-copy"><ShareLinkPair url={link} onCopy={onCopyLink} caption={false} /></div>
+    </ReaderSheet>;
+  }
+
+  const author = story.authorName || atHandle(story.authorHandle);
   return (
-    <ReaderSheet label={t("This bok", "Этот бок")} onClose={onClose} className="bok-menu-v44">
+    <ReaderSheet label={t("This bok", "Этот бок")} onClose={onClose} onShade={onClose} className="bok-menu-v44">
       <header className="bok-menu-heading">
-        {artwork ? <img src={artwork} alt="" style={{ objectPosition: bokArtworkFocus(story.id) }} /> : <span className="bok-menu-heading__type" aria-hidden="true" style={{ backgroundColor: palette.paper, color: palette.ink }}>{story.title.charAt(0)}</span>}
-        <span className="bok-menu-heading-copy"><span className="bok-menu-kicker">{t("Reading now", "Сейчас читаете")}</span><strong translate="no">{story.title}</strong><small translate="no">{story.authorName || atHandle(story.authorHandle)}</small></span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {artwork ? <img src={coverVariant(artwork, "t")} alt="" style={{ objectPosition: bokArtworkFocus(story.id) }} /> : <span className="bok-menu-heading__type" aria-hidden="true" style={{ backgroundColor: palette.paper, color: palette.ink }}>{story.title.charAt(0)}</span>}
+        <div className="bok-menu-heading-copy">
+          <span className="bok-menu-kicker">{t("Reading now", "Сейчас читаете")}</span>
+          <strong translate="no">{story.title}</strong>
+          {story.authorHandle
+            ? <button type="button" className="bok-menu-author" translate="no" onClick={onAuthor}>{author}<ReaderArrowOutIcon size={14} /></button>
+            : <span className="bok-menu-author" translate="no">{author}</span>}
+        </div>
         <button className="bok-menu-close" type="button" onClick={onClose} aria-label={t("Close menu", "Закрыть меню")}><X /></button>
       </header>
 
       <div className="bok-menu-body">
-        <div className="bok-menu-tiles">
-          <button type="button" onClick={onShare}><Share2 size={29} /><span>{t("Share", "Поделиться")}<ChevronRight /></span></button>
-          <button type="button" onClick={onSettings}><i>Aa</i><span>{t("Text settings", "Настройки текста")}<ChevronRight /></span></button>
+        <div className="bok-menu-group">
+          <button className="bok-menu-link" type="button" onClick={onShare}><Share2 size={21} /><span>{t("Share", "Поделиться")}</span><ReaderChevronIcon /></button>
+          <button className="bok-menu-link" type="button" onClick={onSettings}><ReaderTypeIcon size={21} /><span>{t("Text settings", "Настройки текста")}</span><ReaderChevronIcon /></button>
+          {link && <button className="bok-menu-link" type="button" onClick={() => setCopyOpen(true)}><ReaderLinkIcon size={21} /><span>{t("Copy link", "Скопировать ссылку")}</span><ReaderChevronIcon /></button>}
         </div>
-        <div className="bok-menu-links">
-        {story.authorHandle && <button className="bok-menu-link" type="button" onClick={onAuthor}><UserRound /><span>{story.authorName || atHandle(story.authorHandle)}</span><ChevronRight /></button>}
-        {link && <div className="bok-menu-share-pair"><span className="bok-menu-share-pair__label">{t("Link to this bok", "Ссылка на этот бок")}</span><ShareLinkPair url={link} onCopy={onCopyLink} caption={false} /></div>}
-        {onOpenFormat && formatLabel && <button className="bok-menu-link" type="button" onClick={onOpenFormat}><Clapperboard /><span>{formatLabel}</span><ChevronRight /></button>}
-        {onToggleMusic && <button className="bok-menu-link" type="button" onClick={onToggleMusic} aria-pressed={musicOn}><Music /><span>{musicOn ? t("Turn music off", "Выключить музыку") : t("Read with music", "Читать под музыку")}</span><ChevronRight /></button>}
-        {onHide && <button className="bok-menu-link bok-menu-link--quiet" type="button" onClick={onHide}><Trash2 /><span>{t("Hide this bok (admin)", "Скрыть бок (администратор)")}</span><ChevronRight /></button>}
-
-        <button className="bok-menu-link bok-menu-link--quiet" type="button" onClick={() => setReportOpen(true)}><Flag /><span>{t("Report a concern", "Сообщить о проблеме")}</span><ChevronRight /></button>
+        {(onOpenFormat && formatLabel || onToggleMusic) && <div className="bok-menu-group">
+          {onOpenFormat && formatLabel && <button className="bok-menu-link" type="button" onClick={onOpenFormat}><Play /><span>{formatLabel}</span>{length && <small>{length}</small>}<ReaderArrowOutIcon /></button>}
+          {onToggleMusic && <button className="bok-menu-link" type="button" role="switch" aria-checked={Boolean(musicOn)} onClick={onToggleMusic}><Music /><span>{t("Read with music", "Читать под музыку")}</span><i className="bok-menu-switch" aria-hidden="true" /></button>}
+        </div>}
+        <div className="bok-menu-group">
+          {onHide && <button className="bok-menu-link bok-menu-link--quiet" type="button" onClick={onHide}><Trash2 /><span>{t("Hide this bok (admin)", "Скрыть бок (администратор)")}</span><ReaderChevronIcon /></button>}
+          <button className="bok-menu-link bok-menu-link--quiet" type="button" onClick={() => setReportOpen(true)}><Flag /><span>{t("Report a concern", "Сообщить о проблеме")}</span><ReaderChevronIcon /></button>
         </div>
       </div>
     </ReaderSheet>

@@ -1,16 +1,33 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { Bookmark, ChevronRight } from "lucide-react";
 import "@/app/daily.css";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { calendarDate } from "@/lib/boks/daily/game-day";
 import { readableBoksError } from "@/lib/boks/errors";
-import { Postmark } from "./postmark";
+import { bokArtworkFocus, getBokArtwork } from "@/components/boks/reader/bok-artwork";
+import { coverVariant } from "@/lib/boks/cover-variant";
 import { deleteSavedLine, loadMyDailyLetters, loadSavedLines, type DailyLetter, type SavedLine } from "./data";
 import { dailyMessages } from "./messages";
 
 const pageSize = 30;
+
+/** The picture of the bok a line came from, when it has one. */
+function lineArt(line: { bokId: string | null; title: string | null; authorName: string | null }) {
+  const art = line.bokId ? getBokArtwork({ id: line.bokId, title: line.title ?? "", authorName: line.authorName ?? "" }) : null;
+  return art ? { src: art, focus: bokArtworkFocus(line.bokId!) } : null;
+}
+
+/** The bok a line came from: its cover, title and author. */
+function LineWork({ line }: { line: { bokId: string | null; title: string | null; authorName: string | null } }) {
+  const art = lineArt(line);
+  return <span className="daily-work">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {art && <img src={coverVariant(art.src, "s")} alt="" loading="lazy" decoding="async" style={{ objectPosition: art.focus }} />}
+    <span><strong translate="no">{line.title}</strong>{line.authorName && <small translate="no">{line.authorName}</small>}</span>
+  </span>;
+}
 
 /**
  * You → Settings → Received lines: every letter this account opened, newest
@@ -50,21 +67,36 @@ export function ReceivedLines({ todayWaiting, onOpenToday, onOpenLetter }: {
   return <div className="daily-lines">
     <h1 className="social-display">{words.receivedLines}</h1>
     {todayWaiting && <button type="button" className="daily-today-card" onClick={onOpenToday}>
-      <Postmark caption={words.todayStamp} sealed />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/you/letter.svg" alt="" width={92} height={78} />
       <span><strong>{words.aLineArrived}</strong><small>{words.todayLetterCard}</small></span>
       <ChevronRight aria-hidden="true" />
     </button>}
-    {letters?.map((letter) => <button key={letter.date} type="button" className={`daily-line-row${letter.available ? "" : " is-unavailable"}`} onClick={() => onOpenLetter(letter)}>
-      <span>
-        {letter.available && letter.passage
-          ? <em lang="und" translate="no">{letter.passage}</em>
-          : <em className="daily-line-row__gone">{words.unavailableLine}</em>}
-        {letter.available && letter.authorName && <small className="daily-caps" translate="no">{letter.authorName}</small>}
-        <span className="daily-line-row__meta"><i translate="no">{letter.source === "editorial" ? words.fromEditors : letter.senderHandle ? `@${letter.senderHandle}` : words.fromReader}</i><time dateTime={letter.date}>{calendarDate(letter.date, language)}</time></span>
-      </span>
-      <ChevronRight aria-hidden="true" />
-    </button>)}
-    {letters && !letters.length && !todayWaiting && <p className="social-note daily-empty">{words.receivedEmpty}</p>}
+    {letters?.map((letter, index) => {
+      const open = letter.available && Boolean(letter.passage);
+      const from = letter.source === "editorial" ? words.fromEditors : letter.senderHandle ? `@${letter.senderHandle}` : words.fromReader;
+      // The latest letter stands as a card over its bok's picture, as in the design; the earlier ones are a list.
+      if (index === 0 && open) {
+        const art = lineArt(letter);
+        return <button key={letter.date} type="button" className="daily-letter-card" onClick={() => onOpenLetter(letter)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {art && <img src={art.src} alt="" decoding="async" style={{ objectPosition: art.focus }} />}
+          <time dateTime={letter.date}>{calendarDate(letter.date, language)}</time>
+          <blockquote lang="und" translate="no">{letter.passage}</blockquote>
+          <cite translate="no">{letter.authorName}</cite>
+          <span className="daily-letter-card__from"><span translate="no">{from}</span><ChevronRight aria-hidden="true" /></span>
+        </button>;
+      }
+      return <button key={letter.date} type="button" className={`daily-line-row${letter.available ? "" : " is-unavailable"}`} onClick={() => onOpenLetter(letter)}>
+        <span>
+          <span className="daily-line-row__meta"><time dateTime={letter.date}>{calendarDate(letter.date, language)}</time><span translate="no">{from}</span></span>
+          {open ? <span className="daily-line-row__text" lang="und" translate="no">{letter.passage}</span> : <span className="daily-line-row__gone">{words.unavailableLine}</span>}
+          {open && <LineWork line={letter} />}
+        </span>
+        <ChevronRight aria-hidden="true" />
+      </button>;
+    })}
+    {letters && !letters.length && !todayWaiting && <p className="daily-empty">{words.receivedEmpty}</p>}
     {failed && <p className="social-note" role="alert">{words.loadFailed} <button type="button" className="daily-link" onClick={() => void load(null)}>{words.tryAgain}</button></p>}
     {more && letters && <button type="button" className="daily-link daily-more" disabled={loading} onClick={() => void load(letters.at(-1)!.date)}>{words.showMore}</button>}
     {!letters && !failed && <p className="social-note" role="status">…</p>}
@@ -119,13 +151,12 @@ export function SavedLines({ onOpenPassage, onStatus }: {
     <h1 className="social-display">{words.savedLines}</h1>
     {items?.map((item) => <div key={item.id} className={`daily-line-row daily-line-row--saved${item.available ? "" : " is-unavailable"}`}>
       <button type="button" disabled={!item.available || !item.bokId || !item.passage} onClick={() => item.bokId && item.passage && onOpenPassage(item.bokId, item.passage)}>
-        {item.available && item.passage ? <em lang="und" translate="no">{item.passage}</em> : <em className="daily-line-row__gone">{words.unavailableLine}</em>}
-        {item.available && <small className="daily-caps" translate="no">{[item.authorName, item.title].filter(Boolean).join(" · ")}</small>}
-        <span className="daily-line-row__meta"><time dateTime={item.savedAt}>{calendarDate(item.savedAt.slice(0, 10), language)}</time></span>
+        {item.available && item.passage ? <span className="daily-line-row__text" lang="und" translate="no">{item.passage}</span> : <span className="daily-line-row__gone">{words.unavailableLine}</span>}
+        {item.available && <LineWork line={item} />}
       </button>
-      <button type="button" className="daily-link daily-line-row__remove" disabled={removing === item.id} onClick={() => void remove(item.id)}>{words.remove}</button>
+      <button type="button" className="daily-line-row__remove" aria-label={words.remove} title={words.remove} disabled={removing === item.id} onClick={() => void remove(item.id)}><Bookmark aria-hidden="true" /></button>
     </div>)}
-    {items && !items.length && <p className="social-note daily-empty">{words.savedEmpty}</p>}
+    {items && !items.length && <p className="daily-empty">{words.savedEmpty}</p>}
     {failed && <p className="social-note" role="alert">{words.loadFailed} <button type="button" className="daily-link" onClick={() => void load(null)}>{words.tryAgain}</button></p>}
     {more && items && <button type="button" className="daily-link daily-more" disabled={loading} onClick={() => void load(items.at(-1)!.savedAt)}>{words.showMore}</button>}
     {!items && !failed && <p className="social-note" role="status">…</p>}

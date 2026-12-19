@@ -3,12 +3,13 @@
 import { coverSrcSet } from "@/lib/boks/cover-variant";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Check, RotateCcw } from "lucide-react";
-import { ReaderNextIcon as ArrowRight, ReaderHeartIcon as Heart, ReaderCommentsIcon as MessageCircle, ReaderShareIcon as Share2 } from "./reader/reader-icons";
 import { aftertasteTags, type AftertasteTag } from "@/lib/boks/contracts";
 import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { bokCoverStyle } from "./reader/bok-cover-palette";
 import { bokArtworkFocus } from "./reader/bok-artwork";
 import { formatCompactCount } from "./client-format";
+import { ReaderCommentsIcon, ReaderHeartIcon, ReaderNextIcon, ReaderShareIcon } from "./reader/reader-icons";
+import { AftertasteIcon } from "./reader/aftertaste-icon";
 import { musicCreditLine } from "@/lib/boks/music-credit";
 
 export type FinaleActions = {
@@ -32,7 +33,8 @@ export type FinaleActions = {
 /** One ending for HTML text and both reading formats. No completion button. */
 export function ReadingFinale({ actions, onAgain, onReadText, title, byline, musicBy, artwork, inline = false }: {
   actions?: FinaleActions;
-  onAgain: () => void;
+  /** Once more from the start, after listening. The text's own ending has none: the text is right above it. */
+  onAgain?: () => void;
   /**
    * After listening, the words themselves: a listener who wants to read the
    * piece should not have to find it in the player's menu. Not on the text's
@@ -70,24 +72,24 @@ export function ReadingFinale({ actions, onAgain, onReadText, title, byline, mus
           const next = selected.includes(tag) ? selected.filter(value => value !== tag) : [...selected, tag];
           setPicked(next); actions?.onAftertaste(next);
         }}>
-          <img src={`/design/box-${tag}.webp`} alt="" width="48" height="48" loading="lazy" />
+          <AftertasteIcon tag={tag} />
           <span>{labels[tag]}</span>{selected.includes(tag) && <Check className="aftertaste-check" size={14} />}
         </button>)}
       </div>
       {actions?.aftertasteSubmitted && <p className="aftertaste-saved">{t("Selected for this reading", "Выбрано для этого чтения")}</p>}
       <div className="bok-finale__actions">
         {actions && <>
-          <button type="button" className="reader-counted-action" aria-label={`${t(actions.liked ? "Unlike bok" : "Like bok", actions.liked ? "Убрать отметку нравится" : "Нравится")}, ${actions.likeCount}`} aria-pressed={actions.liked} onClick={actions.onLike}><Heart size={21} fill={actions.liked ? "currentColor" : "none"} /><span className="reader-action-count" aria-hidden="true">{formatCompactCount(actions.likeCount)}</span></button>
-          {actions.onComments && <button type="button" className="reader-counted-action" aria-label={`${t("Comments", "Комментарии")}, ${actions.commentCount}`} onClick={actions.onComments}><MessageCircle size={21} /><span className="reader-action-count" aria-hidden="true">{formatCompactCount(actions.commentCount)}</span></button>}
-          <button type="button" aria-label={t("Share", "Поделиться")} onClick={actions.onShare}><Share2 size={21} /></button>
+          <button type="button" className="reader-counted-action" aria-label={`${t(actions.liked ? "Unlike bok" : "Like bok", actions.liked ? "Убрать отметку нравится" : "Нравится")}, ${actions.likeCount}`} aria-pressed={actions.liked} onClick={actions.onLike}><ReaderHeartIcon size={23} fill={actions.liked ? "currentColor" : "none"} /><span className="reader-action-count" aria-hidden="true">{formatCompactCount(actions.likeCount)}</span></button>
+          {actions.onComments && <button type="button" className="reader-counted-action" aria-label={`${t("Comments", "Комментарии")}, ${actions.commentCount}`} onClick={actions.onComments}><ReaderCommentsIcon size={23} /><span className="reader-action-count" aria-hidden="true">{formatCompactCount(actions.commentCount)}</span></button>}
+          <button type="button" aria-label={t("Share", "Поделиться")} onClick={actions.onShare}><ReaderShareIcon size={23} /></button>
         </>}
-        <button type="button" aria-label={t(inline ? "Read again" : "Play again", inline ? "Прочитать снова" : "Послушать снова")} onClick={onAgain}><RotateCcw size={21} /></button>
+        {onAgain && <button type="button" aria-label={t("Play again", "Послушать снова")} onClick={onAgain}><RotateCcw size={21} strokeWidth={1.5} /></button>}
       </div>
       {actions && <button type="button" className="bok-next-preview" onClick={actions.onNext}>
         {actions.nextBok?.artwork ? <img src={actions.nextBok.artwork} srcSet={coverSrcSet(actions.nextBok.artwork, "t")} sizes="64px" alt="" width="64" height="64" loading="lazy" style={{ objectPosition: bokArtworkFocus(actions.nextBok.id) }} /> : actions.nextBok && <span className="bok-next-preview__type" style={bokCoverStyle(actions.nextBok.id) as React.CSSProperties} aria-hidden="true">{actions.nextBok.title.charAt(0)}</span>}
         <span className="bok-next-preview__copy"><small>{actions.nextBok ? t("UP NEXT", "ДАЛЬШЕ") : actions.nextLabel ?? t("Back to the feed", "Вернуться в ленту")}</small>
           {actions.nextBok && <><strong>{actions.nextBok.title}</strong><span>{actions.nextBok.authorName}</span></>}
-        </span><span className="bok-next-preview__arrow"><ArrowRight size={22} /></span>
+        </span><span className="bok-next-preview__arrow"><ReaderNextIcon size={22} /></span>
       </button>}
     </div>
   </section>;

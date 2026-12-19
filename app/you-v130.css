@@ -66,6 +66,8 @@
     radial-gradient(ellipse 39% 85% at 94% 154%, #ffb987 54%, #fa6748 69%, #bd352256 83%, transparent),
     radial-gradient(ellipse 49% 120% at 107% 100%, #b82e18a8, transparent 80%), #211b1b;
 }
+/* The panel gives every button 44px; the profile card keeps its own height. */
+.social-page button.you-hero.you-hero { min-height: clamp(158px, 16vw, 205px); }
 .you-hero:not(.is-painted)::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: url(/you/paper-grain.svg); mix-blend-mode: overlay; opacity: .7;
@@ -88,7 +90,7 @@
 @media (hover: hover) { button.you-hero:hover { box-shadow: inset 0 0 0 1px #211b1b29; } }
 button.you-hero:active { filter: brightness(.97); }
 @media (max-width: 740px) {
-  .you-hero { min-height: 158px; }
+  .you-hero, .social-page button.you-hero.you-hero { min-height: 158px; }
   .you-hero__scene { object-position: 62% 50%; }
   .you-hero > svg { width: 20px; height: 20px; }
   .you-hero__name strong { font-size: clamp(25px, 6.6vw, 37px); }
@@ -234,7 +236,12 @@ button.you-hero:active { filter: brightness(.97); }
 .you-tabs-line button[aria-selected=true] { color: var(--bx-paper); box-shadow: 0 2px 0 var(--bx-paper); }
 .you-likes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1.2vw, 16px); margin-top: 24px; }
 .you-likes .bx-poster { aspect-ratio: 5 / 7; cursor: pointer; }
-.you-likes .bx-poster img { object-fit: cover; }
+:is(.you-likes, .you-follow__boks) .bx-poster { border-radius: var(--you-radius); }
+.you-activity-screen > .social-note { margin-top: 18px; }
+.you-likes .bx-poster__credit { padding: clamp(10px, 7cqi, 18px); gap: clamp(6px, 4cqi, 10px); }
+.you-likes .bx-poster__title { font-size: clamp(17px, 11.25cqi, 26px); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.you-likes .you-likes__byline { display: flex; align-items: center; gap: 6px; min-height: 2.4em; color: #fff7ec; font: 400 clamp(12px, 6.8cqi, 15px)/1.2 system-ui, sans-serif; }
+.you-likes .you-likes__byline img { position: static; z-index: auto; flex: none; width: 1.8em; height: 1.8em; border-radius: 50%; object-fit: cover; object-position: 50% 23%; filter: grayscale(1); transform: none; }
 .you-likes__mark { position: absolute; inset: 0; display: grid; place-items: center; font: italic 400 48px/1 var(--bx-serif); }
 .you-activity-screen .activity-list { margin-top: 4px; }
 .you-activity-screen .activity-bok-copy em { color: var(--bx-muted); }
@@ -245,18 +252,46 @@ button.you-hero:active { filter: brightness(.97); }
   .you-activity-head .you-search { width: 100%; margin-top: 6px; }
 }
 
-.you-follows { display: grid; }
-.you-follow { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--bx-line); }
+.you-follows { display: grid; container-type: inline-size; border-top: 1px solid var(--bx-line); }
+.you-follow { display: grid; grid-template-columns: 32% minmax(0, 1fr); align-items: center; gap: 2.4cqi; padding: clamp(20px, 2.3cqi, 26px) 0; border-bottom: 1px solid var(--bx-line); }
+.you-follow:last-child { border-bottom: 0; }
+.you-follow__author { display: flex; align-items: center; gap: 1.9cqi; min-width: 0; }
 .you-follow__face {
-  flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; object-fit: cover;
-  filter: grayscale(1); background: var(--bx-raised); color: var(--bx-paper); font: italic 400 26px/1 var(--bx-serif);
+  flex: none; display: grid; place-items: center; width: 32%; aspect-ratio: 1; height: auto; border-radius: 50%; object-fit: cover; object-position: 50% 23%;
+  filter: grayscale(1); background: var(--bx-raised); color: var(--bx-paper); font: italic 400 34px/1 var(--bx-serif);
 }
-.you-follow__name { display: grid; gap: 4px; flex: 1; min-width: 0; }
-.you-follow__name strong { font: 400 clamp(21px, 2.4vw, 26px)/1.1 var(--bx-serif); letter-spacing: -.03em; overflow-wrap: anywhere; }
-.you-follow__name small { font-size: 14px; color: var(--bx-gold); }
-.you-follow button { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 14px; border: 1px solid var(--bx-line); border-radius: 99px; background: none; color: var(--bx-paper); font: 550 14px/1 system-ui, sans-serif; }
-.you-follow button svg { width: 16px; height: 16px; }
-.you-follow button:disabled { opacity: .5; }
+.you-follow__words { display: grid; justify-items: start; gap: 10px; min-width: 0; }
+.you-follow__name { display: grid; gap: 8px; min-width: 0; }
+.you-follow__name strong { font: 400 clamp(22px, 2.85cqi, 30px)/1.06 var(--bx-serif); letter-spacing: -.03em; overflow-wrap: break-word; }
+.you-follow__name small { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--bx-gold); }
+.you-follow__name small svg { width: 17px; height: 17px; }
+@media (hover: hover) { .you-follow__name:hover strong { color: var(--bx-gold); } .you-follow__toggle:hover { color: var(--bx-paper) !important; } }
+.you-overlay .you-follow__toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: -6px 0; padding: 0; border: 0; background: none; color: var(--bx-muted); font: 500 13px/1 system-ui, sans-serif; position: relative; }
+.you-follow__toggle::after { content: ""; position: absolute; inset: -6px -8px; }
+.you-follow__toggle svg { width: 15px; height: 15px; }
+.you-follow__toggle:disabled { opacity: .5; }
+.you-follow__boks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4cqi; }
+.you-follow__boks .bx-poster { aspect-ratio: 5 / 4; cursor: pointer; }
+.you-follow__boks .bx-poster img, .you-likes .bx-poster > img { object-fit: cover; }
+.you-follow__boks .bx-poster__credit { padding: clamp(10px, 6cqi, 16px); }
+.you-follow__boks .bx-poster__title { font-size: clamp(15px, 11.6cqi, 22px); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+@media (max-width: 740px) {
+  .you-follows { border-top: 0; }
+  .you-follow { display: block; padding: 20px 0; }
+  .you-follow:first-child { padding-top: 0; }
+  .you-follow__author { gap: 13px; }
+  .you-follow__face { width: clamp(54px, 15cqi, 75px); font-size: 26px; }
+  /* The button stands on the count's line, so the name keeps the whole width. */
+  .you-follow__words { position: relative; display: block; flex: 1; }
+  .you-follow__name { gap: 4px; }
+  .you-follow__name strong { font-size: clamp(21px, 6.2cqi, 28px); }
+  .you-follow__name small { font-size: 13px; }
+  .you-overlay .you-follow__toggle.you-follow__toggle { position: absolute; right: 0; bottom: -7px; margin: 0; min-height: 32px; font-size: 13px; }
+  .you-follow__boks { display: flex; gap: 10px; margin: 14px -16px 0; padding: 0 16px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; }
+  .you-follow__boks::-webkit-scrollbar { display: none; }
+  .you-follow__boks .bx-work { flex: none; width: max(31.25%, min(43cqi, 182px)); scroll-snap-align: start; }
+  .you-follow__boks .bx-poster { aspect-ratio: 141 / 158; }
+}
 
 /* -------------------------------------------------------------- dialogs */
 .you-sheet-layer { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
@@ -376,7 +411,7 @@ button.you-hero:active { filter: brightness(.97); }
 .you-notifications .notification-switches strong { font: 400 21px/1.15 var(--bx-serif); letter-spacing: -.03em; }
 .you-notifications .notification-switches small { color: var(--bx-muted); font: 400 14px/1.4 system-ui, sans-serif; }
 .you-notifications .notification-switches i {
-  flex: none; display: grid; align-items: center; width: 46px; height: 28px; padding: 3px; border: 0; border-radius: 20px;
+  flex: none; display: grid; place-items: center start; width: 46px; height: 28px; padding: 3px; border: 0; border-radius: 20px;
   background: var(--bx-line); background: color-mix(in srgb, var(--bx-muted) 38%, var(--bx-ink));
 }
 .you-notifications .notification-switches i::before { content: ""; display: block; width: 22px; height: 22px; border-radius: 50%; background: #fffdf9; box-shadow: 0 1px 3px #20150038; }
@@ -395,49 +430,3 @@ button.you-hero:active { filter: brightness(.97); }
 }
 .auth-overlay.social-overlay :is(.auth-signin-art > i, .auth-mail-art > span, .auth-offline-art > i) { color: var(--bx-vermilion); }
 .auth-overlay.social-overlay .you-restriction > svg { color: var(--bx-gold); }
-
-/*
- * «Подарки за задания» inside You: the kit's light page (web/profile.js gifts), not the profile's dark glass.
- * The quests keep their markup (reader-quests.tsx); only the colours follow the house tokens, light and dark.
- * The page title already names it, so the bar «Подарки за задания» keeps only its count.
- */
-.you-subpage .reader-quests { width: 100%; margin-top: 8px; gap: 0; }
-.you-subpage .reader-quests__head { padding: 0 0 12px; border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 1px solid var(--bx-line); }
-.you-subpage .reader-quests__head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.you-subpage .reader-quests__head span { margin-left: auto; color: var(--bx-gold); font: 600 14px/1.3 system-ui, sans-serif; }
-.you-subpage .reader-quests__failure { color: var(--bx-gold); }
-.you-subpage :is(.reader-quest, .reader-ladder) {
-  padding: 20px 0; border: 0; border-bottom: 1px solid var(--bx-line); border-radius: 0;
-  background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
-}
-.you-subpage .reader-quest--ready { box-shadow: none; }
-.you-subpage .reader-quest--ready::before { display: none; }
-.you-subpage :is(.reader-quest__body h3, .reader-ladder__head h3) { color: var(--bx-paper); font-weight: 400; font-size: 25px; letter-spacing: -.01em; }
-.you-subpage .reader-quest__task, .you-subpage .reader-ladder__now { color: var(--bx-muted); }
-.you-subpage .reader-quest__goals li { color: var(--bx-paper); font-size: 14.5px; }
-.you-subpage .reader-quest__goals li > svg { color: var(--bx-muted); }
-.you-subpage .reader-quest__goals li.is-done > svg, .you-subpage .reader-ladder__now svg { color: var(--bx-gold); }
-.you-subpage .reader-quest__pips i { background: var(--bx-raised); }
-.you-subpage .reader-quest__pips i.is-on { background: var(--bx-gold); box-shadow: none; }
-.you-subpage .reader-quest__count { color: var(--bx-paper); }
-.you-subpage .reader-quest__left, .you-subpage .reader-quest__share p, .you-subpage .reader-ladder__stop small { color: var(--bx-muted); }
-.you-subpage .reader-quest__got, .you-subpage .reader-ladder__mark.is-got { background: var(--bx-gold); color: var(--bx-ink); box-shadow: 0 0 0 3px var(--bx-ink); }
-.you-subpage .reader-quest__prize img, .you-subpage .reader-ladder__prize img { box-shadow: 0 0 0 3px var(--bx-ink), 0 0 0 4px var(--bx-line); }
-.you-subpage .reader-ladder__stop--claimed .reader-ladder__prize img { box-shadow: 0 0 0 3px var(--bx-ink), 0 0 0 5px var(--bx-gold); }
-.you-subpage .reader-ladder__mark { background: var(--bx-raised); color: var(--bx-paper); box-shadow: 0 0 0 3px var(--bx-ink); }
-.you-subpage .reader-ladder__track { background: var(--bx-raised); }
-.you-subpage .reader-ladder__track span { background: var(--bx-gold); box-shadow: none; }
-.you-subpage .reader-ladder__stop strong { color: var(--bx-paper); }
-.you-subpage :is(.reader-ladder__stop--ready, .reader-ladder__stop--claimed) strong, .you-subpage .reader-quest__wearing, .you-subpage .reader-ladder__now em { color: var(--bx-gold); }
-.you-subpage .reader-ladder__now { background: var(--bx-raised); }
-.you-subpage .reader-quest__claim { background: var(--bx-gold); color: var(--bx-ink); box-shadow: none; }
-.you-subpage .reader-quest__claim::after { display: none; }
-.you-subpage :is(.reader-quest__wear, .reader-quest__share-open) { background: var(--bx-raised); color: var(--bx-paper); border: 0; }
-.you-subpage :is(.reader-quest__claim, .reader-quest__wear, .reader-quest__share-open):focus-visible { outline-color: var(--bx-focus); }
-/* As in the kit, the prize stays beside its name on a phone too. */
-@media (max-width: 520px) {
-  .you-subpage .reader-quest:not(.reader-ladder) { grid-template-columns: 72px 1fr; justify-items: stretch; text-align: left; padding: 18px 0; gap: 14px; }
-  .you-subpage .reader-quest:not(.reader-ladder) .reader-quest__prize { width: 72px; height: 72px; }
-  .you-subpage .reader-quest__goals { grid-column: 1 / -1; }
-}
-.you-subpage .reader-quest__goal-label { white-space: normal; overflow: visible; }

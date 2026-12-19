@@ -878,7 +878,7 @@ function PageCover({item}: {item: PageItem}) {
   const cover = coverOf(item);
   return <>
     <span className="pf-cover" aria-hidden="true">
-      {cover && <img src={cover} draggable={false} alt="" loading="lazy" style={{objectPosition: bokArtworkFocus(item.bokId ?? item.key)}} />}
+      {cover ? <img src={cover} draggable={false} alt="" loading="lazy" style={{objectPosition: bokArtworkFocus(item.bokId ?? item.key)}} /> : <Thumb className="pf-letter" id={item.bokId ?? item.key} title={item.title} />}
     </span>
     <span className="pf-work-name">{item.title}</span>
   </>;

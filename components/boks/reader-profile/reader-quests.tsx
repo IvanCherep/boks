@@ -2,23 +2,27 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Gift, Heart, Lock, MessageCircle, Send, UserPlus, Users } from "lucide-react";
+import { Check, Gift } from "lucide-react";
+import { ReaderChevronIcon, ReaderCommentsIcon, ReaderHeartIcon, ReaderNextIcon, ReaderPlaneIcon, ReaderUserIcon } from "@/components/boks/reader/reader-icons";
+import { feedPath } from "@/lib/boks/reader-address";
 import type { MyReaderProfile, ReaderQuest, ReaderQuestGoal } from "@/components/boks/client-types";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { readableBoksError } from "@/lib/boks/errors";
-import { houseAvatarSrc, isReaderBackground, readerBackgroundSrc, readerItemName } from "./catalog";
+import { houseAvatarSrc, isReaderBackground, readerBackgroundSrc, readerItemName, rewardThumbSrc } from "./catalog";
 import { claimReaderQuest, wearReaderAvatar, wearReaderBackground } from "./data";
 import { InviteSeries } from "./invite-series";
 import { peopleLabel, readerQuestMessages } from "./quest-messages";
 
-const goalIcons = { follows: UserPlus, likes: Heart, comments: MessageCircle, visits: Users } as const;
+const goalIcons = { follows: ReaderUserIcon, likes: ReaderHeartIcon, comments: ReaderCommentsIcon, visits: ReaderUserIcon } as const;
+/** Where a goal is reached: the authors to follow, the feed to like and comment in. */
+const goalPaths = { follows: "/authors", likes: feedPath, comments: feedPath, visits: feedPath } as const;
 const isLadderStep = (quest: ReaderQuest) => quest.id === "guide" || quest.id.startsWith("guide-");
 
 /**
- * Gifts for quests, in the reader's own cabinet (ADR 0018). Two cards: the
- * «Книжный гурман» with five pips per goal, and the ladder of people brought
- * by the reader's link (5 → the star, 30 → a background, 100 → another),
- * every reward shown in full colour on the way so the next one pulls.
+ * Gifts for quests, in the reader's own cabinet (ADR 0018), as the design kit
+ * v130 draws the page (`#you/gifts`): «Книжный гурман» with five marks per goal,
+ * then the gifts for people who come by the reader's link (5, 30, 100). Every
+ * reward here can be earned today; nothing else from the catalogue is shown.
  * Collecting opens the same reveal for an avatar and for a background.
  */
 export function ReaderQuests({
@@ -26,6 +30,7 @@ export function ReaderQuests({
   likedIds,
   onProfile,
   onEditProfile,
+  onOpenCollection,
 }: {
   profile: MyReaderProfile;
   /** Boks the reader liked, newest first: their own Series lead the invitation. */
@@ -33,6 +38,8 @@ export function ReaderQuests({
   onProfile: (profile: MyReaderProfile) => void;
   /** An incomplete profile cannot wear anything yet: the form first. */
   onEditProfile: () => void;
+  /** Where the page has «Моя коллекция» next to it. */
+  onOpenCollection?: () => void;
 }) {
   const words = useMessages(readerQuestMessages);
   const [busy, setBusy] = useState<string | null>(null);
@@ -78,19 +85,22 @@ export function ReaderQuests({
   }
 
   const wearing = (reward: string) => (isReaderBackground(reward) ? profile.background : profile.avatar) === reward;
+  const status = waiting ? words.waiting(waiting) : words.earned(earned, quests.length);
 
   return (
     <section className="reader-quests" aria-labelledby="reader-quests-title">
-      <div className="reader-quests__head">
-        <h2 id="reader-quests-title"><Gift aria-hidden="true" />{words.title}</h2>
-        <span>{waiting ? words.waiting(waiting) : words.earned(earned, quests.length)}</span>
-      </div>
+      <header className="reader-subpage__head">
+        <h1 id="reader-quests-title">{words.title}</h1>
+        {onOpenCollection
+          ? <button type="button" className="reader-link" onClick={onOpenCollection}><Gift aria-hidden="true" />{status}<ReaderNextIcon size={18} /></button>
+          : <span className="reader-link"><Gift aria-hidden="true" />{status}</span>}
+      </header>
+      {failure && <p className="reader-quests__failure" role="alert">{failure}</p>}
 
       {single.map((quest) => (
         <QuestCard key={quest.id} quest={quest} busy={busy} wearing={wearing(quest.reward)} onClaim={claim} onWear={wear} />
       ))}
-      {ladder.length > 0 && <LadderCard steps={ladder} likedIds={likedIds} busy={busy} wearing={wearing} onClaim={claim} onWear={wear} />}
-      {failure && <p className="reader-quests__failure" role="alert">{failure}</p>}
+      {ladder.length > 0 && <FriendsCard steps={ladder} likedIds={likedIds} busy={busy} wearing={wearing} onClaim={claim} onWear={wear} />}
 
       {revealed && typeof document !== "undefined" && createPortal(
         <Reveal
@@ -115,35 +125,31 @@ type Actions = {
 function QuestCard({ quest, wearing, busy, onClaim, onWear }: { quest: ReaderQuest; wearing: boolean } & Actions) {
   const words = useMessages(readerQuestMessages);
   const language = useUiLanguage();
-  const left = quest.goals.reduce((sum, goal) => sum + Math.max(0, goal.target - goal.count), 0);
+  const left = quest.goals.map((goal) => ({ key: goal.key, left: Math.max(0, goal.target - goal.count) })).filter((goal) => goal.left > 0);
+  const started = quest.goals.some((goal) => goal.count > 0);
   const state = quest.claimed ? "claimed" : quest.done ? "ready" : "open";
   return (
     <article className={`reader-quest reader-quest--${state}`} aria-labelledby={`reader-quest-${quest.id}`}>
-      <div className="reader-quest__prize" aria-hidden="true">
+      <header>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={houseAvatarSrc(quest.reward)} alt="" width={96} height={96} />
-        {state === "claimed" && <i className="reader-quest__got"><Check /></i>}
-      </div>
-      <div className="reader-quest__body">
-        <h3 id={`reader-quest-${quest.id}`}>{readerItemName(quest.reward, language)}</h3>
-        <p className="reader-quest__task">{words.task.bookworm}</p>
-        <ul className="reader-quest__goals">
-          {quest.goals.map((goal) => <Goal key={goal.key} goal={goal} label={words.goal[goal.key]} />)}
-        </ul>
-        {state === "open" && <p className="reader-quest__left">{words.left(left)}</p>}
-        {state === "ready" && <ClaimButton quest={quest} busy={busy} onClaim={onClaim} />}
-        {state === "claimed" && <WearLine reward={quest.reward} wearing={wearing} busy={busy} onWear={onWear} />}
-      </div>
+        <img className="reader-quest__art" src={houseAvatarSrc(quest.reward)} alt="" width={120} height={120} />
+        <div>
+          <small>{words.avatar}</small>
+          <h2 id={`reader-quest-${quest.id}`}>{readerItemName(quest.reward, language)}</h2>
+          {state === "open" && <p>{started ? words.left(left) : words.task.bookworm}</p>}
+          {state === "ready" && <ClaimButton quest={quest} busy={busy} onClaim={onClaim} />}
+          {state === "claimed" && <WearLine reward={quest.reward} wearing={wearing} busy={busy} onWear={onWear} />}
+        </div>
+      </header>
+      <ul className="reader-quest__goals">
+        {quest.goals.map((goal) => <Goal key={goal.key} goal={goal} label={words.goal[goal.key]} />)}
+      </ul>
     </article>
   );
 }
 
-/**
- * People by your link, as one road with three stops. The bar fills by stops
- * (each third of the road is one stretch: 0→5, 5→30, 30→100), so the first
- * stretch moves visibly with the very first visitor.
- */
-function LadderCard({ steps, likedIds, wearing, busy, onClaim, onWear }: {
+/** People by your link: three gifts, the way to invite, and how many have come. */
+function FriendsCard({ steps, likedIds, wearing, busy, onClaim, onWear }: {
   steps: ReaderQuest[];
   likedIds: readonly string[];
   wearing: (reward: string) => boolean;
@@ -151,75 +157,74 @@ function LadderCard({ steps, likedIds, wearing, busy, onClaim, onWear }: {
   const words = useMessages(readerQuestMessages);
   const language = useUiLanguage();
   const [sharing, setSharing] = useState(false);
-  const targets = steps.map((step) => step.goals[0]?.target ?? 0);
   const count = Math.max(...steps.map((step) => step.goals[0]?.count ?? 0));
   const next = steps.find((step) => !step.done);
-  const ready = steps.filter((step) => step.done && !step.claimed);
   const allDone = steps.every((step) => step.claimed);
-  // Where the bar ends: each stop is an equal share of the road.
-  const share = 1 / targets.length;
-  let filled = 0;
-  targets.forEach((target, index) => {
-    const from = index === 0 ? 0 : targets[index - 1];
-    filled += share * Math.min(1, Math.max(0, (count - from) / (target - from)));
-  });
-  const state = ready.length ? "ready" : allDone ? "claimed" : "open";
-
   return (
-    <article className={`reader-quest reader-ladder reader-quest--${state === "claimed" ? "done-ladder" : state}`} aria-labelledby="reader-ladder-title">
-      <div className="reader-ladder__head">
-        <h3 id="reader-ladder-title">{words.ladderTitle}</h3>
-        <p className="reader-quest__task">{words.ladderTask}</p>
-      </div>
-
-      <div className="reader-ladder__road">
-        <div className="reader-ladder__track" aria-hidden="true"><span style={{ width: `${Math.round(filled * 1000) / 10}%` }} /></div>
-        <ol className="reader-ladder__stops">
-          {steps.map((step, index) => {
-            const target = targets[index];
-            const background = isReaderBackground(step.reward);
-            const stepState = step.claimed ? "claimed" : step.done ? "ready" : "open";
-            const name = readerItemName(step.reward, language);
-            return (
-              <li key={step.id} className={`reader-ladder__stop reader-ladder__stop--${stepState}${background ? " is-background" : ""}`}>
-                <span className="reader-ladder__prize" aria-hidden="true">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={background ? readerBackgroundSrc(step.reward).thumb : houseAvatarSrc(step.reward, "small")} alt="" />
-                  {stepState === "claimed" ? <i className="reader-ladder__mark is-got"><Check /></i> : stepState === "open" ? <i className="reader-ladder__mark"><Lock /></i> : null}
-                </span>
-                <strong>{peopleLabel(language, target)}</strong>
-                <small translate="no">{name}</small>
-                <span className="sr-only">{stepState === "claimed" ? words.stepClaimed : stepState === "ready" ? words.stepReady : words.stepOpen}</span>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-
-      <p className="reader-ladder__now">
-        <Users aria-hidden="true" />
-        <span>{words.cameSoFar(count)}{next && !ready.length ? <> · <em>{words.toNext(next.goals[0].target - count, readerItemName(next.reward, language))}</em></> : null}</span>
-      </p>
-
-      {ready.map((step) => <ClaimButton key={step.id} quest={step} busy={busy} onClaim={onClaim} />)}
-
-      {steps.filter((step) => step.claimed).length > 0 && (
-        <div className="reader-ladder__owned">
-          {steps.filter((step) => step.claimed).map((step) => (
-            <WearLine key={step.id} reward={step.reward} wearing={wearing(step.reward)} busy={busy} onWear={onWear} named />
-          ))}
-        </div>
-      )}
-
-      {!allDone && (
-        <div className="reader-quest__share">
-          {!sharing
-            ? <button type="button" className="reader-quest__share-open" onClick={() => setSharing(true)}><Send aria-hidden="true" />{words.inviteOpen}</button>
-            : <InviteSeries likedIds={likedIds} />}
-          <p>{words.shareAnywhere}</p>
-        </div>
-      )}
+    <article className="reader-friends" aria-labelledby="reader-friends-title">
+      <header>
+        <h2 id="reader-friends-title">{words.ladderTitle}</h2>
+        <p>{words.ladderTask}</p>
+        <p className="reader-friends__now">{words.cameSoFar(count)}{next ? ` · ${words.toNext(next.goals[0].target - count, readerItemName(next.reward, language))}` : ""}</p>
+      </header>
+      {!allDone && <button type="button" className="reader-button reader-friends__send" aria-expanded={sharing} onClick={() => setSharing((value) => !value)}><ReaderPlaneIcon size={18} />{words.inviteOpen}</button>}
+      {!allDone && sharing && <div className="reader-friends__invite"><InviteSeries likedIds={likedIds} /><p>{words.shareAnywhere}</p></div>}
+      <ol>
+        {steps.map((step) => {
+          const background = isReaderBackground(step.reward);
+          const state = step.claimed ? "claimed" : step.done ? "ready" : "open";
+          return (
+            <li key={step.id} data-state={state}>
+              <span className={`reader-friends__art${background ? "" : " is-avatar"}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={background ? readerBackgroundSrc(step.reward).thumb : houseAvatarSrc(step.reward)} alt="" decoding="async" />
+                {step.claimed && <i aria-hidden="true"><Check /></i>}
+              </span>
+              <div>
+                <p><strong>{peopleLabel(language, step.goals[0]?.target ?? 0)}</strong> · {background ? words.background : words.avatar}</p>
+                <h3>{readerItemName(step.reward, language)}</h3>
+                <span className="sr-only">{state === "claimed" ? words.stepClaimed : state === "ready" ? words.stepReady : words.stepOpen}</span>
+                {state === "ready" && <ClaimButton quest={step} busy={busy} onClaim={onClaim} />}
+                {state === "claimed" && <WearLine reward={step.reward} wearing={wearing(step.reward)} busy={busy} onWear={onWear} />}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
     </article>
+  );
+}
+
+/** The quests in two lines, for the owner's profile: how far along, and the way in. */
+export function ReaderQuestsSummary({ quests, onOpen }: { quests: readonly ReaderQuest[]; onOpen: () => void }) {
+  const words = useMessages(readerQuestMessages);
+  const language = useUiLanguage();
+  const waiting = quests.filter((quest) => quest.done && !quest.claimed).length;
+  const earned = quests.filter((quest) => quest.claimed).length;
+  const single = quests.find((quest) => !isLadderStep(quest));
+  const ladder = quests.filter(isLadderStep);
+  return (
+    <section className="reader-quests-summary" aria-labelledby="reader-quests-summary">
+      <h2 id="reader-quests-summary"><button type="button" className="reader-profile__more" onClick={onOpen}><span>{words.short}</span><small>{waiting ? words.waiting(waiting) : words.earned(earned, quests.length)}<ReaderNextIcon size={20} /></small></button></h2>
+      {single && <button type="button" className="reader-quests-summary__row" onClick={onOpen}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={rewardThumbSrc(single.reward)} alt="" width={64} height={64} />
+        <span>
+          <strong>{readerItemName(single.reward, language)}</strong>
+          {single.claimed
+            ? <small className="is-done"><Check aria-hidden="true" />{words.stepClaimed}</small>
+            : <span className="reader-quests-summary__counts">{single.goals.map((goal) => {
+              const Icon = goalIcons[goal.key];
+              return <span key={goal.key} className={goal.count >= goal.target ? "is-done" : ""} title={words.goal[goal.key]}><Icon size={17} /><span className="sr-only">{words.goal[goal.key]}: </span>{goal.count}/{goal.target}</span>;
+            })}</span>}
+        </span>
+      </button>}
+      {ladder.length > 0 && <button type="button" className="reader-quests-summary__row" onClick={onOpen}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={rewardThumbSrc(ladder[0].reward)} alt="" width={64} height={64} />
+        <span><strong>{words.ladderTitle}</strong><small>{words.friendsLead}</small></span>
+      </button>}
+    </section>
   );
 }
 
@@ -227,33 +232,34 @@ function ClaimButton({ quest, busy, onClaim }: { quest: ReaderQuest; busy: strin
   const words = useMessages(readerQuestMessages);
   const background = isReaderBackground(quest.reward);
   return (
-    <button type="button" className="reader-quest__claim" disabled={busy === quest.id} onClick={() => onClaim(quest)}>
+    <button type="button" className="reader-button" disabled={busy === quest.id} onClick={() => onClaim(quest)}>
       <Gift aria-hidden="true" />{busy === quest.id ? words.claiming : background ? words.claimBackground : words.claim}
     </button>
   );
 }
 
-function WearLine({ reward, wearing, busy, onWear, named = false }: { reward: string; wearing: boolean; busy: string | null; onWear: (reward: string) => void; named?: boolean }) {
+function WearLine({ reward, wearing, busy, onWear }: { reward: string; wearing: boolean; busy: string | null; onWear: (reward: string) => void }) {
   const words = useMessages(readerQuestMessages);
-  const language = useUiLanguage();
   const background = isReaderBackground(reward);
-  const name = named ? `«${readerItemName(reward, language)}»: ` : "";
   return wearing
-    ? <p className="reader-quest__wearing"><Check aria-hidden="true" />{name}{background ? words.backgroundOn : named ? words.wearingNamed : words.wearing}</p>
-    : <button type="button" className="reader-quest__wear" disabled={busy === reward} onClick={() => onWear(reward)}>{named ? `${background ? words.putBackground : words.wear} «${readerItemName(reward, language)}»` : background ? words.putBackground : words.wear}</button>;
+    ? <p className="reader-quest__wearing"><Check aria-hidden="true" />{background ? words.backgroundOn : words.wearing}</p>
+    : <button type="button" className="reader-button reader-button--soft" disabled={busy === reward} onClick={() => onWear(reward)}>{background ? words.putBackground : words.wear}</button>;
 }
 
+/** One goal: its name, a mark for each step, the count; the line leads to where it is done. */
 function Goal({ goal, label }: { goal: ReaderQuestGoal; label: string }) {
   const Icon = goalIcons[goal.key];
   const done = goal.count >= goal.target;
   return (
-    <li className={done ? "is-done" : ""}>
-      <Icon aria-hidden="true" />
-      <span className="reader-quest__goal-label">{label}</span>
-      <span className="reader-quest__pips" aria-hidden="true">
-        {Array.from({ length: goal.target }, (_, index) => <i key={index} className={index < goal.count ? "is-on" : ""} />)}
-      </span>
-      <span className="reader-quest__count">{goal.count}/{goal.target}</span>
+    <li>
+      <a href={goalPaths[goal.key]} className={done ? "is-done" : undefined}>
+        <span>{label}</span>
+        <span className="reader-quest__marks" aria-hidden="true">
+          {Array.from({ length: goal.target }, (_, index) => <i key={index} className={index < goal.count ? "is-on" : undefined}><Icon size={20} /></i>)}
+        </span>
+        <strong>{goal.count}/{goal.target}</strong>
+        {done ? <Check aria-hidden="true" /> : <ReaderChevronIcon size={18} />}
+      </a>
     </li>
   );
 }
@@ -285,7 +291,7 @@ function Reveal({ reward, name, busy, onWear, onClose }: { reward: string; name:
         </div>
         <p className="reader-reveal__eyebrow">{background ? words.revealBackground : words.revealEyebrow}</p>
         <h2 id="reader-reveal-title">{words.revealTitle(name)}</h2>
-        <button type="button" className="reader-quest__claim reader-reveal__wear" autoFocus disabled={busy} onClick={onWear}>{background ? words.putBackgroundNow : words.wearNow}</button>
+        <button type="button" className="reader-button reader-reveal__wear" autoFocus disabled={busy} onClick={onWear}>{background ? words.putBackgroundNow : words.wearNow}</button>
         <button type="button" className="reader-reveal__later" onClick={onClose}>{words.later}</button>
       </div>
     </div>

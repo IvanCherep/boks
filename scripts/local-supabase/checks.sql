@@ -141,7 +141,9 @@ begin
   );
   -- Submissions in life are minutes apart; in one transaction they are not, so
   -- the order is made explicit rather than left to a shared `now()`.
-  update public.reels set submitted_at = now() - interval '2 hours' where title = 'Test bok 1';
+  -- Seconds, not hours: the quota counts the UTC day, and an hour back is yesterday
+  -- when the checks run just after midnight.
+  update public.reels set submitted_at = now() - interval '2 seconds' where title = 'Test bok 1';
 
   -- A pen name, chosen for this piece.
   perform public.submit_bok_for_review(
@@ -153,7 +155,7 @@ begin
     exists (select 1 from public.reels where title = 'Test bok 2' and author_name = 'Mira Vale'),
     'an author can publish under a pen name'
   );
-  update public.reels set submitted_at = now() - interval '1 hour' where title = 'Test bok 2';
+  update public.reels set submitted_at = now() - interval '1 second' where title = 'Test bok 2';
   perform public.boks_assert(
     public.get_my_default_author_name() = 'Mira Vale',
     'the next boks defaults to the pen name used last'
@@ -6884,15 +6886,19 @@ begin
   end;
   perform public.boks_assert(v_failed, 'an avatar outside the catalogue is refused');
 
-  -- The wardrobe: only the two plain avatars are anybody's by default.
+  -- The wardrobe: the two plain avatars are everybody's; nothing else is even named to a reader.
   v := public.get_boks_user_context() #> '{readerProfile,wardrobe}';
-  perform public.boks_assert(jsonb_array_length(v) = 43
-      and (select array_agg(e ->> 'id' order by e ->> 'id') from jsonb_array_elements(v) e where (e ->> 'held')::boolean) = array['reader-man', 'reader-woman']
-      and v -> 0 ->> 'id' in ('reader-woman', 'reader-man')
-      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'cat' and e ->> 'tier' = 'pass_paid' and (e ->> 'passLevel')::int = 2)
-      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'gift-23' and e ->> 'tier' = 'quest' and not (e ->> 'held')::boolean)
-      and exists (select 1 from jsonb_array_elements(v) e where e ->> 'id' = 'rain-kiosk' and e ->> 'kind' = 'background' and not (e ->> 'held')::boolean),
-    'a new wardrobe holds the two plain avatars first; pass, gift and quest avatars are shown, not held');
+  perform public.boks_assert((select array_agg(e ->> 'id' order by e ->> 'id') from jsonb_array_elements(v) e) = array['reader-man', 'reader-woman']
+      and (select bool_and((e ->> 'held')::boolean) from jsonb_array_elements(v) e),
+    'a new wardrobe is the two plain avatars; pass, gift and quest items are not sent to the reader at all');
+  -- The team holds every item, and a reader who becomes one loses them again with the role.
+  update public.user_profiles set role = 'admin' where user_id = '7ead0000-0000-4000-8000-000000000001';
+  perform public.boks_assert(jsonb_array_length(public.get_boks_user_context() #> '{readerProfile,wardrobe}') = 43
+      and public.boks_reader_holds('7ead0000-0000-4000-8000-000000000001', 'cat', 'avatar'),
+    'an admin holds the whole wardrobe');
+  update public.user_profiles set role = 'reader' where user_id = '7ead0000-0000-4000-8000-000000000001';
+  perform public.boks_assert(not public.boks_reader_holds('7ead0000-0000-4000-8000-000000000001', 'cat', 'avatar'),
+    'without the role the items are not held');
   begin
     perform public.save_my_reader_profile('Анна', 'Иванова', 'Казань', null, 'cat');
     v_failed := false;
@@ -7249,7 +7255,7 @@ begin
   perform public.boks_test_logout();
   perform public.boks_test_login(me);
   v := public.claim_reader_quest('guide');
-  perform public.boks_assert(not (select (e ->> 'held')::boolean from jsonb_array_elements(v -> 'wardrobe') e where e ->> 'id' = 'gift-21'),
+  perform public.boks_assert(not exists (select 1 from jsonb_array_elements(v -> 'wardrobe') e where e ->> 'id' = 'gift-21'),
     'a revoked quest reward does not come back by claiming again');
   perform public.boks_test_logout();
 

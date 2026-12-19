@@ -178,6 +178,8 @@ export type FeedLoadPhase = "loading" | "ready" | "failed";
 export type EmptyFeedNotice =
   | { kind: "language"; title: string; body: string; offer: ReadingLanguage[] }
   | { kind: "message"; message: string }
+  /** There are boks in the reader's languages, and this answer brought none: the hourly ceiling, or a pause. */
+  | { kind: "later" }
   /** The API host did not answer: the reader's network, not an empty feed. */
   | { kind: "unreachable" };
 
@@ -209,6 +211,10 @@ export function emptyFeedNotice(input: {
   // because the phase says only that the load failed, never why.
   if (isUnreachableBoksError(input.message)) return { kind: "unreachable" };
   if (input.phase !== "ready") return { kind: "message", message: input.message };
+  // "Nothing in Russian" is only said when that is so. The feed also answers
+  // with nothing past its hourly ceiling, with hundreds of boks in stock.
+  const chosen = normalizeReadingLanguages(input.languages);
+  if (chosen.some((language) => (input.coverage?.[language] ?? 0) > 0)) return { kind: "later" };
   const gap = describeEmptyLanguageFeed(input.languages, input.coverage, input.uiLanguage);
   if (!gap) return { kind: "message", message: input.message };
   return { kind: "language", ...gap };

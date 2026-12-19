@@ -80,7 +80,7 @@ function firstLine(passage: string | null) {
  * game, gifts for quests), then settings and the rest. Presentation only: the
  * parent retains every account and language controller.
  */
-export function YouSettings({ user, identityPending = false, activityLoaded = true, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSearch, onHome, onIntroduction, initialSection, daily, below, onOpenProfile, onReaderProfileSaved, library, onOpenActivity, escapeRef }: {
+export function YouSettings({ user, identityPending = false, activityLoaded = true, busy, handle, setHandle, languages, saveLanguages, saveHandle, follows, unfollowing, unfollow, deleteConfirmation, setDeleteConfirmation, deleteError, deleteAccount, signOut, onSignIn, onClose, onFeed, onSearch, onHome, onIntroduction, initialSection, daily, below, onOpenProfile, onReaderProfileSaved, library, onOpenActivity, onOpenBok, escapeRef }: {
   user: BoksUserContext | null;
   /** Not known yet whether there is an account: the card keeps its place and says nothing. */
   identityPending?: boolean;
@@ -106,6 +106,8 @@ export function YouSettings({ user, identityPending = false, activityLoaded = tr
   library: readonly ReaderLibraryItem[];
   /** Likes, or the history of read boks and comments, on the activity screen. */
   onOpenActivity: (view: "liked" | "read") => void;
+  /** A bok from a followed author's row: the page closes and the bok opens. */
+  onOpenBok: (storyId: string) => void;
   /** Escape asks here first: an open dialog closes, a screen goes back to You. */
   escapeRef?: MutableRefObject<(() => boolean) | null>;
 }) {
@@ -449,15 +451,30 @@ export function YouSettings({ user, identityPending = false, activityLoaded = tr
 
       {page === "handle" && user && <div className="you-subpage you-subpage--narrow">{back}<h1 className="you-title">{t("Your handle", "Ваше @имя")}</h1><p className="you-lead">{t("This is how you appear in comments, follows and your public profile.", "Так вы представлены в комментариях, подписках и публичном профиле.")}</p><label className="you-field">{t("Unique @handle", "Уникальное @имя")}<Input name="boks-nickname" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} minLength={minHandleLength} maxLength={maxHandleLength} value={handle} aria-invalid={handle.length > 0 && !isValidBoksHandle(handle)} onChange={(event) => setHandle(event.target.value)} /></label><p className="social-note">{t("English letters, numbers and underscores. Starts with a letter.", "Латинские буквы, цифры и подчёркивание. Начинается с буквы.")}</p><Button className="you-wide-button" disabled={busy || handle === user.handle || !isValidBoksHandle(handle)} onClick={() => void saveHandle()}>{t(`Save @${handle || "…"}`, `Сохранить @${handle || "…"}`)}</Button><Button className="you-wide-button" variant="outline" onClick={() => setPage("home")}>{t("Cancel", "Отмена")}</Button><p className="social-note">{t("Your published bylines stay as they were. A pen name belongs to a bok.", "Подписи опубликованных произведений не изменятся. Подпись относится к боку.")}</p></div>}
 
-      {page === "following" && <div className="you-subpage">{back}<h1 className="you-title">{t("Following", "Подписки")}</h1><p className="you-lead">{t("New boks from these accounts can appear in your feed.", "Новые боки этих аккаунтов могут появляться в вашей ленте.")}</p>
-        <div className="you-follows">{follows.map((author) => <div className="you-follow" key={author.authorUserId}>
-          {author.photoVersion
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img className="you-follow__face" src={authorPhotoPath(author.authorHandle, author.photoVersion, "s") ?? undefined} alt="" width={56} height={56} />
-            : <span className="you-follow__face" aria-hidden="true">{followName(author).replace(/^@/, "")[0]?.toUpperCase()}</span>}
-          <a className="you-follow__name" href={`/?author=${encodeURIComponent(author.authorHandle)}`}><strong translate="no">{followName(author)}</strong><small>{author.pageId ? t("A boks editorial page", "Страница редакции boks") : bokCount(author.published)}</small></a>
-          <button type="button" disabled={unfollowing === author.authorUserId} onClick={() => void unfollow(author.authorUserId)}><Check aria-hidden="true" />{t("Following", "Вы подписаны")}</button>
-        </div>)}</div>
+      {page === "following" && <div className="you-subpage">{back}<h1 className="you-title">{t("Following", "Подписки")}</h1>
+        <div className="you-follows">{follows.map((author) => {
+          // The author's Series from the shelf, as in the design; an author without them keeps the name and the count.
+          const pieces = author.pageId ? [] : (shelf.find((section) => section.handle.toLowerCase() === author.authorHandle.replace(/^@/, "").toLowerCase())?.pieces ?? []).slice(0, 3);
+          return <section className="you-follow" key={author.authorUserId} aria-label={followName(author)}>
+            <div className="you-follow__author">
+              {author.photoVersion
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img className="you-follow__face" src={authorPhotoPath(author.authorHandle, author.photoVersion, "s") ?? undefined} alt="" width={76} height={76} />
+                : <span className="you-follow__face" aria-hidden="true">{followName(author).replace(/^@/, "")[0]?.toUpperCase()}</span>}
+              <div className="you-follow__words">
+                <a className="you-follow__name" href={`/?author=${encodeURIComponent(author.authorHandle)}`}><strong translate="no">{followName(author)}</strong><small>{author.pageId ? t("A boks editorial page", "Страница редакции boks") : author.published > 0 ? bokCount(author.published) : t("To the page", "На страницу")}<ChevronRight aria-hidden="true" /></small></a>
+                <button type="button" className="you-follow__toggle" disabled={unfollowing === author.authorUserId} aria-label={t(`Unfollow ${followName(author)}`, `Отписаться: ${followName(author)}`)} onClick={() => void unfollow(author.authorUserId)}><Check aria-hidden="true" />{t("Following", "Вы подписаны")}</button>
+              </div>
+            </div>
+            {pieces.length > 0 && <div className="you-follow__boks">{pieces.map((piece) => <div className="bx-work" key={piece.storyId}>
+              <button type="button" className="bx-poster" onClick={() => onOpenBok(piece.storyId)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={coverVariant(piece.cover, "s")} alt="" loading="lazy" decoding="async" style={{ objectPosition: piece.coverFocus || undefined }} />
+                <span className="bx-poster__credit"><span className="bx-poster__title" translate="no">{piece.title}</span></span>
+              </button>
+            </div>)}</div>}
+          </section>;
+        })}</div>
         {!follows.length && <div className="you-empty"><p>{t("Follow accounts from their profile or from a bok.", "Подпишитесь на аккаунт из его профиля или бока.")}</p>
           <a className="you-empty__go" href="/authors">{t("Authors", "Авторы")}<ChevronRight aria-hidden="true" /></a></div>}
       </div>}
@@ -468,7 +485,7 @@ export function YouSettings({ user, identityPending = false, activityLoaded = tr
       {page === "saved" && daily && signedIn && <div className="you-subpage you-subpage--daily">{back}<SavedLines onOpenPassage={daily.openPassage} onStatus={daily.onStatus} /></div>}
       {page === "days" && daily && signedIn && days && <div className="you-subpage you-subpage--daily">{back}<MyDaysPage today={days.date} /></div>}
       {page === "game" && daily && <div className="you-subpage you-subpage--daily">{back}<AuthorGamePage signedIn={signedIn} onSignIn={onSignIn} onOpenWork={daily.openGameBok} onAnswered={daily.onGameAnswered} /></div>}
-      {page === "gifts" && user && readerProfile && <div className="you-subpage">{back}<h1 className="you-title">{t("Gifts for quests", "Подарки за задания")}</h1>
+      {page === "gifts" && user && readerProfile && <div className="you-subpage">{back}
         <ReaderQuests profile={readerProfile} likedIds={selectReaderLibraryItems(library, "liked").map((item) => item.storyId)} onProfile={(profile) => onReaderProfileSaved?.(profile)} onEditProfile={() => setProfileEditing(true)} />
       </div>}
       {/* A screen whose data went away (signed out, no daily links): back to You rather than a blank page. */}

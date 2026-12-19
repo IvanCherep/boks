@@ -95,6 +95,12 @@ describe("emptyFeedNotice", () => {
     expect(notice.offer).toEqual(["en"]);
   });
 
+  // The feed answers with nothing past its hourly ceiling too.
+  it("does not claim there is nothing in a language that has boks", () => {
+    expect(emptyFeedNotice({ phase: "ready", message: "Ready", languages: ["ru"], coverage: { en: 457, ru: 288 } })).toEqual({ kind: "later" });
+    expect(emptyFeedNotice({ phase: "ready", message: "Ready", languages: ["en", "ru"], coverage: { en: 457, ru: 0 } })).toEqual({ kind: "later" });
+  });
+
   // The regression this replaces: the rule was keyed on the status *text*, so a
   // settled message of "Ready" fell through and the reader was shown the bare
   // word with no explanation and no way back.

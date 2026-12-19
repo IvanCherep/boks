@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Quote, Share2, X } from "lucide-react";
+import { X } from "lucide-react";
+import { ReaderNextIcon } from "@/components/boks/reader/reader-icons";
 import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { authorShareUrl, readerShareUrl } from "@/lib/boks/share-link";
@@ -57,17 +58,13 @@ export function ReaderQuotesSection({
 
   return (
     <section className="reader-profile__quotes" aria-labelledby="reader-profile-quotes">
-      <div className="reader-profile__section-head">
-        <h2 id="reader-profile-quotes"><Quote aria-hidden="true" />{words.quotes}</h2>
-        {page.quotesCount > 0 && <span>{quotesLabel(language, page.quotesCount)}</span>}
-      </div>
+      <h2 id="reader-profile-quotes">{page.quotesCount > quotes.length
+        ? <button type="button" className="reader-profile__more" aria-label={words.allQuotes(page.quotesCount)} onClick={() => setAll(true)}><span>{words.quotes}</span><small>{quotesLabel(language, page.quotesCount)}<ReaderNextIcon size={20} /></small></button>
+        : <>{words.quotes}{page.quotesCount > 0 && <small>{quotesLabel(language, page.quotesCount)}</small>}</>}</h2>
       {first ? <>
         <QuoteCard quote={first} featured onOpenBok={onOpenBok} />
         {rest.length > 0 && <div className="reader-quotes__pair">{rest.map((quote) => <QuoteCard key={quote.id} quote={quote} onOpenBok={onOpenBok} />)}</div>}
-        {page.quotesCount > quotes.length && (
-          <button type="button" className="reader-quotes__all" onClick={() => setAll(true)}>{words.allQuotes(page.quotesCount)}</button>
-        )}
-      </> : <p className="reader-profile__note reader-quotes__empty">{words.quotesEmptyMine}</p>}
+      </> : <p className="reader-profile__empty">{words.quotesEmptyMine}</p>}
       {all && <QuotesSheet handle={page.handle} title={mine ? words.myQuotesTitle : words.quotesTitle(name)} total={page.quotesCount} onOpenBok={onOpenBok} onClose={() => setAll(false)} />}
     </section>
   );
@@ -127,8 +124,8 @@ function QuotesSheet({ handle, title, total, onOpenBok, onClose }: { handle: str
           {items.map((quote) => <li key={quote.id}><QuoteCard quote={quote} onOpenBok={onOpenBok ? (id) => { onClose(); onOpenBok(id); } : undefined} /></li>)}
         </ul>
         {state === "loading" && <p className="profile-sheet__status" role="status">…</p>}
-        {state === "failed" && <button type="button" className="reader-quotes__all" onClick={() => void more(last)}>{words.quotesFailed}</button>}
-        {state === "idle" && <button type="button" className="reader-quotes__all" onClick={() => void more(last)}>{words.moreQuotes}</button>}
+        {state === "failed" && <button type="button" className="reader-button reader-button--soft" onClick={() => void more(last)}>{words.quotesFailed}</button>}
+        {state === "idle" && <button type="button" className="reader-button reader-button--soft" onClick={() => void more(last)}>{words.moreQuotes}</button>}
       </section>
     </div>,
     document.body,
@@ -191,16 +188,11 @@ export function ReaderShareSheet({ page, name, mine, starOpen, onClose }: {
   );
 }
 
-export function ReaderShareButton({ onClick }: { onClick: () => void }) {
-  const words = useMessages(readerPageMessages);
-  return <button type="button" className="reader-profile__edit reader-profile__share" onClick={onClick}><Share2 aria-hidden="true" />{words.share}</button>;
-}
-
 /** On someone else's page, for a visitor without a cabinet of their own: what one is, and the way in. */
 export function ReaderJoinCard({ signedIn, onJoin }: { signedIn: boolean; onJoin: () => void }) {
   const words = useMessages(readerPageMessages);
   return (
-    <section className="reader-profile__card reader-join">
+    <section className="reader-join">
       <span className="reader-join__faces" aria-hidden="true">
         {["reader-woman", "gift-23", "gift-21"].map((id) => (
           // eslint-disable-next-line @next/next/no-img-element
@@ -209,7 +201,7 @@ export function ReaderJoinCard({ signedIn, onJoin }: { signedIn: boolean; onJoin
       </span>
       <h2>{words.joinTitle}</h2>
       <p>{words.joinLead}</p>
-      <button type="button" className="reader-profile__cta" onClick={onJoin}>{signedIn ? words.joinIncomplete : words.joinGuest}</button>
+      <button type="button" className="reader-button" onClick={onJoin}>{signedIn ? words.joinIncomplete : words.joinGuest}</button>
     </section>
   );
 }

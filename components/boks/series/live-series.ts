@@ -285,6 +285,15 @@ export function liveSeriesManifestFor(storyId: string): string | null {
   return piece ? linkOnlyFilePath(piece.token, "manifest.json") : null;
 }
 
+/** An author's portrait by @handle, when the shelf knows one: no request of its own. */
+export function authorPortraitFor(handle: string | null | undefined): string | null {
+  const wanted = handle?.replace(/^@/, "").toLowerCase();
+  if (!wanted) return null;
+  return sections.find((section) => section.handle.toLowerCase() === wanted)?.photo
+    ?? registry.sections.find((section) => section.author?.handle.toLowerCase() === wanted)?.author?.photo
+    ?? null;
+}
+
 /** Asks once per page view; a failure is retried by the next caller. */
 export function loadLiveSeries(): Promise<readonly LiveSeriesSection[]> {
   if (status === "ready") return Promise.resolve(sections);

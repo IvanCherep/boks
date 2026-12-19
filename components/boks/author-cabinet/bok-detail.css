@@ -54,6 +54,7 @@
 }
 #manuscript button.bk-cover { cursor: zoom-in; }
 #manuscript .bk-cover :is(.work-thumb,img) { display: block; height: 100%; width: 100%; object-fit: cover; }
+#manuscript .bk-cover .work-thumb { display: grid; place-items: center; font: italic 400 clamp(54px, 9cqw, 110px)/1 var(--serif); }
 #manuscript button.bk-cover span {
   display: grid;
   place-items: center;

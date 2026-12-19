@@ -102,7 +102,7 @@ export function AuthorGamePage({ signedIn, onSignIn, onOpenWork, onAnswered }: {
   }
 
   return <div className="daily-game">
-    <h1 className="social-display daily-game__heading">{words.guessAuthor}</h1>
+    <h1 className="social-display">{words.guessAuthor}</h1>
     <div className={`daily-game__text story-copy${readsAsProse(blocks) ? " story-copy--prose" : ""}`} lang="und" translate="no">
       {blocks.map((block, index) => <p key={index} className={block.kind === "verse" ? "story-verse" : ""}><ItalicText text={block.lines.join("\n")} /></p>)}
     </div>
@@ -110,7 +110,6 @@ export function AuthorGamePage({ signedIn, onSignIn, onOpenWork, onAnswered }: {
       <legend>{words.whoWrote}</legend>
       {game.options.map((name, index) => <label key={name} className={choice === index ? "is-selected" : ""}>
         <input type="radio" name="boks-author-game" value={index} checked={choice === index} onChange={() => setChoice(index)} />
-        <i aria-hidden="true" />
         <span translate="no">{labels[index]}</span>
       </label>)}
     </fieldset>

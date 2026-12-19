@@ -78,5 +78,6 @@ export function stampDate(date: string) {
 
 /** "November 2026" / "ноябрь 2026". */
 export function monthTitle(month: string, language: "ru" | "en") {
-  return utc(month).toLocaleDateString(language === "ru" ? "ru-RU" : "en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  // Russian adds «г.» after the year of its own accord; a calendar's heading goes without it.
+  return utc(month).toLocaleDateString(language === "ru" ? "ru-RU" : "en-US", { month: "long", year: "numeric", timeZone: "UTC" }).replace(/\s*г\.$/, "");
 }

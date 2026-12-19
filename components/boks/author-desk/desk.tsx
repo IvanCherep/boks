@@ -46,7 +46,7 @@ import { voiceFingerprint } from "@/lib/boks/author/voice/rules";
 import { MusicCreditField } from "@/components/boks/author-desk/music-credit";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { deskWords, historyCodes, historyLine, type DeskWords } from "./desk-messages";
-import { Icon } from "@/components/boks/author-cabinet/ui";
+import { Icon, Thumb } from "@/components/boks/author-cabinet/ui";
 import { ItalicText } from "@/components/boks/italic-text";
 import { stripItalic } from "@/lib/boks/italic";
 import { ItalicButton, useItalicField } from "@/components/boks/italic-editing";
@@ -615,7 +615,7 @@ function Home({ desk, onHelp }: { desk: Desk; onHelp: () => void }) {
               const marker = shareMarker(shares.series?.find((item) => item.bokId === work.id), shares.duty, language);
               return <a key={work.id} className="au-work-link" href={bokPath(work.id)}>
                 <span className="desk-book is-out">
-                  {art?.art && <img className="desk-book-cover" src={art.art} style={{objectPosition:art.focus}} alt="" loading="lazy" />}
+                  {art?.art ? <img className="desk-book-cover" src={art.art} style={{objectPosition:art.focus}} alt="" loading="lazy" /> : <Thumb className="desk-book-letter" id={work.id} title={work.title} />}
                   <span className="desk-book-title">{work.title}</span>
                   {work.editors.publishedAt && <span className="desk-book-meta">{t.when(work.editors.publishedAt)}</span>}
                 </span>

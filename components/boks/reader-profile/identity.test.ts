@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { readerAvatars, readerBackgrounds } from "./catalog";
+import type { MyReaderProfile, ReaderWardrobeItem } from "@/components/boks/client-types";
+import { authorPhotoAvatar, initialsAvatar, readerAvatars, readerBackgrounds } from "./catalog";
+import { avatarChoices, backgroundChoices } from "./wardrobe";
 import {
   fieldFromServerHint,
   isIncompleteProfileError,
@@ -137,5 +139,28 @@ describe("the wardrobe", () => {
     for (const { id } of readerBackgrounds) {
       for (const size of ["wide", "tall", "thumb"]) expect(backgrounds).toContain(`${id}-${size}.webp`);
     }
+  });
+});
+
+describe("what a reader may put on", () => {
+  const words = { authorPhoto: "Фото", noAvatar: "Без аватара", houseBackground: "Без фона" };
+  const item = (id: string, kind: ReaderWardrobeItem["kind"], held: boolean) => ({ id, kind, tier: "gift", passLevel: null, held }) as ReaderWardrobeItem;
+  const profile = (wardrobe: ReaderWardrobeItem[], patch: Partial<MyReaderProfile> = {}) => ({ wardrobe, isAuthor: false, authorPhotoVersion: null, ...patch }) as MyReaderProfile;
+  const [first, second] = readerAvatars.map((avatar) => avatar.id);
+  const background = readerBackgrounds[0].id;
+
+  it("lists what is held and never names the rest", () => {
+    const mine = profile([item(first, "avatar", true), item(second, "avatar", false), item(background, "background", false)]);
+    expect(avatarChoices(mine, words, "ru").map((choice) => choice.id)).toEqual([initialsAvatar, first]);
+    expect(backgroundChoices(mine, words, "ru")).toEqual([]);
+  });
+
+  it("offers no background beside a held one, so it can be taken off", () => {
+    expect(backgroundChoices(profile([item(background, "background", true)]), words, "ru").map((choice) => choice.id)).toEqual([null, background]);
+  });
+
+  it("offers the page photo to an author who has one", () => {
+    expect(avatarChoices(profile([], { isAuthor: true, authorPhotoVersion: 3 }), words, "ru").map((choice) => choice.id)).toEqual([authorPhotoAvatar, initialsAvatar]);
+    expect(avatarChoices(null, words, "ru").map((choice) => choice.id)).toEqual([initialsAvatar]);
   });
 });

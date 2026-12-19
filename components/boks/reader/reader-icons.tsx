@@ -13,6 +13,12 @@ export const ReaderUserIcon = glyph(<><circle cx="12" cy="8" r="3.5" /><path d="
 export const ReaderHeartIcon = glyph(<path d="M12 20.5 3.8 12a5.1 5.1 0 0 1 7.4-7l.8.9.8-.9a5.1 5.1 0 0 1 7.4 7z" />);
 export const ReaderCommentsIcon = glyph(<path d="M20.5 11.5a8.5 8.5 0 1 0-15.4 5l-1.2 4.6 4.7-1.5a8.5 8.5 0 0 0 11.9-8.1Z" />);
 export const ReaderShareIcon = glyph(<path d="m3 4 19 8-19 8 4-8zm4 8h15" />);
+/** Send what was written: the share plane, solid. */
+export const ReaderSendIcon = glyph(<path d="M20.5 2.3C21.8 1.77 22.87 2.6 22.51 4L18.4 20.1C18.1 21.28 17.06 21.59 16.1 20.85L9.4 15.64 17.58 7.31C17.95 6.92 17.53 6.48 17.1 6.78L7.04 13.82 2.25 12.1C.93 11.63.89 10.34 2.22 9.8ZM8.12 16.44 11.46 19.04 9.2 21.04Q8.12 21.97 8.12 20.52Z" fill="currentColor" stroke="none" />);
+/** The outlined plane: send a link to someone (the kit's share). */
+export const ReaderPlaneIcon = glyph(<path d="M21 3 3 10l7 4 4 7zM10 14 21 3" />);
+export const ReaderLinkIcon = glyph(<path d="M10 13.5a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 10.5a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />);
+export const ReaderArrowOutIcon = glyph(<path d="M6.5 17.5l11-11M8.5 6.5h9v9" />);
 export const ReaderNextIcon = glyph(<path d="M3 12h17m-6-6 6 6-6 6" />);
 export const ReaderBackIcon = glyph(<path d="M21 12H4m6-6-6 6 6 6" />);
 export const ReaderDownIcon = glyph(<path d="M12 3v17m-6-6 6 6 6-6" />);

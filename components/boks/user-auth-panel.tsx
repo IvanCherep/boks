@@ -5,6 +5,7 @@ import { browserKeepsAccount } from "@/lib/boks/kept-account";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Mail, MessageCircle, Pause, Search } from "lucide-react";
 import { coverVariant } from "@/lib/boks/cover-variant";
+import { authorPortraitFor } from "@/components/boks/series/live-series";
 import { ReaderBackIcon as ArrowLeft } from "./reader/reader-icons";
 import { Button } from "@/components/ui/button";
 import { localizeBoksMessage, readableBoksError } from "@/lib/boks/errors";
@@ -743,11 +744,14 @@ export function UserAuthPanel({
           const artwork = getBokArtwork({ id: item.storyId, title: item.title, authorName: item.authorName });
           const palette = bokCoverPalette(item.storyId);
           const byline = item.authorName || atHandle(item.authorHandle);
+          const portrait = authorPortraitFor(item.authorHandle);
           if (liked) return <div key={item.storyId} className="bx-work">
             <button type="button" className="bx-poster" onClick={() => openReadBoks(item.storyId)} style={artwork ? undefined : { backgroundColor: palette.paper, color: palette.ink }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {artwork ? <img src={coverVariant(artwork, "s")} alt="" loading={index > 8 ? "lazy" : undefined} style={{ objectPosition: bokArtworkFocus(item.storyId) }} /> : <i className="you-likes__mark" aria-hidden="true">b.</i>}
-              <span className="bx-poster__credit"><span className="bx-poster__title" translate="no">{item.title}</span><span className="bx-poster__byline" translate="no">{byline}</span></span>
+              <span className="bx-poster__credit"><span className="bx-poster__title" translate="no">{item.title}</span><span className="bx-poster__byline you-likes__byline" translate="no">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {portrait && <img src={portrait} alt="" loading="lazy" decoding="async" />}<span>{byline}</span></span></span>
             </button>
           </div>;
           const activityDate = dateLabel(readerLibraryActivityAt(item, libraryView));
@@ -797,7 +801,7 @@ export function UserAuthPanel({
       onTouchStart={(event) => event.stopPropagation()} onTouchEnd={(event) => event.stopPropagation()}>
       <section className={`auth-panel social-page you-page${!showingAccount && authVisible ? " auth-v44-page" : ""}${gate ? " auth-v44-gate" : ""}${youPage && !youScreens ? " you-page--auth" : ""}`} ref={panelRef}>
         {settingsVisible ? <>
-          <YouSettings key={settingsSection ?? "home"} initialSection={settingsSection ?? initialSection} user={accountUser} identityPending={identityPending && !user} activityLoaded={activityLoaded} busy={busy} handle={handle} setHandle={value => setHandle(normalizeHandleInput(value))} languages={readingLanguages} saveLanguages={saveLanguages} saveHandle={saveSettings} follows={follows} unfollowing={unfollowing} unfollow={unfollowAuthor} deleteConfirmation={deleteConfirmation} setDeleteConfirmation={setDeleteConfirmation} deleteError={deleteError} deleteAccount={deleteAccount} signOut={signOut} onSignIn={() => setShowAuth(true)} below={accountUser?.bannedAt ? bannedBlock : undefined} library={library} onOpenActivity={(view) => { setLibraryQuery(""); setLibraryView(view); setShowSettings(false); panelRef.current?.scrollTo({ top: 0 }); }} escapeRef={youEscape} onClose={onClose} onFeed={surface === "reader" ? onOpenFeed : undefined} onSearch={surface === "reader" ? onOpenSearch : undefined} onHome={surface === "reader" ? onOpenHome : undefined} onIntroduction={surface === "reader" ? onOpenIntroduction : undefined} daily={daily && { ...daily, onStatus: setStatus }} onOpenProfile={onOpenProfile} onReaderProfileSaved={(profile) => {
+          <YouSettings key={settingsSection ?? "home"} initialSection={settingsSection ?? initialSection} user={accountUser} identityPending={identityPending && !user} activityLoaded={activityLoaded} busy={busy} handle={handle} setHandle={value => setHandle(normalizeHandleInput(value))} languages={readingLanguages} saveLanguages={saveLanguages} saveHandle={saveSettings} follows={follows} unfollowing={unfollowing} unfollow={unfollowAuthor} deleteConfirmation={deleteConfirmation} setDeleteConfirmation={setDeleteConfirmation} deleteError={deleteError} deleteAccount={deleteAccount} signOut={signOut} onSignIn={() => setShowAuth(true)} below={accountUser?.bannedAt ? bannedBlock : undefined} library={library} onOpenBok={openReadBoks} onOpenActivity={(view) => { setLibraryQuery(""); setLibraryView(view); setShowSettings(false); panelRef.current?.scrollTo({ top: 0 }); }} escapeRef={youEscape} onClose={onClose} onFeed={surface === "reader" ? onOpenFeed : undefined} onSearch={surface === "reader" ? onOpenSearch : undefined} onHome={surface === "reader" ? onOpenHome : undefined} onIntroduction={surface === "reader" ? onOpenIntroduction : undefined} daily={daily && { ...daily, onStatus: setStatus }} onOpenProfile={onOpenProfile} onReaderProfileSaved={(profile) => {
             const next = user ? { ...user, readerProfile: profile } : user;
             setUser(next);
             if (onReaderProfileSaved) onReaderProfileSaved(profile);

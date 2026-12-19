@@ -58,6 +58,22 @@ an inert Follow, hints in an empty chat and an empty order. Full backup before
 the migration: `/opt/boks/backups/full-20261218-235159-pre-redesign-qa`
 (database part also in `~/boks-secrets/backups`).
 
+**Reader kit v130, carried through (2026-12-19).** What the first three redesign
+releases left behind now follows the designer's kit, on a phone and a computer:
+Поиск has four large «Рекомендуем» posters a row; the four answers to «Что
+осталось с вами?» are drawn once (`reader/aftertaste-icon.tsx`) and used by the
+text's ending and every Series' finale; the menu, comments and other sheets
+(`app/feed-v130.css`, `app/social-v44.css`); the reader's page `/r/<handle>`
+with «Моя коллекция»; Подписки, Нравится, Письма, Цитаты, the calendar and
+«Угадайте автора» under «Вы». **A reader is never shown a reward they do not
+hold**: the database stops sending it (migration `20261219120000`), admins of
+the team hold everything. A long one-word title shrinks to fit the cover
+(`coverTitleWord`). An empty feed says «нет текстов на русском» only when that
+is true. Waiting for assets and data from the design and the pass, so not built:
+stickers in comments, avatar frames, name icons, curtains to choose from.
+`public/design/box-*.webp` is unused since this release and stays only for tabs
+opened before it: delete it after 2026-12-22.
+
 **Author shelves' colour bands reach the page's edges (2026-12-17, release
 20261217-162909-40b7c32).** In the dark theme the band under each author
 shelf on Главная stopped at the content column: off-screen skipping
@@ -69,7 +85,7 @@ column (a phone's edge) to the window's edge.
 From the reader kit v130 (`#you`), with nothing taken away. The page opens on
 the reader's profile card (the author's cabinet strip under it for authors),
 then Библиотека (Нравится, Цитаты, Подписки, История), Каждый день (the
-calendar week, Письма, Угадай автора, Подарки за задания), Настройки and Ещё.
+calendar week, Письма, Угадайте автора, Подарки за задания), Настройки and Ещё.
 Each setting opens a dialog: a bottom sheet on a phone, a card on a computer
 (focus kept inside; Escape closes the dialog, then the screen, then You).
 Where the old pieces went: handle, email, sign out and account deletion under

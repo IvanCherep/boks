@@ -30,7 +30,7 @@ export function MyDaysPage({ today }: { today: string }) {
     <h1 className="social-display">{words.myDays}</h1>
     {data && <div className="my-days__stats">
       <p><strong>{data.total}</strong><span>{words.daysTotal(data.total)}</span></p>
-      {data.streak > 1 && <p><strong>{data.streak}</strong><span>{words.streakNow(data.streak)}</span></p>}
+      <p><strong>{data.streak}</strong><span>{words.streakNow(data.streak)}</span></p>
       {data.since && <small>{words.since(calendarDate(data.since, language))}</small>}
     </div>}
     <div className="my-days__month">
@@ -44,7 +44,7 @@ export function MyDaysPage({ today }: { today: string }) {
         {monthGrid(month).flat().map((date, index) => {
           if (!date) return <span key={`empty-${index}`} />;
           const day = visited.get(date);
-          return <span key={date} role="gridcell" className={`my-days__day${day ? " is-visited" : ""}${date === today ? " is-today" : ""}${date > today ? " is-ahead" : ""}`}
+          return <span key={date} role="gridcell" className={`my-days__day${day ? " is-visited" : ""}${date === today ? " is-today" : ""}${date > today ? " is-ahead" : ""}`} aria-current={date === today ? "date" : undefined}
             aria-label={`${calendarDate(date, language)}${day ? ` · ${words.legendDay}` : ""}${day?.letter ? ` · ${words.legendLetter}` : ""}`}>
             {Number(date.slice(8, 10))}{day?.letter && <i aria-hidden="true" />}
           </span>;
