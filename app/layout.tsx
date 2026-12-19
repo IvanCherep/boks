@@ -23,6 +23,7 @@ import "./reader-profile.css";
 import "./home-v130.css";
 import "./you-v130.css";
 import "./feed-v130.css";
+import "./voice-invite.css";
 import { themeBootScript, browserStatusBarColor } from "@/components/boks/theme";
 import { headers } from "next/headers";
 import { uiLanguageBootScript, uiLanguageFromRequest } from "@/lib/i18n/ui-language";

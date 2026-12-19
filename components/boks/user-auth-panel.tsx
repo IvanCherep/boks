@@ -67,7 +67,8 @@ import { YouSettings, type DailyLinks, type YouSection } from "@/components/boks
 import { loadFollowedPages, setAuthorPageFollow } from "@/components/boks/author-spaces/data";
 import { bokCoverPalette } from "@/components/boks/reader/bok-cover-palette";
 import { defineMessages, plural } from "@/lib/i18n/messages";
-import { currentUiLanguage, useMessages } from "./ui-language";
+import { WelcomeMail } from "./onboarding/lazy-tour";
+import { currentUiLanguage, useUiLanguage, useMessages } from "./ui-language";
 
 /** The guest's account screens: the limit and the reminders' way in (`lib/boks/daily/days.ts`). */
 const guestGateMessages = defineMessages(
@@ -165,6 +166,8 @@ function normalizeHandleInput(value: string) {
 }
 
 type UserAuthPanelProps = {
+  /** Signing up from the introduction's last scene: the same email flow in its look (docs/onboarding.md). */
+  fromIntroduction?: boolean;
   open: boolean;
   surface?: "reader" | "author";
   intent?: "general" | "like" | "comment" | "follow" | "cabinet";
@@ -197,6 +200,7 @@ type UserAuthPanelProps = {
 };
 
 export function UserAuthPanel({
+  fromIntroduction = false,
   open,
   surface = "reader",
   intent = "general",
@@ -221,6 +225,7 @@ export function UserAuthPanel({
   onReaderProfileSaved,
 }: UserAuthPanelProps) {
   const { preferences, t } = useReaderPreferences();
+  const welcomeLanguage = useUiLanguage();
   const activityWords = useMessages(activityMessages);
   const gateWords = useMessages(guestGateMessages);
   const [showAuth, setShowAuth] = useState(false);
@@ -705,6 +710,25 @@ export function UserAuthPanel({
     if (date.toDateString() === today.toDateString()) return t("Yesterday", "Вчера");
     return date.toLocaleDateString(preferences.locale, { day: "numeric", month: "short" });
   };
+  // The introduction's sign-up is this panel's own: the request, the wait, the code and the terms.
+  if (fromIntroduction && !required && !accountUser) {
+    return <WelcomeMail
+      language={welcomeLanguage}
+      sent={!!sentMagicLink}
+      email={sentMagicLink?.email ?? email}
+      setEmail={v => { setEmail(v); setStatus(""); setAuthRequestFailed(false); }}
+      code={emailCode}
+      setCode={v => { setEmailCode(v); setCodeError(""); }}
+      error={codeError || (authRequestFailed ? status : "")}
+      busy={busy || codeBusy}
+      cooldown={waiting ? formatCooldown(cooldownSeconds) : ""}
+      submit={sentMagicLink ? submitEmailCode : submitAuth}
+      edit={editEmail}
+      resend={() => { setEmailCode(""); setCodeError(""); void sendMagicLink(); }}
+      exit={onClose}
+    />;
+  }
+
   // The author content licence is part of the Terms; an author confirms it
   // again, for the chosen works, when publishing (`my-page.tsx`).
   const terms = <p className="auth-terms-line">{t("By continuing you accept the", "Продолжая, вы принимаете")} <a href="/terms" target="_blank" rel="noreferrer">{t("Terms of use", "Условия использования")}</a> {t("and the", "и")} <a href="/privacy" target="_blank" rel="noreferrer">{t("Privacy policy", "Политику конфиденциальности")}</a>.</p>;

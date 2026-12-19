@@ -26,8 +26,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   const source = supabaseUrl ? linkOnlyStorageUrl(supabaseUrl, token, file) : null;
   if (!source) return notFound();
 
-  const ask = async (url: string) =>
-    fetch(url, { headers: upstreamHeaders(request), signal: AbortSignal.timeout(10_000) });
+  // Ten seconds for the store to answer, not for the reader to take the file:
+  // a film on a slow line arrives for longer than that, and was cut mid-way.
+  const ask = async (url: string) => {
+    const waiting = new AbortController();
+    const timer = setTimeout(() => waiting.abort(), 10_000);
+    try {
+      return await fetch(url, { headers: upstreamHeaders(request), signal: AbortSignal.any([waiting.signal, request.signal]) });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   let upstream: Response;
   try {
     upstream = await ask(source);

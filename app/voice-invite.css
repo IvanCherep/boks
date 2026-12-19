@@ -1,0 +1,332 @@
+/* A single winter scene, composed for a shelf or a compact reader cover. */
+.bx-home > .home-invite + .bx-shelf.bx-shelf--new { margin-top: clamp(22px, 2.65vw, 38px) }
+.voice-invite { --corner-factor:1 }
+@supports (corner-shape:squircle) { .voice-invite { --corner-factor:1.841 } }
+.voice-invite {
+  position:relative;
+  container:voice-invite / inline-size;
+  isolation:isolate;
+  width:100%;
+  min-width:0;
+  color:#fffaf0;
+  text-shadow:none;
+  text-align:left;
+}
+.voice-invite[data-placement="feed"] { margin-bottom:10px }
+.voice-invite button {
+  appearance:none;
+  padding:0;
+  margin:0;
+  border:0;
+  background:none;
+  color:inherit;
+  text-align:left;
+  font:inherit;
+  cursor:pointer;
+  box-sizing:border-box;
+  text-transform:none;
+  text-decoration:none;
+  touch-action:manipulation;
+}
+.voice-invite .vi-open {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:flex;
+  width:100%;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  min-height:clamp(110px,32cqw,168px);
+  padding:clamp(16px,4.7cqw,25px);
+  background:#101d41;
+  border-radius:calc(17px * var(--corner-factor));
+  corner-shape:squircle;
+}
+.vi-scene, .vi-scene::before, .vi-scene::after, .vi-window, .vi-flurries {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+.vi-scene {
+  container-type:size;
+  z-index:-1;
+  overflow:hidden;
+  background:linear-gradient(115deg,#0e1836,#233d77 55%,#9b8abe 78%);
+}
+.vi-scene::before {
+  content:"";
+  background:var(--vi-cover) left 13% / 98% auto no-repeat;
+  opacity:.9;
+}
+.vi-scene::after {
+  content:"";
+  background:linear-gradient(96deg,#09122fe8 0%,#101e4bbf 29%,#19377066 50%,transparent 70%),
+    linear-gradient(0deg,#0c15394a,transparent 28%);
+  box-shadow:inset 0 0 0 1px #d5e5ff24;
+}
+.vi-scene .vi-window {
+  left:auto;
+  /* Keep the headdress and the candle visible even on short landscape covers. */
+  max-width:230cqh;
+  width:69%;
+  right:-8.5%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 83.4%;
+  mask-image:linear-gradient(90deg,transparent,#000 32%);
+  transform-origin:37% 53%;
+}
+.vi-flurries::before, .vi-flurries::after {
+  content:"";
+  position:absolute;
+  inset:-210px 0 0;
+  background:
+    radial-gradient(circle at 14% 68%,#fff9 0.8px,transparent 1.5px),
+    radial-gradient(circle at 47% 16%,#fff8 0.6px,transparent 1.4px),
+    radial-gradient(circle at 72% 77%,#fffffe99 1px,transparent 2.4px),
+    radial-gradient(circle at 86% 32%,#fffc 0.45px,transparent 1.1px);
+  background-size:181px 179px;
+}
+.vi-flurries::after { background-size:271px 207px;filter:blur(1.1px);opacity:.75 }
+.voice-invite .vi-title {
+  font:445 clamp(17px,5.72cqw,33px)/1.08 "Boks Literary",Georgia,serif;
+  letter-spacing:-.045em;
+}
+.vi-title .vi-wordmark {
+  font:italic 515 1.04em/1 "Boks Literary",Georgia,serif;
+  letter-spacing:-.073em;
+}
+.voice-invite .vi-description {display:none}
+.voice-invite .vi-go {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  height:clamp(35px,9.3cqw,44px);
+  padding:0 clamp(21px,6.4cqw,35px);
+  margin-top:clamp(14px,4.2cqw,22px);
+  background:#fffdf8;
+  color:#101b3a;
+  font:625 clamp(14px,3.55cqw,17px)/1 system-ui,sans-serif;
+  letter-spacing:-.022em;
+  border-radius:calc(11px * var(--corner-factor));
+  corner-shape:squircle;
+}
+.voice-invite .vi-dismiss {
+  position:absolute;
+  inset:0 0 auto auto;
+  width:44px;
+  height:44px;
+  display:grid;
+  place-items:center;
+  color:white;
+}
+.vi-dismiss svg {
+  box-sizing:content-box;
+  width:16px;
+  height:16px;
+  padding:5px;
+  border-radius:50%;
+  background:#0a163989;
+  stroke-width:1.9;
+}
+.voice-invite button:focus-visible {outline:2px solid white;outline-offset:-4px}
+.voice-invite .vi-dismiss:focus-visible {border-radius:50%}
+/* The home invitation has its own full-bleed painting. Anchor the lights to
+   the artwork so they stay on the flame and village through every crop. */
+.home-invite .vi-open {
+  min-height:clamp(246px,31.8cqw,420px);
+  padding:clamp(28px,4cqw,54px) 4.65cqw;
+}
+.home-invite .vi-title {
+  font-size:clamp(37px,6.15cqw,82px);
+  line-height:1.06;
+}
+.home-invite .vi-wordmark {
+  color:#ffe1a0;
+  background:linear-gradient(160deg,#fff1c2 20%,#ffdb8c 75%,#ffcb7a);
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  padding-right:.12em;
+}
+.home-invite .vi-description {
+  display:block;
+  margin:clamp(11px,1.25cqw,18px) 0 20px;
+  font:450 clamp(17px,1.92cqw,25px)/1.35 system-ui,sans-serif;
+  color:#f1f4ff;
+  letter-spacing:-.016em;
+  max-width:52%;
+  text-wrap:balance;
+}
+.home-invite .vi-go {
+  min-width:clamp(144px,16.6cqw,218px);
+  height:clamp(46px,5.35cqw,66px);
+  padding-inline:clamp(22px,2.8cqw,40px);
+  margin-top:auto;
+  font-size:clamp(17px,1.86cqw,23px);
+  border-radius:calc(13px * var(--corner-factor));
+  box-shadow:0 4px 24px #010b324d;
+}
+.home-invite .vi-dismiss {inset:clamp(5px,1cqw,15px) clamp(5px,1cqw,15px) auto auto}
+.home-invite .vi-dismiss svg {width:19px;height:19px;padding:8px}
+.home-invite .vi-scene {background:#061747}
+.home-invite .vi-scene::before {content:none}
+.home-invite .vi-scene::after {
+  background:linear-gradient(100deg,#010c3099,#0314445c 27%,transparent 53%);
+}
+.vi-panorama {
+  position:absolute;
+  width:max(100%,300cqh);
+  aspect-ratio:3;
+  right:0;
+  top:50%;
+  translate:0 -50%;
+}
+.vi-panorama .vi-window {
+  width:100%;
+  max-width:none;
+  right:0;
+  mask-image:none;
+}
+.vi-light {
+  position:absolute;
+  inset:0;
+  background:
+    radial-gradient(circle at 92.2% 67.6%,#fff4adcc, #ff97274d 3%, transparent 9%),
+    radial-gradient(ellipse 13% 19% at 45% 82%,#ffbb6e59,transparent);
+  mix-blend-mode:screen;
+  opacity:.54;
+}
+.vi-star,.vi-comet {
+  position:absolute;
+  left:58%;
+  top:18%;
+  width:clamp(12px,1.6cqw,23px);
+  aspect-ratio:1;
+  color:#fff3cb;
+  filter:drop-shadow(0 0 4px #ffca74) drop-shadow(0 0 12px #ffb358);
+}
+.vi-star::before,.vi-comet::before {
+  content:"";position:absolute;inset:0;
+  background:currentColor;
+  clip-path:polygon(50% 0,56% 37%,63% 44%,100% 50%,63% 56%,56% 63%,50% 100%,44% 63%,37% 56%,0 50%,37% 44%,44% 37%);
+}
+.vi-star-far {
+  left:34%;top:9%;width:clamp(7px,.95cqw,14px);
+  color:#f2faff;
+  filter:drop-shadow(0 0 5px #d4eaff);
+}
+.vi-comet {
+  width:clamp(7px,1.1cqw,16px);
+  top:0;left:70%;opacity:0;
+  --flight:-13cqw;
+  rotate:-25deg;
+}
+.vi-comet::after {
+  content:"";position:absolute;top:50%;left:50%;
+  width:clamp(56px,10cqw,130px);height:1px;
+  background:linear-gradient(90deg,#fff5cd,transparent);
+}
+@media (max-width:740px) {
+  .home-invite .vi-open {
+    padding:clamp(26px,7.5cqw,42px) 6cqw;
+    min-height:clamp(332px,104cqw,464px);
+  }
+  .home-invite .vi-title {font-size:clamp(26px,9.05cqw,47px)}
+  .home-invite .vi-description {
+    max-width:min(76%,25ch);
+    font-size:clamp(16px,4.65cqw,21px);
+    margin-top:clamp(10px,3cqw,16px);
+  }
+  .home-invite .vi-go {
+    min-width:clamp(110px,33cqw,158px);
+    padding-inline:4.5cqw;
+    font-size:clamp(16px,4.45cqw,19px);
+    height:clamp(44px,12.9cqw,52px);
+  }
+  .home-invite .vi-dismiss {inset:3px 3px auto auto}
+  .home-invite .vi-dismiss svg {width:16px;height:16px;padding:6px}
+  .vi-panorama {width:max(100%,100cqh);aspect-ratio:1;top:40%;translate:0 -40%}
+  .vi-light {
+    background:
+      radial-gradient(circle at 93.1% 74.5%,#fff4adcc,#ff982b4d 5%,transparent 12%),
+      radial-gradient(ellipse 20% 12% at 18% 76%,#ffbb6e59,transparent);
+  }
+  .vi-star {left:69%;top:30%}
+  .vi-star-far {left:27%;top:49%}
+  .vi-comet {left:66%;top:33%;rotate:-19deg;--flight:-34cqw}
+  .home-invite .vi-scene::after {
+    background:linear-gradient(165deg,#02123996,transparent 49%),
+      radial-gradient(ellipse 53% 25% at 7% 100%,#00113e96,transparent);
+  }
+}
+@media (hover:hover) {
+  .vi-open:hover .vi-go {background:white;box-shadow:0 2px 15px #040b2429}
+  .vi-dismiss:hover svg {background:#0b1439bf}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .vi-flurries::before {animation:vi-snowfall linear 12s infinite}
+  .vi-flurries::after {animation:vi-snowfall-near linear 8s infinite}
+  .reader-cover .vi-window {transition:transform 1.2s cubic-bezier(.2,.66,.28,1)}
+  .vi-go,.vi-dismiss svg {transition:background .25s,box-shadow .25s}
+  @media (hover:hover) {
+    .reader-cover .vi-open:is(:hover,:focus-visible) .vi-window {transform:scale(1.045)}
+  }
+}
+@keyframes vi-snowfall {to {transform:translateY(179px)}}
+@keyframes vi-snowfall-near {to {transform:translateY(207px)}}
+.home-invite .vi-open:is(:hover,:focus-visible) .vi-go {
+  background:white;
+  box-shadow:0 0 23px #fff2bc57,0 3px 18px #030f4445;
+}
+@media (forced-colors:active) {
+  .home-invite .vi-wordmark {-webkit-text-fill-color:currentColor}
+  .home-invite .vi-go {outline:1px solid ButtonText}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .vi-light {animation:vi-candle 3.6s ease-in-out infinite alternate}
+  .vi-star {animation:vi-glimmer 3.8s ease-in-out infinite alternate}
+  .vi-star-far {animation-delay:-1.8s;animation-duration:2.7s}
+  .home-invite .vi-flurries {opacity:.58;transition:opacity 1.1s}
+  .home-invite .vi-open:is(:hover,:focus-visible) .vi-flurries {opacity:1}
+  .vi-open:focus-visible .vi-comet {animation:vi-streak 1.3s ease-out both}
+  @media (hover:hover) {
+    .vi-open:hover .vi-comet {animation:vi-streak 1.3s ease-out both}
+  }
+  @media (hover:none) {
+    .vi-comet {animation:vi-streak 1.65s 1.1s ease-out both}
+  }
+}
+@keyframes vi-candle {
+  0%,46%,100% {opacity:.32}
+  13%,57% {opacity:.53}
+  24%,63% {opacity:.45}
+  35%,78% {opacity:.68}
+}
+@keyframes vi-glimmer {
+  0%,10% {transform:scale(.61);opacity:.36}
+  83%,100% {transform:scale(1.14);opacity:1}
+}
+@keyframes vi-streak {
+  0% {transform:translateX(0) scale(.45);opacity:0}
+  40% {opacity:1}
+  100% {transform:translateX(var(--flight)) scale(1);opacity:0}
+}
+@media(max-height:720px){
+  .reader-cover:has(.voice-invite) .reader-cover__heading {margin-bottom:12px}
+  .voice-invite[data-placement="feed"] {margin-bottom:2px}
+  .voice-invite[data-placement="feed"] .vi-open {padding-block:12px;min-height:0}
+  .reader-cover .vi-go {margin-top:10px}
+  .reader-cover .vi-window {right:clamp(-8.5%, 25% - 100cqh, 0px)}
+}
+
+/* No room for it without covering Read and Listen: a phone on its side, a small one under a cover of text.
+   The home page still invites. */
+@media (max-height:500px) { .voice-invite[data-placement="feed"] {display:none} }
+@media (max-height:600px) { .reader-cover:has(.reader-cover__letter) .voice-invite {display:none} }
+
+/* While the introduction's own scripts and styles arrive (lazy-tour.tsx). */
+.tour-arriving { position:fixed;inset:0;z-index:10001;display:grid;place-items:center;background:#101731 }
+.tour-arriving span { width:34px;height:34px;border-radius:50%;border:2px solid #fffaec40;border-top-color:#fffaec;animation:tour-arriving .9s linear infinite }
+@keyframes tour-arriving { to { transform:rotate(1turn) } }
+@media (prefers-reduced-motion:reduce) { .tour-arriving span { animation-duration:3s } }

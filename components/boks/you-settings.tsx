@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type MutableRefObject, type ReactNode } from "react";
-import { ArrowUpRight, Bell, BookOpen, Check, ChevronLeft, ChevronRight, DoorOpen, Gift, Globe, Info, LogOut, Mail, MessageCircle, Moon, PenLine, Shield, Trash2, UserRound, X } from "lucide-react";
+import { ArrowUpRight, Bell, BookOpen, Check, ChevronLeft, ChevronRight, Gift, Globe, Info, LogOut, Mail, MessageCircle, Moon, PenLine, Shield, Trash2, UserRound, X } from "lucide-react";
 import { NotificationSettings } from "./notifications/notification-settings";
 import { notificationMessages } from "./notifications/messages";
 import { ReaderTypeIcon as Type } from "./reader/reader-icons";
@@ -13,6 +13,7 @@ import { ThemeSetting, useThemeLabel, useThemePreference } from "./theme-setting
 import { ReaderPreferenceControls } from "./reader-preference-controls";
 import { useReaderPreferences } from "./reader-preferences";
 import { ReaderNav } from "./home/reader-nav";
+import { IntroductionIcon } from "./onboarding/introduction-icon";
 import { supportedReadingLanguages } from "./reading-languages";
 import { FeedbackForm } from "./feedback-form";
 import { readFeedbackState } from "./feedback";
@@ -92,7 +93,7 @@ export function YouSettings({ user, identityPending = false, activityLoaded = tr
   deleteConfirmation: string; setDeleteConfirmation: (value: string) => void; deleteError: string; deleteAccount: () => Promise<void>;
   signOut: () => Promise<void>; onSignIn: () => void; onClose: () => void;
   onFeed?: () => void; onSearch?: () => void; onHome?: () => void;
-  /** The reader introduction again: languages, form, favourite classics. */
+  /** The introduction to boks again (docs/onboarding.md). */
   onIntroduction?: () => void;
   initialSection?: YouSection;
   /** The line of the day and the game; absent where Settings opens outside the reader. */
@@ -366,7 +367,7 @@ export function YouSettings({ user, identityPending = false, activityLoaded = tr
     <div className="you-list">
       {row(<MessageCircle />, t("Feedback", "Обратная связь"), null, "feedback")}
       {row(<Info />, t("About boks", "О boks"), null, "about")}
-      {onIntroduction && <button type="button" className="you-row" onClick={onIntroduction}><DoorOpen /><span>{t("Get to know boks", "Знакомство с boks")}</span><ChevronRight aria-hidden="true" /></button>}
+      {onIntroduction && <button type="button" className="you-row" onClick={onIntroduction}><IntroductionIcon /><span>{t("Get to know boks", "Знакомство с boks")}</span><ChevronRight aria-hidden="true" /></button>}
       {user && !restricted && !isAuthorAccount && link(<PenLine />, <>{pagesWaiting > 0 ? t("Author's cabinet", "Кабинет автора") : t("Become an author", "Стать автором")}{badge(pagesWaiting > 0 ? t("A page is ready for you", "Для вас готова страница") : null)}</>, "/author")}
       {user?.role === "admin" && link(<Shield />, t("Admin", "Админка"), "/admin")}
     </div>

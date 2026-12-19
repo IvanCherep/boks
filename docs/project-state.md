@@ -98,6 +98,13 @@ the house ones (`app/you-v130.css`), so sign-in steps and the daily pages
 follow light and dark; kit pictures in `public/you`; old You styles removed.
 No migration.
 
+**The introduction to boks, v139 (2026-12-19).** A tour of five scenes after a
+film of three authors reading replaced the first introduction. Guests meet it as
+a banner at the top of the home page and a card on the feed's cover; it never
+opens by itself; Settings > «Знакомство с boks» replays it for anyone. Living
+authors' film, portraits and lines are in the link-only store, not in git.
+`docs/onboarding.md`. No migration.
+
 **«Ресурсы» on the author page (2026-12-17, release 20261217-113209-3e5ea80).**
 An author page whose визитка has links or materials shows «Ресурсы» beside
 «Подписаться» and «Книги», a link to `/@handle/card`; `get_boks_author_page`

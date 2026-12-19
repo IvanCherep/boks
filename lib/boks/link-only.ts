@@ -5,6 +5,8 @@
  * this repository. Its files sit in the `link-only` storage bucket under a
  * folder named by a random token, and `/l/<token>` plays them. The repository
  * holds no token and no list of pieces - knowing the link is the only way in.
+ * One folder is not a piece and is named here: the introduction's media, which
+ * every visitor's browser asks for (`lib/boks/onboarding/tour-media.ts`).
  */
 
 /** At least 128 bits of base64url: `secrets.token_urlsafe(16)` gives 22 characters. */

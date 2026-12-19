@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { BoksUserContext, MyReaderProfile } from "@/components/boks/client-types";
-import { useMessages } from "@/components/boks/ui-language";
-import { houseAvatarSrc, readerAvatars } from "./catalog";
+import { WelcomeProfile } from "@/components/boks/onboarding/lazy-tour";
+import { saveMyReaderProfile } from "./data";
+import { readerProfileProblem } from "./identity";
+import { useUiLanguage, useMessages } from "@/components/boks/ui-language";
+import { houseAvatarSrc, isHouseAvatar, readerAvatars, readerItemName } from "./catalog";
 import { readerProfileMessages } from "./messages";
 import { ReaderProfileEditor } from "./profile-editor";
 
@@ -42,6 +45,7 @@ export function ReaderProfilePrompt({
   idle = false,
   storyKey = null,
   onSaved,
+  onEnterFeed,
   onSignOut,
   onOpenChange,
 }: {
@@ -53,10 +57,14 @@ export function ReaderProfilePrompt({
   /** The bok on screen; a change to another one is a pause too. */
   storyKey?: string | null;
   onSaved: (profile: MyReaderProfile) => void;
+  /** A new reader has named themselves: the ready screen's button says «В ленту». */
+  onEnterFeed: () => void;
   onSignOut: () => void;
   /** So the reader can hold its gestures while the prompt is up. */
   onOpenChange?: (open: boolean) => void;
 }) {
+  const language = useUiLanguage();
+  const savedProfile = useRef<MyReaderProfile | null>(null);
   const words = useMessages(readerProfileMessages);
   const account = user && !user.isAnonymous && !user.bannedAt ? user : null;
   const profile = account?.readerProfile ?? null;
@@ -94,6 +102,28 @@ export function ReaderProfilePrompt({
   }
 
   if (!account) return null;
+
+  if (required && profile && !profile.isAuthor) {
+    const available = profile.wardrobe.filter(item => item.held);
+    const avatars = available.filter(item => item.kind === "avatar" && isHouseAvatar(item.id));
+    return <WelcomeProfile key={account.userId} language={language}
+      initial={{ firstName: profile.firstName ?? "", lastName: profile.lastName ?? "", place: profile.place ?? "",
+        avatar: profile.avatar ?? "initials", handle: account.handle ?? "" }}
+      avatars={avatars.map(({id}) => ({id, label: readerItemName(id, language), image: houseAvatarSrc(id)}))}
+      save={async draft => {
+        const details = { ...draft, interests: profile.interests ?? "", background: profile.background ?? null };
+        const problem = readerProfileProblem(details, {isAuthor: false});
+        if (problem) throw new Error(words.problems[problem.field][problem.kind]);
+        try {
+          savedProfile.current = await saveMyReaderProfile(details);
+        } catch {
+          throw new Error(words.saveFailed);
+        }
+      }}
+      exit={onSignOut}
+      finish={() => { if (savedProfile.current) onSaved(savedProfile.current); onEnterFeed(); }}
+    />;
+  }
 
   if (showEditor) {
     return (

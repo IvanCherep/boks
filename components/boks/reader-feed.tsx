@@ -2,6 +2,7 @@
 
 import { readPendingEmailCode } from "@/components/boks/pending-email-code";
 import { randomBoksId } from "@/lib/boks/browser-id";
+import { VoiceInvite } from "@/components/boks/onboarding/voice-invite";
 import { useCoverInspection } from "@/components/boks/reader/use-cover-inspection";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -58,6 +59,7 @@ import {
   type ReaderNavigationDirection,
 } from "@/components/boks/reader-navigation";
 import {
+  readingMusicPlaying,
   readingMusicWanted,
   startReadingMusic,
   stopReadingMusic,
@@ -159,9 +161,9 @@ import { currentUiLanguage, useMessages, useUiLanguage } from "@/components/boks
 import { LetterView } from "@/components/boks/daily/letter";
 import { DayCard } from "@/components/boks/daily/day-card";
 import { GuestReminderCard, GuestWelcome } from "@/components/boks/daily/guest-cards";
-import { OnboardingFrame, type FirstBook, type OnboardingAnswers } from "@/components/boks/onboarding/onboarding-frame";
-import { saveStartingPreferences } from "@/components/boks/onboarding/onboarding-data";
-import { readOnboardingRecord, shouldInviteToOnboarding, shouldOpenOnboarding, writeOnboardingRecord, type OnboardingRecord } from "@/lib/boks/onboarding/eligibility";
+import { IntroductionTour } from "@/components/boks/onboarding/lazy-tour";
+import { saveStartingPreferences, type OnboardingAnswers } from "@/components/boks/onboarding/onboarding-data";
+import { guestWelcomeKey, introductionStorage, rememberIntroduction, readOnboardingRecord, shouldInviteToOnboarding, shouldOpenOnboarding, withoutPendingAnswers, writeOnboardingRecord, type OnboardingRecord } from "@/lib/boks/onboarding/eligibility";
 import { guestReminderFor, type GuestReminder } from "@/lib/boks/daily/days";
 import { SendLineSheet } from "@/components/boks/daily/send-line";
 import { SelectionMenu, usePassageSelection } from "@/components/boks/daily/selection-menu";
@@ -404,9 +406,6 @@ const seriesStoryIds = () => seriesPieces().map((piece) => piece.storyId);
  */
 const pendingFollowKey = "boks-pending-follow";
 
-/** A guest's welcome is shown once per browser; the reminders after it are in the notice state. */
-const guestWelcomeKey = "boks-guest-welcome-seen";
-
 function readFlag(key: string) {
   try {
     return window.localStorage.getItem(key);
@@ -550,7 +549,11 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   const onReadingRequestExpired = useRef<() => void>(() => undefined);
   const readingRequest = useReadingRequest(() => onReadingRequestExpired.current());
   const [user, setUser] = useState<BoksUserContext | null>(null);
+  /** The introduction to boks is over the page (docs/onboarding.md). */
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [authPanelOpen, setAuthPanelOpen] = useState(false);
+  /** Signing up from the introduction's last scene: the same email flow, in its look. */
+  const [fromIntroduction, setFromIntroduction] = useState(false);
   const commentAuthOpen = useRef(false);
   /**
    * Whether the account behind this browser has been looked up yet.
@@ -610,14 +613,22 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
    * failing would leave the button lit with nothing playing.
    */
   useEffect(() => {
+    if (onboardingOpen) {
+      stopReadingMusic(false);
+      return;
+    }
     if (!readingMusicWanted()) return;
+    if (musicOn) {
+      if (!readingMusicPlaying()) startReadingMusic(false);
+      return;
+    }
     const resume = () => {
       startReadingMusic();
       setMusicOn(true);
     };
     window.addEventListener("pointerdown", resume, { once: true });
     return () => window.removeEventListener("pointerdown", resume);
-  }, []);
+  }, [onboardingOpen, musicOn]);
 
   useEffect(() => () => stopReadingMusic(false), []);
 
@@ -704,14 +715,12 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   /** Just signed in: the welcome comes now, wherever the reader is in the text. */
   const [justSignedIn, setJustSignedIn] = useState(false);
   const [guestWelcomeSeen, setGuestWelcomeSeen] = useState(true);
-  /** The reader introduction is over the reader (docs/onboarding.md). */
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
-  /** Finished or skipped in this browser; undefined until read, so the cover never flashes the invitation. */
+  /** No account in this browser: known before the feed and the account have answered. */
+  const [guestBrowser, setGuestBrowser] = useState(false);
+  /** What this browser remembers of it; undefined until read, so the invitation never flashes. */
   const [onboardingRecord, setOnboardingRecord] = useState<OnboardingRecord | null | undefined>(undefined);
   const onboardingChecked = useRef(false);
   const initialSearch = useRef(typeof window === "undefined" ? "" : window.location.search);
-  /** The introduction's answers were saved and the feed rebuilt with them. */
-  const onboardingApplied = useRef<string | null>(null);
   /** A reader who came by a link has moved past the bok it opened (or finished it). */
   const [movedOn, setMovedOn] = useState(false);
   const firstStoryId = useRef<string | null>(null);
@@ -1626,16 +1635,16 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
     return () => window.clearTimeout(timer);
   }, [hasSignedInAccount]);
 
-  // A guest who signed in from the introduction carries its answers into the account,
+  // A guest who answered the first introduction (until 2026-12-19) carries its answers into the account,
   // unless the account already has its own (save_my_starting_preferences, adopt).
   useEffect(() => {
     if (!hasSignedInAccount) return;
-    const storage = (() => { try { return window.localStorage; } catch { return null; } })();
+    const storage = introductionStorage();
     const record = readOnboardingRecord(storage);
     if (!record?.adoptPending || !record.answers) return;
     void saveStartingPreferences(record.answers as OnboardingAnswers, { adopt: true, visitorId: visitorId.current })
       .then(() => {
-        writeOnboardingRecord(storage, { status: record.status, at: record.at });
+        writeOnboardingRecord(storage, withoutPendingAnswers(readOnboardingRecord(storage) ?? record));
         return reloadFeedReleasing();
       })
       .catch(() => undefined);
@@ -1847,13 +1856,6 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
     day.cardPending && user?.handle
       && cardMoment && (atBreak || justSignedIn)
   );
-  /** The bok the introduction lands on: the feed's real first one, as the reader will see it. */
-  const onboardingFirstBook = useMemo<FirstBook | null>(() => currentStory ? {
-    id: currentStory.id,
-    title: currentStory.title,
-    cover: getBokArtwork(currentStory),
-    author: currentStory.authorName,
-  } : null, [currentStory]);
   const guestWelcomeVisible = Boolean(isGuestReader && !onboardingOpen && !guestWelcomeSeen && cardMoment && atBreak);
   // Shown is seen: on every device, today.
   useEffect(() => {
@@ -2460,6 +2462,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   }
 
   function openAccount(reason: "manual" | "notice" | "required" = "manual", intent: AuthIntent = "general", section?: YouSection) {
+    setFromIntroduction(false);
     onboardingAuth.current = reason !== "manual";
     // The moment a guest meets the sign-up, and why - the limit, a like, a
     // follow, a comment, the notice, or their own tap on the account button.
@@ -3217,6 +3220,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   }, []);
 
   const closeAccount = useCallback(() => {
+    setFromIntroduction(false);
     commentAuthOpen.current = false;
     setAuthPanelOpen(false);
   }, []);
@@ -3255,52 +3259,46 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
     [notify, reloadFeedReleasing]
   );
 
-  // The reader introduction never opens by itself (docs/onboarding.md): the cover
-  // invites a guest who has not met it, and `?welcome=1` opens it on purpose.
+  // Whether this browser holds an account is known before the feed has answered,
+  // so the invitation stands on the home page before the shelf arrives under it.
+  useEffect(() => {
+    let live = true;
+    const read = () => setOnboardingRecord(readOnboardingRecord(introductionStorage()));
+    void getCurrentSupabaseUser()
+      .then((account) => { if (live) { read(); setGuestBrowser(!account || Boolean(account.is_anonymous)); } })
+      .catch(() => { if (live) read(); });
+    // Closed or finished in another tab: gone here too.
+    window.addEventListener("storage", read);
+    return () => { live = false; window.removeEventListener("storage", read); };
+  }, []);
+  // The introduction never opens by itself (docs/onboarding.md): the home page
+  // and the cover invite a guest, and `?welcome=1` opens it on purpose.
   useEffect(() => {
     if (!identitySettled || onboardingChecked.current) return;
-    const storage = (() => { try { return window.localStorage; } catch { return null; } })();
-    const record = readOnboardingRecord(storage);
-    const open = shouldOpenOnboarding(initialSearch.current);
     const timer = window.setTimeout(() => {
       onboardingChecked.current = true;
-      setOnboardingRecord(record);
-      if (open) setOnboardingOpen(true);
+      if (!shouldOpenOnboarding(initialSearch.current)) return;
+      const here = new URL(window.location.href);
+      here.searchParams.delete("welcome");
+      window.history.replaceState(window.history.state, "", here);
+      setOnboardingOpen(true);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [identitySettled]);
-  const onboardingInviteVisible = isGuestReader && !onboardingOpen && onboardingRecord !== undefined && shouldInviteToOnboarding({ signedIn: hasSignedInAccount, record: onboardingRecord });
+  const onboardingInvite = !hasSignedInAccount && (guestBrowser || isGuestReader) && onboardingRecord !== undefined
+    && shouldInviteToOnboarding({ signedIn: hasSignedInAccount, record: onboardingRecord })
+    ? { open: () => setOnboardingOpen(true), dismiss: () => setOnboardingRecord(rememberIntroduction("dismissed")) }
+    : null;
 
-  /** The answers are known (the shelf is behind): saved, and the feed rebuilt with them while the scenes play. */
-  const applyOnboardingAnswers = useCallback((answers: OnboardingAnswers) => {
-    const key = JSON.stringify([answers.status, answers.form, answers.readingLanguages, answers.classics.map((c) => c.id)]);
-    if (onboardingApplied.current === key) return;
-    onboardingApplied.current = key;
-    const languages = normalizeReadingLanguages(answers.readingLanguages);
-    void saveStartingPreferences(answers, { visitorId: visitorId.current })
-      .catch(() => undefined)
-      .then(() => {
-        if (languages.length && languages.join() !== readingLanguagesRef.current.join()) {
-          rememberReadingLanguages(languages);
-          readingLanguagesRef.current = languages;
-        }
-        return reloadFeedReleasing();
-      })
-      .catch(() => undefined);
-  }, [reloadFeedReleasing]);
-
-  const finishOnboarding = useCallback((answers: OnboardingAnswers, options: { signIn?: boolean } = {}) => {
-    const storage = (() => { try { return window.localStorage; } catch { return null; } })();
-    const record: OnboardingRecord = { status: answers.status, at: Date.now(), ...(options.signIn ? { adoptPending: true, answers } : {}) };
-    writeOnboardingRecord(storage, record);
-    setOnboardingRecord(record);
-    writeFlag(guestWelcomeKey, "1");
+  function finishOnboarding(register: boolean, completed: boolean) {
+    setOnboardingRecord(rememberIntroduction(completed ? "completed" : "skipped"));
     setGuestWelcomeSeen(true);
-    if (answers.status === "completed") applyOnboardingAnswers(answers);
-    // A skip is worth keeping only as a first answer: it never replaces what a reader chose before.
-    else if (!hasSignedInAccount && !onboardingRecord) void saveStartingPreferences(answers, { visitorId: visitorId.current }).catch(() => undefined);
     setOnboardingOpen(false);
-  }, [applyOnboardingAnswers, hasSignedInAccount, onboardingRecord]);
+    if (register && !hasSignedInAccount) {
+      openAccount("notice");
+      setFromIntroduction(true);
+    } else if (completed && hasSignedInAccount) openFeed();
+  }
 
   function clearBoundaryPull(immediate = false) {
     pullArmed.current = false;
@@ -3691,10 +3689,14 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
     else if (seriesOpen) openFeed();
   }
 
+  const introduction = onboardingOpen && (
+    <IntroductionTour language={uiLanguage} signedIn={hasSignedInAccount} onFinish={finishOnboarding} />
+  );
   const accountPanel = (
         <>
         <UserAuthPanel
           open={authPanelOpen}
+          fromIntroduction={fromIntroduction}
           intent={authIntent}
           initialSection={authInitialSection}
           reason={authReason}
@@ -3744,6 +3746,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
           idle={!readerOverlayOpen && !dayCardVisible && !formatOnScreen && !seriesOpen && storyTransition.phase === "idle"}
           storyKey={currentStoryId}
           onSaved={adoptReaderProfile}
+          onEnterFeed={() => { if (seriesOpen) openFeed(); }}
           onSignOut={() => void signOutFromPrompt()}
           onOpenChange={setProfilePromptOpen}
         />
@@ -3851,6 +3854,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
       onOpenBok={openSearchBok}
       onOpenAuthor={(handle, name) => openAuthor(handle, name)}
       onNavigate={openHome}
+      invitation={onboardingInvite && <VoiceInvite placement="home" {...onboardingInvite} />}
       inert={readerOverlayOpen || formatOnScreen}
       navLive={sectionOnPage && !formatOnScreen}
       nav={!formatOnScreen && readerNav(homeSurface === "search" ? "search" : "home")}
@@ -3977,19 +3981,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
                 {currentStory.summary && <p className="reader-cover__summary" lang={currentStory.language || "und"} translate="no">{currentStory.summary}</p>}
               </CoverHeading>
               <div className="reader-cover__caption">
-                {onboardingInviteVisible && (
-                  <div className="boks-wtr intent-anchor intent-anchor--cover onboarding-invite">
-                    <button type="button" className="intent-control" onClick={() => setOnboardingOpen(true)} disabled={readerInteractionBlocked || storyTransition.phase !== "idle"} aria-haspopup="dialog">
-                      <span className="intent-trigger-art" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21" /><path d="M4 21h16" /><path d="M14.5 12v1.5" /></svg>
-                      </span>
-                      <span className="reading-trigger-copy">
-                        <span data-intent-label>{t("Get to know boks", "Знакомство с boks")}</span>
-                        <span className="reading-trigger-summary" aria-hidden="true">{t("A minute to tune boks to you", "Минута, чтобы подобрать боки под вас")}</span>
-                      </span>
-                    </button>
-                  </div>
-                )}
+                {onboardingInvite && <VoiceInvite placement="feed" disabled={readerInteractionBlocked || storyTransition.phase !== "idle"} {...onboardingInvite} />}
                 {(isSupabaseReader || (arrivedBok && phase === "loading")) && (
                   <WhatToRead
                     value={readingRequest.request}
@@ -4089,17 +4081,6 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
           onLetter={() => { closeDayCard(); void openTodayLetter(); }}
           onGame={() => { closeDayCard(); openAccount("manual", "general", "game"); }}
           onClose={closeDayCard} />}
-        {onboardingOpen && (
-          <OnboardingFrame
-            language={uiLanguage}
-            signedIn={hasSignedInAccount}
-            readingLanguages={readingLanguagesRef.current}
-            firstBook={onboardingFirstBook}
-            onAnswers={applyOnboardingAnswers}
-            onDone={(answers) => finishOnboarding(answers)}
-            onSignIn={(answers) => { if (hasSignedInAccount) { finishOnboarding(answers); return; } finishOnboarding(answers, { signIn: true }); openAccount("notice"); }}
-          />
-        )}
         {guestWelcomeVisible && <GuestWelcome onCreate={() => { setGuestWelcomeSeen(true); openAccount("notice"); }} onClose={() => setGuestWelcomeSeen(true)} />}
 
         {guestNoticeVisible && guestNoticeStep && (
@@ -4165,6 +4146,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
           />
         )}
 
+        {introduction}
         {accountPanel}
         {dailyOverlays}
         {openIssuePanel}

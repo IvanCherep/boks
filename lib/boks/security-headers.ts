@@ -38,9 +38,10 @@ function supabaseConnectSources(supabaseUrl?: string) {
 /**
  * Pages boks shows inside its own frame: the author-page preview at desktop
  * and phone width, a link-only piece the Series recorder has just built
- * (`/l/<token>`, at phone width), and the reader introduction over the reader
- * (`/onboarding/`, docs/onboarding.md). Only boks itself may frame them;
- * every other page refuses any frame at all.
+ * (`/l/<token>`, at phone width), and, until 2026-12-22, the first
+ * introduction's address, which tabs opened before 2026-12-19 still frame
+ * (`public/onboarding/index.html`). Only boks itself may frame them; every
+ * other page refuses any frame at all.
  */
 export function framedBySelf(pathname: string) {
   return pathname === "/author/preview" || pathname.startsWith("/author/preview/") || /^\/l\/[^/]+$/.test(pathname)

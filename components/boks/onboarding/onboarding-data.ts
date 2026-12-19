@@ -1,10 +1,18 @@
 "use client";
 
 import { supabase } from "@/lib/boks/supabase-client";
-import type { OnboardingAnswers } from "./onboarding-frame";
+
+/** What the first introduction (until 2026-12-19) asked; a guest of it may still be about to sign in. */
+export type OnboardingAnswers = {
+  version: number;
+  status: "completed" | "skipped";
+  readingLanguages: string[];
+  form: "any" | "prose" | "poetry";
+  classics: { id: string; name: unknown }[];
+};
 
 /**
- * The introduction's answers into the reader's account (guest or permanent):
+ * The first introduction's answers into the reader's account:
  * `save_my_starting_preferences`, read back by the feed. `adopt`: a guest's
  * answers carried into the account they signed in to, which keeps its own if
  * it already has some.

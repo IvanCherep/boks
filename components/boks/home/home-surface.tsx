@@ -46,6 +46,8 @@ export type HomeSurfaceProps = {
   /** Under the You page the side column stays in reach (`readerNav`); the page itself does not. */
   navLive?: boolean;
   nav: React.ReactNode;
+  /** The invitation to the introduction, for a guest: above everything on the home page. */
+  invitation?: React.ReactNode;
 };
 
 const classicsGroup = "classics";
@@ -231,13 +233,15 @@ function HomePage({ context, onLanguages }: { context: SurfaceContext; onLanguag
         <ThemeButton variant="icon" />
       </div>
       <h1 className="sr-only">{words.homeTitle}</h1>
+      {context.invitation}
       {!ready && <ShelfStatus context={context} />}
       {latest.length > 0 && (
         <Shelf title={words.latest} className="bx-shelf--new" edgeControls more={{ href: homeSurfacePath("premieres"), label: words.all, onClick: () => context.onNavigate("premieres") }}>
           <WorkRow pieces={latest} context={context} lead={3} />
         </Shelf>
       )}
-      <PromoBanner />
+      {/* Not while the shelf is on its way: it stood at the top and jumped below the premieres. */}
+      {context.shelfState.status !== "loading" && <PromoBanner />}
       {/* The recordings lead to the classics' landing, «Говорят поэты» (/classics); the portraits to the poets' page. */}
       {classicPieces.length > 0 && (
         <Shelf
