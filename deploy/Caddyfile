@@ -60,7 +60,26 @@
 		reverse_proxy mailer:9999
 	}
 	handle_path /rest/v1/* {
-		reverse_proxy rest:3000
+		# Why: PostgREST closes connections that sat idle for 30-60 s. Caddy kept
+		# them for 2 minutes (its default), so now and then it sent a request
+		# into one that was just being closed and the reader got a 502
+		# ("server closed idle connection"; 5 in ten days, December 2026).
+		#
+		# These numbers are tuned, not fixed: they fit PostgREST 14.5, Caddy 2.10
+		# and the load of December 2026. Review them when traffic grows or either
+		# one is upgraded, and change them if the measurements say so. Two rules:
+		# - keepalive stays well below the idle time after which PostgREST hangs
+		#   up (measured 43-52 s, can be 30 s), or the 502s come back.
+		# - idle_conns_per_host is always written next to it. Setting keepalive
+		#   alone drops it from 32 (Caddy's default) to 2, and at 20 requests at
+		#   once every second one then opened a new connection (p99 7 ms, not 4).
+		#   Raise it if many more requests than 32 run at the same time.
+		reverse_proxy rest:3000 {
+			transport http {
+				keepalive 15s
+				keepalive_idle_conns_per_host 32
+			}
+		}
 	}
 
 	handle {

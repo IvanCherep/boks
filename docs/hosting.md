@@ -176,6 +176,12 @@ needs a restart: copy it with `--inplace` and reload, as above (without
 `--inplace` rsync replaces the file and the container keeps the old one). Never `docker compose up
 -d` the app copies by hand to release: use `npm run deploy`.
 
+**Connections from Caddy to PostgREST** (`/rest/v1/*` in `deploy/Caddyfile`,
+2026-12-19): `keepalive 15s` with `keepalive_idle_conns_per_host 32` ends rare
+502s without slowing requests. The values are not permanent: they were measured
+for the load and versions of that time, and may be changed as those change. The
+reasons and the two rules for choosing new ones are in the comment there.
+
 ## Verify Production
 
 `npm run deploy` already checks the three addresses. By hand:
