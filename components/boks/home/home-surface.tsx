@@ -46,6 +46,8 @@ export type HomeSurfaceProps = {
   /** Under the You page the side column stays in reach (`readerNav`); the page itself does not. */
   navLive?: boolean;
   nav: React.ReactNode;
+  /** Under an author's page the address opened: the shelf is read, its pages and covers wait to be seen. */
+  waiting?: boolean;
   /** The invitation to the introduction, for a guest: above everything on the home page. */
   invitation?: React.ReactNode;
 };
@@ -59,7 +61,7 @@ function stop(event: React.SyntheticEvent) {
 }
 
 export function HomeSurfaceView(props: HomeSurfaceProps) {
-  const { surface, heard, focusCollection = null, onPiecesChanged, inert = false, navLive = false, nav } = props;
+  const { surface, heard, focusCollection = null, onPiecesChanged, inert = false, navLive = false, waiting = false, nav } = props;
   const words = useHomeWords();
   const shelf = useSeriesShelf({ heard, focusCollection, onPiecesChanged });
   const choice = useWorkChoice();
@@ -106,13 +108,13 @@ export function HomeSurfaceView(props: HomeSurfaceProps) {
       {/* The sections first, as on screen: Tab reaches them before the page's cards. */}
       {nav}
       <div className="bx-surface__scroll" ref={scroller} inert={inert && navLive || undefined}>
-        <div className="bx-shell">
+        {!waiting && <div className="bx-shell">
           {surface === "home" && <HomePage context={context} onLanguages={() => setLanguagesOpen(true)} />}
           {surface === "premieres" && <PremieresPage context={context} />}
           {surface === "authors" && <AuthorsPage context={context} />}
           {surface === "classics" && <ClassicsPage context={context} />}
           {surface === "search" && <SearchPage context={context} />}
-        </div>
+        </div>}
       </div>
       {choice.dialog}
       {languagesOpen && <SeriesLanguageSheet languages={shelf.languages} activeFilter={shelf.activeFilter} changeFilter={shelf.changeFilter} onClose={() => setLanguagesOpen(false)} />}

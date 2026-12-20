@@ -750,6 +750,7 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
    * aftertaste are the ordinary ones.
    */
   const [seriesOpen, setSeriesOpen] = useState(initialView !== "feed");
+  const [homeWaits, setHomeWaits] = useState(arrival?.kind === "author");
   /** Which page is over the feed while `seriesOpen`: home, search, premieres or authors (redesign v130). */
   const [homeSurface, setHomeSurface] = useState<HomeSurface>(initialView === "feed" || initialView === "series" ? "home" : initialView);
   const surfaceTitleWords = useMessages(surfaceTitles);
@@ -3846,12 +3847,16 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
       />
     );
   }
+  // An author's address: nobody sees the home page until the author's page, and what it opened, closes.
+  // From then on it stays drawn, with its place on the page.
+  if (homeWaits && !authorSheet && !onTheWay && !formatLoading && !formatOnScreen) setHomeWaits(false);
   const homeSurfaceView = seriesOpen && (
     <HomeSurfaceView
       surface={homeSurface}
       heard={seriesHeard}
       focusCollection={seriesCollection}
       openingStoryId={seriesOpening}
+      waiting={homeWaits}
       signedIn={hasSignedInAccount}
       onPiecesChanged={setPublishedSeriesPieces}
       onOpenPiece={(piece, mode, sequence) => void openChosenPiece(piece.storyId, mode, sequence)}

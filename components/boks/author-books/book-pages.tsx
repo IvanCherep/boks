@@ -28,6 +28,7 @@ import { booksShareUrl, russianShareUrl } from "@/lib/boks/share-link";
 import { ShareLinkPair } from "@/components/boks/share/share-link-pair";
 import { loadAuthorBook, loadAuthorBooks } from "@/lib/boks/author-books/load";
 import { arrive, depart, settleFlight } from "./books-flight";
+import { warmAuthorPage } from "@/lib/boks/author-books/warm-author-page";
 import { booksWords, type BooksWords } from "./words";
 
 /**
@@ -620,6 +621,8 @@ export function BooksBrowser({ initial }: { initial: BooksScreen }) {
       if (cancelled) return;
       if (screen.kind === "shelf") {
         for (const book of screen.data?.books.slice(0, 8) ?? []) void screenFor(bookPath(screen.handle, book.slug));
+        // The arrow and the name lead to the author's page; on a book's page only a look at the name asks for it.
+        if (screen.data) void warmAuthorPage(screen.data.handle);
       } else if (screen.data) {
         void screenFor(booksPath(screen.handle));
         warmCover(screen.data.book, "shelf");
@@ -649,6 +652,8 @@ export function BooksBrowser({ initial }: { initial: BooksScreen }) {
   const onLook = (event: SyntheticEvent) => {
     const to = linkOf(event)?.dataset.booksTo;
     if (to) warm(to);
+    const author = `/@${screen.data?.handle ?? screen.handle}`;
+    if (!saveData() && (event.target as Element).closest?.("a")?.getAttribute("href") === author) void warmAuthorPage(author.slice(2));
   };
 
   return (

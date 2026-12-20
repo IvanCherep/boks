@@ -8,6 +8,8 @@
 import { BEND_RADIUS, CURTAIN_TIE_Y, clamp, curtainShape, narrowStage } from "./curtain-shape";
 
 export const velvetUrl = "/share/curtain/stage/velvet.webp";
+/** Every picture of the stage (`app/author-stage.css`), for a page that reads it ahead. */
+export const stageArt = [velvetUrl, ...["ribbon-body", "ribbon-end", "boks-ink", "puck"].map((name) => `/share/curtain/stage/${name}.webp`)];
 
 const vertexSource = `
   attribute vec2 aPosition;

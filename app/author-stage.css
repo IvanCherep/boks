@@ -30,9 +30,10 @@
 .as-cloth{visibility:hidden}
 .as-cloth[data-rendered]{visibility:visible}
 .as:has(.as-cloth[data-rendered]) .as-velvet{visibility:hidden}
+/* The velvet's own red under its picture: the portrait is not seen first and then covered. */
 .as-fabric{
   position:absolute;inset:0;
-  background:linear-gradient(180deg,#21060536,transparent 37%,#1c060643),url("/share/curtain/stage/velvet.webp") left 45% / calc(var(--edge) + var(--top-flare)) 113% no-repeat;
+  background:linear-gradient(180deg,#21060536,transparent 37%,#1c060643),url("/share/curtain/stage/velvet.webp") left 45% / calc(var(--edge) + var(--top-flare)) 113% no-repeat,#530305;
   clip-path:var(--fabric-clip,polygon(0 0,calc(var(--edge) + var(--top-flare)) 0,var(--edge) 56%,calc(var(--edge) + var(--bottom-flare)) 100%,0 100%))
 }
 /* The server's HTML, before the stage has measured itself (no data-opening): closed, as the

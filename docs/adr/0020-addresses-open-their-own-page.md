@@ -17,3 +17,5 @@ Status: accepted. Amends 0019 (how the old addresses are opened).
 ## Consequences
 
 What is drawn on arrival must render the same on the server and in the browser: no `sessionStorage`, `document` or portals in the first render. The curtain's "already open" state is set by a script before first paint (`stageOpenBootScript`).
+
+Amended 2026-12-20: under an author's page the address opened, the home page reads its shelf but is not drawn (`homeWaits` in `reader-feed.tsx`, `waiting` in `home-surface.tsx`). Its covers were 1.5 to 1.8 MB nobody saw. It is drawn when the author's page, and what was opened from it, closes, and from then on it stays, with its place. The shelf of books reads the author's page ahead (`lib/boks/author-books/warm-author-page.ts`), so the way back starts with its files in the cache. The curtain has its own red under the velvet's picture, so the portrait is never seen before it.
