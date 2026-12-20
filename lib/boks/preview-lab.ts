@@ -23,6 +23,8 @@ export type PreviewLabVariant = {
   video?: { file: string; width: number; height: number; type: "video/mp4"; kb: number };
   /** Opens this bok in the reader instead of the author's page, previewing with its title. */
   bok?: { id: string; title: string; description: string; locale?: string };
+  /** Opens the author's shelf of printed books instead of his page, previewing with its title. */
+  shelf?: boolean;
 };
 
 export const previewLabAuthor = "prokhorov";
@@ -260,6 +262,17 @@ export const previewLabVariants: readonly PreviewLabVariant[] = [
   curtain("zanaves-polet", "Curtain: «полет сквозь сны», no hand crop", "Занавес: «полет сквозь сны», без ручного кадра", 110, 388, { id: "cc083c1c-ae37-4390-b607-8abd4edd2f31", title: "полет сквозь сны" }),
   curtain("zanaves-poe", "Curtain: another author, Poe", "Занавес: другой автор, По", 125, 410, { id: "0b94e076-f41d-4f81-a2d2-c1e1efe2d9e7", title: "Spirits of the Dead", byline: "Edgar Allan Poe", en: true }),
   curtain("zanaves-dickinson", "Curtain: another author, Dickinson", "Занавес: другой автор, Дикинсон", 136, 438, { id: "7cf8f28a-3d1a-49df-a4bb-b10a274e5347", title: "There is no Frigate like a Book", byline: "Emily Dickinson", en: true }),
+  // 2026-12-20: the books shelf with the flight the book links have
+  // (`deploy/book-flight`). The still is the shelf's own picture; the ribbon
+  // passes behind the face instead of a cover.
+  {
+    slug: "polka-prokhorov",
+    name: { en: "Books shelf: ribbon flight (video)", ru: "Полка книг: полёт ленты (видео)" },
+    note: { en: "The shelf's picture as it is now, with a 16 s loop. Opens the author's books.", ru: "Нынешняя картинка полки и 16-секундная петля к ней. Открывает книги автора." },
+    image: { file: "lab-polka-prokhorov-share.jpg", width: 1200, height: 630, type: "image/jpeg", kb: 157 },
+    video: { file: "lab-polka-prokhorov-share.mp4", width: 960, height: 504, type: "video/mp4", kb: 352 },
+    shelf: true,
+  },
 ];
 
 /** A curtain card: poster 1200x630 and loop 960x504, `lab-<slug>-share.*`. */
