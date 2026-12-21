@@ -24,7 +24,8 @@
 .bx-birthday__sky {
   --overlap: 13.4cqi;
   position: absolute; inset: 0 var(--edge) calc(-1 * var(--overlap)); z-index: -1; pointer-events: none; overflow: hidden;
-  background: linear-gradient(to bottom, var(--night) 0%, #071b39 60%, #122d56 100%);
+  /* Ends short of the box: on a fractional height its last row showed as a hairline. */
+  background: linear-gradient(to bottom, var(--night) 0%, #071b39 60%, #122d56 100%) top / 100% calc(100% - 4px) no-repeat;
 }
 .bx-birthday__cloud {
   position: absolute; inset: auto -4% calc(var(--overlap) - 1cqi); height: 22cqi;
