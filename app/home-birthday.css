@@ -1,0 +1,205 @@
+/*
+ * Dmitry Vodennikov's birthday at the top of the home page, 22 December 2026
+ * by Moscow time (designer's scene, 2026-12-21; components/boks/home/birthday-scene.tsx).
+ * Three layouts: a phone upright (portrait, wordmark and goose in one row, the
+ * works 2 × 2), below 1024 px otherwise (the wordmark above), and a computer.
+ * Units are cqi of the section, so the whole scene scales as one picture.
+ */
+@font-face { font-family: "Boks Birthday"; src: url(/home/vodennikov/marck-script-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Boks Birthday"; src: url(/home/vodennikov/marck-script-cyrillic-400-normal.woff2) format("woff2"); font-display: swap; unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+
+.bx-shell:has(> .bx-home > .bx-birthday) { padding-top: 0; }
+.bx-birthday {
+  --pen: #ffd596; --star: #ffce86; --night: #041329;
+  --invite-gap: clamp(18px, 2vw, 28px);
+  /* From the column of cards out to the page's edges, past the side column. */
+  --edge: calc((100% - 100vw + var(--bx-sidebar-width)) / 2);
+  position: relative; isolation: isolate; container-type: inline-size;
+}
+.bx-birthday__head {
+  position: relative; display: flex; align-items: center;
+  height: 23.6cqi; padding-bottom: 2cqi;
+  color: #fff9ec; --bx-focus: var(--star);
+}
+.bx-birthday__sky {
+  --overlap: 13.4cqi;
+  position: absolute; inset: 0 var(--edge) calc(-1 * var(--overlap)); z-index: -1; pointer-events: none; overflow: hidden;
+  background: linear-gradient(to bottom, var(--night) 0%, #071b39 60%, #122d56 100%);
+}
+.bx-birthday__cloud {
+  position: absolute; inset: auto -4% calc(var(--overlap) - 1cqi); height: 22cqi;
+  background: center / 100% 100% no-repeat url(/home/vodennikov/night.webp);
+  -webkit-mask-image: linear-gradient(transparent, #000 24%, #000 94%, transparent);
+  mask-image: linear-gradient(transparent, #000 24%, #000 94%, transparent);
+}
+/* The sky melts into the page behind the covers, in either theme. */
+.bx-birthday__sky::after {
+  content: ""; position: absolute; inset: auto 0 -1px; height: var(--overlap);
+  background: linear-gradient(transparent 9%, color-mix(in srgb, var(--bx-ink) 10%, transparent) 28%, color-mix(in srgb, var(--bx-ink) 85%, transparent) 80%, var(--bx-ink) 99%);
+}
+.bx-birthday__sky::before {
+  content: ""; position: absolute; inset: -80px -24px 0; z-index: 1; opacity: .55;
+  background-size: 337px 230px;
+  background-image:
+    radial-gradient(1px at 7% 54%, #fff5de, transparent),
+    radial-gradient(1.6px at 19% 82%, #e8eeff, transparent),
+    radial-gradient(1.1px at 9% 17%, #ffdeb0, transparent),
+    radial-gradient(1.8px at 71% 29%, #ffffffc0, transparent),
+    radial-gradient(1px at 97% 18%, #e8eeff, transparent),
+    radial-gradient(1.35px at 77% 7%, #ffe0b6, transparent),
+    radial-gradient(1.6px at 34% 45%, #fff, transparent),
+    radial-gradient(1.4px at 51% 22%, #fff2ba, transparent),
+    radial-gradient(1.4px at 61% 87%, #e8eeff, transparent),
+    radial-gradient(1.8px at 46% 65%, #fff, transparent),
+    radial-gradient(1.2px at 88% 74%, #ffdfb4, transparent);
+}
+.bx-birthday__sign { position: relative; display: flex; align-items: center; gap: 2.8cqi; color: inherit; text-shadow: 0 1px 12px #01132c55; }
+.bx-birthday__photo {
+  position: relative; flex: none; width: 13.3cqi; margin-left: .8cqi; aspect-ratio: 1; border-radius: 50%; padding: 2px;
+  background: linear-gradient(140deg, #af7b45, #fff0bd 24%, #bc8447 43%, #ffe9b1 61%, #ca9151); box-shadow: 0 4px 20px #0004;
+}
+.bx-birthday__photo img { width: 100%; height: 100%; border-radius: 50%; filter: grayscale(1) sepia(.14); }
+.bx-birthday__photo::before { content: ""; position: absolute; inset: -4%; border-radius: 50%; border: 1px solid #efbc758c; pointer-events: none; }
+.bx-birthday__photo::after {
+  content: ""; position: absolute; top: -6%; left: 50%; width: 1px; height: 120px; pointer-events: none;
+  background: linear-gradient(#efbc7544, #ffe7b5cc); transform: translate(-50%, -100%);
+}
+.bx-birthday__photo i {
+  position: absolute; left: 50%; top: -9%; transform: translateX(-50%); width: 6.7%; aspect-ratio: 1; border-radius: 50%;
+  border: 1px solid #f9cc89; background: #0e1c30; box-shadow: inset 0 -1px 1px #dbad68;
+}
+.bx-birthday__type { display: grid; gap: .75cqi; padding-bottom: 4.6cqi; }
+.bx-birthday__date {
+  display: flex; align-items: center; gap: .85em; margin-left: .14em; color: #ffe4bb;
+  font: 500 clamp(13px, 1.25cqi, 17px)/1.3 system-ui, sans-serif; letter-spacing: .01em;
+}
+.bx-birthday__date span { display: flex; align-items: center; gap: inherit; }
+.bx-birthday__date span::before, .bx-birthday__flight i {
+  content: ""; width: .8em; aspect-ratio: 1; background: var(--star);
+  clip-path: polygon(50% 0, 59% 39%, 100% 50%, 58% 59%, 50% 100%, 41% 60%, 0 50%, 41% 40%);
+}
+.bx-birthday__type h2 { font: 400 4.34cqi/1.12 var(--bx-serif); letter-spacing: -.038em; }
+@media (hover: hover) { .bx-birthday__sign:hover h2 { text-decoration: underline; text-underline-offset: .12em; text-decoration-thickness: 1px; } }
+.bx-birthday__script {
+  position: absolute; left: 16.9cqi; top: 13.6cqi; display: flex; align-items: center; gap: .36em; margin: 0; pointer-events: none;
+  color: var(--pen); font: 400 3.54cqi/1.13 "Boks Birthday", cursive; white-space: nowrap; word-spacing: -.085em;
+  transform: rotate(-3deg); text-shadow: 0 1px 11px #1c183166;
+}
+.bx-birthday__script svg { width: 1em; height: .86em; stroke-width: 2.2; transform: rotate(10deg); }
+.bx-birthday__flight { position: absolute; right: 5cqi; top: 2cqi; width: 32.2cqi; pointer-events: none; isolation: isolate; }
+.bx-birthday__flight img { width: 100%; height: auto; filter: drop-shadow(1px 2px 3px #0002); }
+.bx-birthday__flight i { position: absolute; width: 4%; }
+.bx-birthday__flight i:nth-of-type(1) { left: 16%; top: 19%; transform: rotate(-8deg); }
+.bx-birthday__flight i:nth-of-type(2) { left: 24%; top: 30%; width: 2%; }
+.bx-birthday__flight i:nth-of-type(3) { left: 95%; top: 52%; width: 3%; }
+/* The glow of the star the goose carries. */
+.bx-birthday__flight i:nth-of-type(4) {
+  z-index: -1; left: 8.5%; top: 84%; width: 29%; clip-path: none; transform: translate(-50%, -50%);
+  background: radial-gradient(#ffc45461, #ffcb7910 48%, transparent 68%);
+}
+.bx-birthday__flight::before, .bx-birthday__flight::after {
+  content: ""; position: absolute; z-index: -1; bottom: 39%; left: 43%; width: 1px; height: calc(100% + 120px);
+  background: linear-gradient(#efbc7508, #ffe3a894);
+}
+.bx-birthday__flight::after { bottom: 61%; left: 65%; }
+
+/* --------------------------------------------------------------- the works */
+
+.bx-birthday__works { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.45cqi, 20px); }
+.bx-home .bx-birthday__works .bx-poster {
+  --side: 6.7cqi; --time: clamp(12px, 4.85cqi, 15px);
+  aspect-ratio: .81; border-radius: calc(10px * var(--bx-corner));
+  background: linear-gradient(160deg, #1d3a68, #0c1d3c); /* until the cover arrives */
+  scroll-margin-bottom: calc(var(--bx-tab-space) + 12px);
+  box-shadow: 0 -3px 14px -4px #07142880, 0 2px 4px #170b0612, 0 10px 18px -11px #28140977;
+}
+.bx-birthday__works .bx-poster::before { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; corner-shape: inherit; box-shadow: inset 0 0 0 1px #fff6de3d; }
+.bx-birthday__works .bx-poster::after { background: linear-gradient(0deg, #0e0d11fa, #130f10c4 21%, #100f1638 52%, transparent 70%); }
+.bx-birthday__works .bx-poster__length {
+  inset: auto auto var(--side) var(--side); display: flex; align-items: center; gap: .55em; padding: 0; background: none;
+  color: #ffe6be; font-size: var(--time); font-weight: 500; line-height: 1.1; letter-spacing: .045em;
+}
+.bx-birthday__works .bx-poster__length::before {
+  content: ""; width: 1.3em; height: 1em; --bar: linear-gradient(currentColor, currentColor);
+  background: var(--bar) left center, var(--bar) 25% center, var(--bar) center, var(--bar) 75% center, var(--bar) right center;
+  background-size: 10% 34%, 10% 65%, 10% 100%, 10% 56%, 10% 28%; background-repeat: no-repeat;
+}
+.bx-home .bx-birthday__works .bx-poster__credit { padding: var(--side); bottom: calc(1.1 * var(--time) + 3cqi); }
+.bx-birthday__works .bx-poster__byline { display: none; }
+.bx-home .bx-birthday__works .bx-poster__title { font-size: clamp(17px, 10.1cqi, 31px); line-height: 1.07; letter-spacing: -.03em; text-wrap: balance; }
+.bx-home .bx-birthday__works .bx-work:first-child .bx-poster__title { font-size: clamp(15px, 8.6cqi, 28px); line-height: 1.1; text-wrap: pretty; }
+
+/* What follows: the introduction for a guest close under the covers, then the premieres. */
+.bx-birthday + .home-invite { margin-top: clamp(18px, 2vw, 28px); }
+.bx-home > .bx-birthday ~ .bx-shelf.bx-shelf--new { margin-top: clamp(30px, 3.1vw, 48px); }
+.bx-home > .bx-birthday ~ .bx-shelf--new .bx-shelf__title { font-size: clamp(28px, 3.45vw, 48px); }
+@media (min-width: 1024px) and (min-aspect-ratio: 5/3) { .bx-birthday + .home-invite { margin-top: clamp(15px, 1.32vw, 22px); } }
+
+/* ------------------------------------------- a tablet, a phone on its side */
+
+@media (max-width: 1023px) {
+  /* The wordmark and the theme button hang in the sky, each at its own place. */
+  .bx-birthday .bx-home__brand { display: contents; }
+  .bx-birthday .bx-home__mark { position: absolute; z-index: 1; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); }
+  .bx-birthday .bx-home__mark svg { fill: #fff4dd; }
+  .bx-birthday .bx-home__theme { position: absolute; z-index: 2; right: 0; top: max(8px, env(safe-area-inset-top)); color: #ffe4bb; }
+  .bx-birthday__head { height: calc(24cqi + 54px); padding-top: 54px; }
+  .bx-birthday__script { top: calc(14.6cqi + 54px); }
+  .bx-birthday__flight { width: 29.4cqi; right: 4.9cqi; top: calc(1cqi + 46px); }
+}
+@media (max-width: 1023px) and (orientation: landscape) and (min-width: 521px) {
+  .bx-birthday__head { height: calc(24cqi + 38px); padding-top: 38px; }
+  .bx-birthday__flight { top: calc(1cqi + 32px); }
+  .bx-birthday__script { font-size: 4cqi; top: calc(14.2cqi + 41px); }
+  .bx-birthday__works { gap: 10px; }
+  .bx-home .bx-birthday__works .bx-poster__title { font-size: clamp(15px, 10.5cqi, 22px); }
+}
+@media (max-width: 960px) and (max-height: 500px) and (orientation: landscape) { .bx-birthday .bx-home__mark svg { width: 52px; } }
+
+/* --------------------------------------------------------- a phone upright */
+
+@media (max-width: 700px) and (orientation: portrait), (max-width: 520px) {
+  .bx-birthday { --cap: max(14px, env(safe-area-inset-top)); --scene: calc(var(--cap) + 70cqi); --gap: clamp(12px, 3.8vw, 20px); }
+  .bx-birthday__head { height: var(--scene); padding: 0; }
+  .bx-birthday__sky { --overlap: 31.9cqi; }
+  .bx-birthday__cloud { inset: auto 0 calc(var(--overlap) - 5.9cqi); height: 52cqi; background-image: url(/home/vodennikov/night-square.webp); }
+  .bx-birthday .bx-home__mark { top: calc(var(--cap) + 14.4vw); transform: translate(-50%, -50%); }
+  /* The goose has the corner: the moon stands at the end of the date's line. */
+  .bx-birthday .bx-home__theme { top: auto; bottom: calc(4.6cqi + .65 * clamp(12px, 3.55cqi, 18px) - 20px); }
+  .bx-birthday__sign { position: absolute; inset: var(--cap) 0 4.6cqi; align-items: flex-end; justify-content: center; }
+  .bx-birthday__photo { position: absolute; left: 1.1cqi; top: 3.8cqi; width: 24cqi; margin: 0; }
+  .bx-birthday__type { gap: 1.7cqi; padding: 0; }
+  .bx-birthday__date { margin: 0; gap: .85em; font-size: clamp(12px, 3.55cqi, 18px); letter-spacing: .018em; text-shadow: 0 0 6px #03152d; }
+  .bx-birthday__type h2 { position: absolute; top: 32.8cqi; inset-inline: 0; text-align: center; font-size: 9.3cqi; line-height: .99; letter-spacing: -.046em; white-space: nowrap; }
+  .bx-birthday__script { top: calc(var(--cap) + 45.9cqi); left: 50%; gap: .23em; font-size: 8.6cqi; transform: translateX(-50%) rotate(-2.5deg); }
+  .bx-birthday__flight { right: -1.6cqi; top: calc(var(--cap) + 3.8cqi); width: 36.4cqi; }
+  .bx-birthday__flight img { filter: none; }
+  :lang(en) .bx-birthday__date { font-size: clamp(10px, 2.97cqi, 16px); }
+
+  /* On a short screen the second pair stays clear of the navigation, within a useful crop. */
+  .bx-birthday__works {
+    --column: calc((100cqi - var(--gap)) / 2);
+    grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap);
+    grid-auto-rows: clamp(var(--column) / 1.08, (100svh - var(--scene) - var(--bx-tab-space) - var(--gap)) / 2, var(--column) / .91);
+  }
+  .bx-home .bx-birthday__works .bx-poster { height: 100%; aspect-ratio: auto; --time: clamp(12px, 7cqi, 14px); }
+  .bx-home .bx-birthday__works .bx-poster__title { font-size: clamp(16px, 11cqi, 27px); }
+  .bx-home .bx-birthday__works .bx-work:first-child .bx-poster__title { font-size: clamp(16px, 10.4cqi, 26px); }
+  .bx-home > .bx-birthday ~ .bx-shelf.bx-shelf--new { margin-top: max(39px, 11vw); }
+  .bx-home > .bx-birthday ~ .bx-shelf--new .bx-shelf__title { font-size: clamp(24px, 7vw, 34px); }
+}
+@media (max-width: 700px) and (orientation: portrait) and (min-aspect-ratio: 6/11), (max-width: 520px) and (min-aspect-ratio: 6/11) {
+  .bx-birthday__sky { --overlap: 32.5cqi; }
+}
+
+/* ------------------------------------------------------------------ motion */
+
+@media (prefers-reduced-motion: no-preference) {
+  .bx-birthday__sky::before { animation: bx-first-snow 4.8s ease-out forwards; }
+  .bx-birthday__flight i:not(:nth-of-type(4)) { animation: bx-glimmer 4.5s ease-in-out alternate; }
+  .bx-birthday__flight i:nth-of-type(2) { animation-delay: -2.5s; }
+  .bx-birthday__works .bx-poster img { transition: transform .45s ease; }
+  @media (hover: hover) { .bx-birthday__works .bx-poster:not(:disabled):hover img { transform: scale(1.034); } }
+}
+@keyframes bx-first-snow { 0% { transform: translate(0, 0); opacity: .35; } 42% { transform: translate(15px, 48px); opacity: .9; } 100% { transform: translate(3px, 78px); } }
+@keyframes bx-glimmer { 0%, 20% { opacity: .38; } 75%, 100% { opacity: 1; } }

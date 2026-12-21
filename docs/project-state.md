@@ -15,6 +15,15 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**Dmitry Vodennikov's birthday on the home page (22 December 2026, one day).**
+From 00:00 to 24:00 by Moscow time, for every reader, the home page opens with
+a night sky, the author's portrait and his four works; the introduction and the
+premieres follow. It comes and goes by the clock, without a release
+(`components/boks/home/birthday.ts`), and steps aside if the shelf lacks one of
+the works. The four are not repeated lower on that page; the feed, the
+premieres page and the author's page are unchanged. After the day the code can go:
+`birthday*`, `app/home-birthday.css`, `public/home/vodennikov/`.
+
 **Recording mode is for everyone (2026-12-21).** `?recording=1` on a bok's
 address opens its Series with no buttons over it, so an author or a reader can
 film the screen; it was for admins only. A tap plays and pauses, and Back shows

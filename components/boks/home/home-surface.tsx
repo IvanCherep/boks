@@ -16,6 +16,8 @@ import { authorSearchTargetKey, type AuthorSearchResult } from "@/components/bok
 import { AuthorCard, bokCount, inPageClick, Shelf, WorkCard } from "./home-cards";
 import { clockLabel, followedPieces, premiereHeading, premieres, premiereWeeks, sectionAuthors, splitHomeSections, type DrawnSection } from "./home-data";
 import { PromoBanner } from "./promo-banner";
+import { selectBirthday } from "./birthday";
+import { BirthdayScene, useBirthdayOn } from "./birthday-scene";
 import { useHomeWords } from "./home-words";
 import { useWorkChoice, type OpenMode } from "./work-choice";
 import { ThemeButton } from "./theme-button";
@@ -211,8 +213,23 @@ function HomePage({ context, onLanguages }: { context: SurfaceContext; onLanguag
   const words = useHomeWords();
   const { t } = useReaderPreferences();
   const followed = useFollowedHandles(context.signedIn);
-  const { sections, newest } = context;
-  const latest = newest.slice(0, 12);
+  const { newest } = context;
+  const loading = context.shelfState.status === "loading";
+  // The birthday's works stand once on this page, at its top; every other page and the feed keep them where they were.
+  const birthdayOn = useBirthdayOn();
+  const festive = useMemo(() => (birthdayOn ? selectBirthday(context.sections.authors) : null), [birthdayOn, context.sections.authors]);
+  const once = useMemo(() => {
+    const above = new Set(festive?.pieces.map((piece) => piece.storyId));
+    return (pieces: readonly SeriesPiece[]) => pieces.filter((piece) => !above.has(piece.storyId));
+  }, [festive]);
+  const sections = useMemo(() => {
+    if (!festive) return context.sections;
+    const rest = (list: readonly DrawnSection[]) => list.map((section) => ({ ...section, pieces: once(section.pieces) })).filter((section) => section.pieces.length > 0);
+    return { ...context.sections, authors: rest(context.sections.authors), collections: rest(context.sections.collections) };
+  }, [context.sections, festive, once]);
+  // All of the author's works are above: so is the section's own address.
+  const festiveAnchor = festive && !sections.authors.some((section) => section.id === festive.section.id) ? `bx-section-${festive.section.id}` : undefined;
+  const latest = useMemo(() => once(newest).slice(0, 12), [newest, once]);
   const classics = useMemo(() => sections.groups.get(classicsGroup) ?? [], [sections]);
   const classicPieces = useMemo(() => classics.flatMap((section) => section.pieces), [classics]);
   const following = useMemo(() => followedPieces(sections.authors, followed), [sections.authors, followed]);
@@ -228,22 +245,28 @@ function HomePage({ context, onLanguages }: { context: SurfaceContext; onLanguag
     target?.scrollIntoView({ block: "start" });
   }, [focus, ready]);
 
+  const brand = (
+    <div className="bx-home__brand">
+      <span className="bx-home__mark" aria-hidden="true"><Wordmark /></span>
+      <ThemeButton variant="icon" />
+    </div>
+  );
   return (
     <div className="bx-home">
-      <div className="bx-home__brand">
-        <span className="bx-home__mark" aria-hidden="true"><Wordmark /></span>
-        <ThemeButton variant="icon" />
-      </div>
       <h1 className="sr-only">{words.homeTitle}</h1>
+      {/* Drawn before the shelf arrives, its covers' places held: nothing below jumps. */}
+      {festive || (birthdayOn && loading)
+        ? <BirthdayScene id={festiveAnchor} brand={brand} onOpenAuthor={context.onOpenAuthor}>{festive ? <WorkRow pieces={festive.pieces} context={context} lead={4} /> : undefined}</BirthdayScene>
+        : brand}
       {context.invitation}
       {!ready && <ShelfStatus context={context} />}
       {latest.length > 0 && (
         <Shelf title={words.latest} className="bx-shelf--new" edgeControls more={{ href: homeSurfacePath("premieres"), label: words.all, onClick: () => context.onNavigate("premieres") }}>
-          <WorkRow pieces={latest} context={context} lead={3} />
+          <WorkRow pieces={latest} context={context} lead={festive ? 0 : 3} />
         </Shelf>
       )}
       {/* Not while the shelf is on its way: it stood at the top and jumped below the premieres. */}
-      {context.shelfState.status !== "loading" && <PromoBanner />}
+      {!loading && <PromoBanner />}
       {/* The recordings lead to the classics' landing, «Говорят поэты» (/classics); the portraits to the poets' page. */}
       {classicPieces.length > 0 && (
         <Shelf
