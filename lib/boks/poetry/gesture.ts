@@ -13,6 +13,14 @@
  * computed without a screen is here, and tested.
  */
 
+import type {
+  FilmAmbience,
+  GlintsAmbience,
+  LivingAmbience,
+  MotesAmbience,
+  PetalsAmbience,
+} from "@/lib/boks/poetry/living";
+
 /** A place in the picture, as fractions of the image's width and height. */
 export type ImagePoint = { x: number; y: number };
 
@@ -201,7 +209,24 @@ export type SceneAmbience =
   | CandleAmbience
   | FlareAmbience
   | ShadowAmbience
-  | MorokAmbience;
+  | MorokAmbience
+  | PetalsAmbience
+  | MotesAmbience
+  | GlintsAmbience
+  | FilmAmbience
+  | LivingAmbience<OverAmbience>;
+
+/** What may be drawn over a living picture: anything that does not redraw the picture itself. */
+export type OverAmbience =
+  | { effect: "rain"; intensity: number; wind: number }
+  | LeavesAmbience
+  | SnowAmbience
+  | CandleAmbience
+  | FlareAmbience
+  | PetalsAmbience
+  | MotesAmbience
+  | GlintsAmbience
+  | FilmAmbience;
 
 /** Leaves coming down through the frame, and a low sun that slowly shifts. */
 export type LeavesAmbience = { effect: "falling-leaves"; count: number; sun?: ImagePoint };

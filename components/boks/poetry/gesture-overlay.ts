@@ -14,6 +14,8 @@ import {
   type SceneAmbience,
 } from "@/lib/boks/poetry/gesture";
 import type { GestureFrame, GestureInput, GestureLayer } from "@/components/boks/poetry/gesture-layer";
+import { createLivingPicture } from "@/components/boks/poetry/living-picture";
+import type { GlintsAmbience, MotesAmbience, PetalsAmbience } from "@/lib/boks/poetry/living";
 
 /**
  * The gestures drawn over a picture rather than into it: an arrow and a song
@@ -52,9 +54,13 @@ export function createOverlayLayer(
   // A warp gesture is drawn into the picture by the WebGL layer, not here.
   const gesture = isWarpGesture(scene.gesture) ? undefined : scene.gesture;
   const ambience = scene.ambience;
+  // A living picture is drawn first, whole, and carries its own effects over it.
+  const living = ambience?.effect === "living" ? createLivingPicture(canvas, image, ambience, scene.startMs ?? 0) : null;
+  const over: SceneAmbience[] = !ambience ? [] : ambience.effect === "living" ? (ambience.with ?? []) : [ambience];
 
   let width = 0;
   let height = 0;
+  let cover = coverTransform({ width: 1, height: 1 }, { width: 1, height: 1 }, scene.focalPoint);
   let transform = coverTransform({ width: 1, height: 1 }, { width: 1, height: 1 }, scene.focalPoint);
   const at = (point: ImagePoint) => {
     const s = imageToScreen(point, transform);
@@ -69,11 +75,12 @@ export function createOverlayLayer(
   function resize() {
     // Soft glows and small particles look the same at 1.5x as at 2x, and a
     // full-screen canvas at 2x is twice the memory on the phones that have least.
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+    // A living picture is the painting itself, so it is drawn sharper.
+    const ratio = Math.min(window.devicePixelRatio || 1, living ? 2 : 1.5);
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (w === 0 || h === 0) return false;
-    if (w !== width || h !== height) {
+    if (w !== width || h !== height || (living && canvas.width === 0)) {
       width = w;
       height = h;
       canvas.width = Math.round(w * ratio);
@@ -83,6 +90,7 @@ export function createOverlayLayer(
         { width: image.naturalWidth, height: image.naturalHeight },
         scene.focalPoint
       );
+      cover = transform;
     }
     ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
     return true;
@@ -166,6 +174,113 @@ export function createOverlayLayer(
       ctx!.ellipse(0, 0, size, size * 0.45, 0, 0, Math.PI * 2);
       ctx!.fill();
       ctx!.restore();
+    }
+  }
+
+  // -------------------------------------------------------------- petals
+  function petals(seconds: number, { count, wind, colours }: PetalsAmbience) {
+    const fall = height * 1.15;
+    const wide = width * 1.2;
+    for (let i = 0; i < count; i += 1) {
+      const near = 0.55 + hash(i * 7) * 0.9;
+      const y = ((hash(i * 5) * fall + seconds * height * 0.045 * near) % fall) - height * 0.07;
+      const sway = Math.sin(seconds * (0.5 + hash(i * 11) * 0.6) + i) * width * 0.045;
+      const x = (((hash(i) * wide + sway + seconds * width * 0.05 * wind * near) % wide) + wide) % wide - width * 0.1;
+      const turn = seconds * (0.5 + hash(i * 17)) * (i % 2 ? 1 : -1) + i;
+      const size = 5.5 * near;
+      ctx!.save();
+      ctx!.translate(x, y);
+      ctx!.rotate(turn);
+      ctx!.scale(1, 0.35 + 0.65 * Math.abs(Math.sin(turn * 0.8 + i)));
+      ctx!.globalAlpha = 0.7 + 0.25 * hash(i * 19);
+      ctx!.fillStyle = colours[i % colours.length];
+      // One petal: a rounded cup with a small notch, not an ellipse of confetti.
+      ctx!.beginPath();
+      ctx!.moveTo(0, size);
+      ctx!.bezierCurveTo(-size * 1.15, size * 0.35, -size * 0.85, -size * 0.95, -size * 0.12, -size * 0.8);
+      ctx!.lineTo(0, -size * 0.58);
+      ctx!.lineTo(size * 0.12, -size * 0.8);
+      ctx!.bezierCurveTo(size * 0.85, -size * 0.95, size * 1.15, size * 0.35, 0, size);
+      ctx!.fill();
+      ctx!.restore();
+    }
+  }
+
+  // --------------------------------------------------------------- motes
+  function motes(seconds: number, { count, at: centre, radius, colour, drift, size = 1 }: MotesAmbience) {
+    const [r, g, b] = colour;
+    ctx!.save();
+    ctx!.globalCompositeOperation = "lighter";
+    for (let i = 0; i < count; i += 1) {
+      const life = 5 + hash(i * 3) * 6;
+      const turn = seconds / life + hash(i * 13);
+      const age = turn % 1;
+      const seed = i * 31 + Math.floor(turn) * 7;
+      const angle = hash(seed) * Math.PI * 2;
+      const reach = Math.sqrt(hash(seed + 1));
+      const p = at({
+        x: centre.x + Math.cos(angle) * reach * radius.x + drift.x * (age - 0.5) + Math.sin(seconds * 0.8 + i) * 0.006,
+        y: centre.y + Math.sin(angle) * reach * radius.y + drift.y * (age - 0.5),
+      });
+      const alpha = Math.sin(age * Math.PI) * (0.35 + 0.5 * hash(i * 17)) * (0.75 + 0.25 * Math.sin(seconds * 2.3 + i * 2));
+      glowDot(p.x, p.y, (2.2 + hash(i * 7) * 3.4) * size, (a) => `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`, alpha);
+    }
+    ctx!.restore();
+  }
+
+  // -------------------------------------------------------------- glints
+  function glints(seconds: number, { count, at: centre, radius, colour = [255, 250, 232] }: GlintsAmbience) {
+    const [r, g, b] = colour;
+    const tint = (a: number) => `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+    ctx!.save();
+    ctx!.globalCompositeOperation = "lighter";
+    for (let i = 0; i < count; i += 1) {
+      const life = 1.6 + hash(i * 3) * 2.6;
+      const turn = seconds / life + hash(i * 13);
+      const seed = i * 37 + Math.floor(turn) * 11;
+      const angle = hash(seed) * Math.PI * 2;
+      const reach = Math.sqrt(hash(seed + 1));
+      const flash = Math.pow(Math.sin((turn % 1) * Math.PI), 6);
+      if (flash < 0.02) continue;
+      const p = at({ x: centre.x + Math.cos(angle) * reach * radius.x, y: centre.y + Math.sin(angle) * reach * radius.y });
+      const size = 3 + hash(seed + 2) * 4;
+      glowDot(p.x, p.y, size, tint, flash * 0.85);
+      ctx!.strokeStyle = tint(flash * 0.55);
+      ctx!.lineWidth = 0.8;
+      ctx!.beginPath();
+      ctx!.moveTo(p.x - size * 1.5, p.y);
+      ctx!.lineTo(p.x + size * 1.5, p.y);
+      ctx!.moveTo(p.x, p.y - size * 0.9);
+      ctx!.lineTo(p.x, p.y + size * 0.9);
+      ctx!.stroke();
+    }
+    ctx!.restore();
+  }
+
+  // ---------------------------------------------------------------- film
+  function film(seconds: number, amount: number) {
+    const shot = Math.floor(seconds * 16);
+    // The lamp: never brighter, only now and then a little less.
+    ctx!.fillStyle = `rgba(0, 0, 0, ${(amount * 0.13 * hash(shot)).toFixed(3)})`;
+    ctx!.fillRect(0, 0, width, height);
+    ctx!.lineWidth = 0.8;
+    for (let i = 0; i < 3; i += 1) {
+      // A scratch stays with the print for a second or so and wanders.
+      const run = Math.floor(seconds * 0.8 + i * 0.37);
+      if (hash(run * 5 + i * 71) > 0.55) continue;
+      const x = width * hash(run * 3 + i * 17) + (hash(shot + i) - 0.5) * 3;
+      ctx!.strokeStyle = `rgba(255, 244, 220, ${(amount * (0.1 + 0.16 * hash(shot * 3 + i))).toFixed(3)})`;
+      ctx!.beginPath();
+      ctx!.moveTo(x, 0);
+      ctx!.lineTo(x + 2, height);
+      ctx!.stroke();
+    }
+    ctx!.fillStyle = `rgba(255, 246, 226, ${(amount * 0.5).toFixed(3)})`;
+    for (let i = 0; i < 4; i += 1) {
+      if (hash(shot * 7 + i) > 0.4) continue;
+      ctx!.beginPath();
+      ctx!.ellipse(hash(shot + i * 3) * width, hash(shot * 2 + i * 5) * height, 0.8 + hash(shot + i) * 1.6, 0.8, hash(i + shot) * 3, 0, Math.PI * 2);
+      ctx!.fill();
     }
   }
 
@@ -600,6 +715,8 @@ export function createOverlayLayer(
   let fingerSince = 0;
   let lastNow = 0;
   const paint = (frame: GestureFrame, input?: GestureInput) => {
+    // Waiting its turn, a living picture has its one frame ready and costs nothing more.
+    if (living?.waiting(frame)) return;
     if (!input || !resize()) return;
     const now = frame.now;
     const elapsed = lastNow ? Math.min(100, now - lastNow) : 16;
@@ -619,12 +736,22 @@ export function createOverlayLayer(
       }
     }
 
-    if (ambience?.effect === "rain" && !frame.still) rain(frame.time, ambience.intensity, ambience.wind);
-    if (ambience?.effect === "returning-song" && !frame.still) returningSong(now, ambience.from, ambience.to, input);
-    if (ambience?.effect === "falling-leaves" && !frame.still) leaves(frame.time, ambience.count, ambience.sun);
-    if (ambience?.effect === "candle-glow") candleGlow(frame.time, ambience.at, ambience.radius);
-    if (ambience?.effect === "sky-flare") skyFlare(frame.time, frame.ms, frame.still, ambience);
-    if (ambience?.effect === "snow" && !frame.still) snow(frame.time, ambience.count, ambience.wind, ambience.light, null, 0, elapsed);
+    if (living) {
+      transform = living.view(cover, frame);
+      living.paint(ctx, width, height, transform, frame);
+    }
+    for (const effect of over) {
+      if (effect.effect === "rain" && !frame.still) rain(frame.time, effect.intensity, effect.wind);
+      if (effect.effect === "returning-song" && !frame.still) returningSong(now, effect.from, effect.to, input);
+      if (effect.effect === "falling-leaves" && !frame.still) leaves(frame.time, effect.count, effect.sun);
+      if (effect.effect === "candle-glow") candleGlow(frame.time, effect.at, effect.radius);
+      if (effect.effect === "sky-flare") skyFlare(frame.time, frame.ms, frame.still, effect);
+      if (effect.effect === "snow" && !frame.still) snow(frame.time, effect.count, effect.wind, effect.light, null, 0, elapsed);
+      if (effect.effect === "petals" && !frame.still) petals(frame.time, effect);
+      if (effect.effect === "motes" && !frame.still) motes(frame.time, effect);
+      if (effect.effect === "glints" && !frame.still) glints(frame.time, effect);
+      if (effect.effect === "film" && !frame.still) film(frame.time, effect.amount);
+    }
     // A morok is drawn into the picture by the WebGL layer; its snow falls here, over it.
     if (ambience?.effect === "morok" && ambience.snow && !frame.still) snow(frame.time, ambience.snow.count, ambience.snow.wind, ambience.snow.light, null, 0, elapsed);
     if (gesture?.kind === "attract") {
@@ -661,5 +788,11 @@ export function createOverlayLayer(
     }
   };
 
-  return { paint, dispose: () => ctx.clearRect(0, 0, canvas.width, canvas.height) };
+  return {
+    paint,
+    dispose: () => {
+      living?.dispose();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    },
+  };
 }

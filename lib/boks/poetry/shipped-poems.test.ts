@@ -1,3 +1,4 @@
+import { maxMotions } from "@/lib/boks/poetry/living";
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { backdropAt, textPresets, wordReachedAt, type PoemManifest } from "@/lib/boks/poetry/manifest";
@@ -153,6 +154,14 @@ describe.each(slugs)("the poem in public/poetry/%s", (slug) => {
         // A patch of air, not the whole picture.
         expect(ambience.radius, scene.id).toBeLessThanOrEqual(0.35);
         expect(ambience.strength ?? 1, scene.id).toBeLessThanOrEqual(1.5);
+      } else if (ambience?.effect === "living") {
+        expect(ambience.motions?.length ?? 0, scene.id).toBeLessThanOrEqual(maxMotions);
+        for (const motion of ambience.motions ?? []) inside(motion.at, scene.id);
+        // Keys in order, or the camera jumps.
+        for (const [at, key] of (ambience.camera ?? []).entries()) {
+          inside(key, scene.id);
+          if (at > 0) expect(key.atMs, scene.id).toBeGreaterThan(ambience.camera![at - 1].atMs);
+        }
       } else if (ambience?.effect === "emerge-shadow") {
         inside(ambience.shadow, scene.id);
         expect(ambience.radius.x * ambience.radius.y, scene.id).toBeLessThan(0.1);

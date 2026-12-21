@@ -5514,6 +5514,47 @@ body:has(.poem, .cinema) .reader-dock {
   }
 }
 
+/* ── On white paper (`paper` in the manifest) ───────────────────────────── */
+
+.poem.is-paper .poem__veil {
+  background: linear-gradient(
+    to bottom,
+    rgb(255 254 250 / 94%) 0%,
+    rgb(255 254 250 / 86%) 17%,
+    rgb(255 254 250 / 0%) 36%,
+    rgb(6 9 16 / 0%) 66%,
+    rgb(6 9 16 / 40%) 84%,
+    rgb(6 9 16 / 74%) 100%
+  );
+}
+
+.poem.is-paper .poem__word.is-active {
+  color: var(--poem-active);
+  text-shadow: 0 0 8px rgb(255 254 250 / 95%), 0 0 22px rgb(255 254 250 / 90%);
+}
+
+.poem.is-paper .poem__word.is-settled {
+  color: var(--poem-text);
+  opacity: 0.72;
+  text-shadow: 0 0 8px rgb(255 254 250 / 95%), 0 0 22px rgb(255 254 250 / 90%);
+}
+
+.poem.is-paper:not(.has-text-preview) .format-top,
+.poem.is-paper .poem__cover,
+.poem.is-paper .poem__cover :is(p, h1) {
+  color: var(--poem-text);
+  text-shadow: none;
+}
+
+/* Ink needs the paper under it: on a wide screen the title stays in the column. */
+@media (min-aspect-ratio: 3/4) {
+  .poem.is-paper .poem__cover {
+    left: calc((100vw - var(--poem-column)) / 2 + 24px);
+    right: auto;
+    width: calc(var(--poem-column) - 48px);
+  }
+}
+
 /* ── Controls ───────────────────────────────────────────────────────────── */
 
 .poem__close {

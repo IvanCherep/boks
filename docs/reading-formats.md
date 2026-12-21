@@ -590,6 +590,33 @@ dissolve (crossfade offset plus `transitionMs`). A warp gesture and a 2D
 ambience may share a scene - the scene then has two canvases (Hardy's leaves
 fall while the reader turns him round); two warps cannot, and the test says so.
 
+### A living picture
+
+`living` keeps one painting moving for as long as its scene lasts, so a voice
+that stays on a picture for fifteen seconds is not a slide. It is the only
+ambience that redraws the picture and also carries others: `with` takes any
+2D ambience, and they follow its camera.
+
+- `camera`: keys `{ atMs, x, y, zoom }`, `atMs` from the scene's `startMs`, eased
+  between keys, kept inside the painting. Give each key the moment its word is
+  said, 700 ms apart or more; over 2.5 the brushwork turns soft.
+- `motions`: up to eight soft ellipses (`at`, `radius`, `angle`), each a `kind`:
+  `sway` (`by`, `periodMs`, `wave`; `wave: 0` moves the patch whole - a boat, a
+  bird), `flow` (`by` per `flowMs`, endless - smoke, clouds, a stream), `ripple`,
+  `breathe`, `glow` (`amount`, `periodMs`) and `eyelid` (`keys` of `closed`).
+  `by` is in fractions of the picture: 0.002-0.006 reads as air, over 0.012 as jelly.
+- Over it: `petals` (`count`, `wind`, `colours`), `motes` (dust, sparks: `count`,
+  `at`, `radius`, `colour`, `drift`, `size`), `glints` (light on water or glass)
+  and `film` (`amount`, an old print).
+
+The whole poem shares one WebGL context (`components/boks/poetry/living-picture.ts`);
+the maths is in `lib/boks/poetry/living.ts`. Without WebGL or under reduced
+motion the still picture is the scene.
+
+A poem whose pictures are drawn on white paper sets `paper: true` in its
+manifest: ink words (`palette.text`, `palette.active`) on a paper wash, instead of
+a dark veil that turns a watercolour grey.
+
 All of them need **one** picture, not a before/after pair - the effect is a warp and a
 grade of the frame itself. A quick tap still plays and pauses; a press longer
 than 280 ms or a movement over 10 px is the gesture and does not. The `hint`

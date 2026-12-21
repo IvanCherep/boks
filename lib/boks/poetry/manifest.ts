@@ -130,6 +130,12 @@ export type PoemManifest = {
    */
   veil?: number;
   /**
+   * The pictures are drawn on white paper: ink on a paper wash instead of
+   * lamplight on a darkened sky, which over a watercolour only makes it grey.
+   * The words take `palette.text`, and `palette.active` while they are spoken.
+   */
+  paper?: boolean;
+  /**
    * How one picture gives way to the next. A plain dissolve when left out;
    * `cinematic` also lets the arriving picture settle from slightly closer
    * while the leaving one drifts on - scale and opacity only, both of which

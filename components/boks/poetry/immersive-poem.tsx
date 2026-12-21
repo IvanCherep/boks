@@ -1054,7 +1054,7 @@ export function ImmersivePoem({
   return (
     <div
       ref={stage}
-      className={`poem poem--${preset} ${reduced ? "is-still" : ""} ${chromeVisible || !playing ? "" : "is-quiet"} ${menuOpen ? "has-playback-menu" : ""} ${recording ? "is-recording" : ""} ${recordingHeld ? "is-held" : ""} ${!hasBegun ? "is-cover" : ""} ${textPreview ? "has-text-preview" : ""}`}
+      className={`poem poem--${preset} ${reduced ? "is-still" : ""} ${chromeVisible || !playing ? "" : "is-quiet"} ${menuOpen ? "has-playback-menu" : ""} ${recording ? "is-recording" : ""} ${recordingHeld ? "is-held" : ""} ${!hasBegun ? "is-cover" : ""} ${textPreview ? "has-text-preview" : ""} ${manifest.paper ? "is-paper" : ""}`}
       style={
         {
           "--poem-text": manifest.palette.text,
