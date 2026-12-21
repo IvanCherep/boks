@@ -208,3 +208,28 @@ the new token. Both routes refuse another origin. Signing out deletes it; a
 token GoTrue refuses clears it. Guests are not kept. Nothing is stored on the
 server and the token is never logged.
 
+
+## Internal age ratings
+
+`public.boks_age_ratings` stores the preliminary internal age-suitability
+assessment. RLS is enabled with no reader policies and browser roles have
+no table grants. A linked Series uses its bok's assessment; a standalone
+Series has a separate assessment. Each assessment records the source MD5,
+reason, review flag, and rubric version. A changed or missing assessment
+requires review before admission to Boks Kids.
+
+The initial rubric (`kids-internal-v1`) assigns the age by the strongest
+episode of the full text, considering context, detail, tone and consequences:
+
+- 0+: mild sadness, harmless conflict.
+- 6+: brief danger, conflict or loss without disturbing details.
+- 12+: grief, war, bullying, first love, non-graphic references to violence
+  or addiction, mild profanity.
+- 16+: severe distress, suicidal thoughts, violence, addiction, sexual
+  references or non-explicit intimacy, strong non-obscene profanity.
+- 18+: explicit sexual content, graphic cruelty, detailed self-harm methods,
+  encouragement of hazardous conduct, obscene profanity.
+
+When uncertain, prefer the older age and flag the result for review.
+Literary difficulty alone does not raise the age. The ratings are preliminary
+editorial assessments; public age labels require separate editorial review.
