@@ -21,8 +21,10 @@ a night sky, the author's portrait and his four works; the introduction and the
 premieres follow. It comes and goes by the clock, without a release
 (`components/boks/home/birthday.ts`), and steps aside if the shelf lacks one of
 the works. The four are not repeated lower on that page; the feed, the
-premieres page and the author's page are unchanged. After the day the code can go:
-`birthday*`, `app/home-birthday.css`, `public/home/vodennikov/`.
+premieres page and the author's page are unchanged. Its address to share, with
+its own picture, is `/s-dnem-rozhdenia-dmitry-vodennikov` (in Telegram through
+`go.tryboks.com`); outside the day it opens the author's page, so keep it, with
+`share.jpg`, when the rest goes. After the day the code can go: `birthday*`, `app/home-birthday.css`, `public/home/vodennikov/`.
 
 **Recording mode is for everyone (2026-12-21).** `?recording=1` on a bok's
 address opens its Series with no buttons over it, so an author or a reader can

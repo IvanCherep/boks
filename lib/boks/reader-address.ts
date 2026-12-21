@@ -21,6 +21,9 @@ export const feedPath = "/feed";
 /** The introduction to boks, for links in social networks (docs/onboarding.md). */
 export const startPath = "/start";
 
+/** Dmitry Vodennikov's birthday, for links in social networks: the home page on 22 December 2026 (`components/boks/home/birthday.ts`). */
+export const birthdayPath = "/s-dnem-rozhdenia-dmitry-vodennikov";
+
 export function isStartPath(pathname: string) {
   return pathname.replace(/\/+$/, "") === startPath;
 }
@@ -45,7 +48,7 @@ export function homeSurfacePath(surface: HomeSurface) {
  */
 export function homeSurfaceFromPath(pathname: string): HomeSurface | null {
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (path === "/" || path === startPath || /^\/series(\/[a-z0-9-]+)?$/.test(path)) return "home";
+  if (path === "/" || path === startPath || path === birthdayPath || /^\/series(\/[a-z0-9-]+)?$/.test(path)) return "home";
   if (path === "/search") return "search";
   if (path === "/premieres") return "premieres";
   if (path === "/authors") return "authors";

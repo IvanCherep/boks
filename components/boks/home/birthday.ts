@@ -23,7 +23,7 @@ export const birthdayWorks: readonly { storyId: string; coverFocus: string }[] =
   { storyId: "fe869366-784b-456b-96c4-c560f4ef3a1e", coverFocus: "50% 14%" }, // Бедный Данечка
 ];
 
-export function isBirthday(now: number) {
+export function isBirthday(now = Date.now()) {
   return now >= birthday.startsAt && now < birthday.endsAt;
 }
 

@@ -24,7 +24,7 @@ const art = "/home/vodennikov/";
 
 /** Whether the day is on: checked when it begins or ends, and when the reader comes back to the tab. */
 export function useBirthdayOn() {
-  const [on, setOn] = useState(() => isBirthday(Date.now()));
+  const [on, setOn] = useState(() => isBirthday());
   useEffect(() => {
     let timer = 0;
     const check = () => {

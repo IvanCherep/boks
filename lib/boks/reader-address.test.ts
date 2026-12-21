@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authorFromPath, authorPath, bokPath, feedPath, homeSurfaceFromPath, homeSurfacePath, isBokPath, isStartPath, startPath } from "@/lib/boks/reader-address";
+import { authorFromPath, authorPath, birthdayPath, bokPath, feedPath, homeSurfaceFromPath, homeSurfacePath, isBokPath, isStartPath, startPath } from "@/lib/boks/reader-address";
 
 describe("the reader's sections", () => {
   it("opens the home page at / and at the shelf's old addresses", () => {
@@ -11,6 +11,7 @@ describe("the reader's sections", () => {
 
   it("keeps the home page under the introduction at /start", () => {
     expect(homeSurfaceFromPath(startPath)).toBe("home");
+    expect(homeSurfaceFromPath(birthdayPath)).toBe("home");
     expect(homeSurfacePath("home")).toBe("/");
     expect(isStartPath("/start")).toBe(true);
     expect(isStartPath("/start/")).toBe(true);
