@@ -10,7 +10,7 @@
 
 /**
  * What `/b/<id>?…` may carry. `link` is a tracked link
- * (`tracked-links.ts`); `recording` is an admin's own link to film the piece
+ * (`tracked-links.ts`); `recording` opens the piece without its interface, to film it
  * (`recording-mode.ts`); `line` is one line a reader sent from it, which opens
  * as a letter from them (`get_line_link`); `s` says whose link it is
  * (`referral.ts`); `comments=1` opens the bok's comments (a notification letter's link).

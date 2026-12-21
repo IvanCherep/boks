@@ -504,9 +504,12 @@ export function CinemaMode({
   const total = progress.totalSeconds || totalSeconds;
   const audioStatus = loadError || progress.error ? "error" : phase === "playing" && track && !lineStarts ? "loading" : null;
 
+  /** Filming, and the voice is not running: the way out may stand on screen. */
+  const recordingHeld = recording && !(phase === "playing" && progress.speaking);
+
   return (
     <div
-      className={`cinema ${bare ? "cinema--bare" : ""} ${recording ? "is-recording" : ""}`}
+      className={`cinema ${bare ? "cinema--bare" : ""} ${recording ? "is-recording" : ""} ${recordingHeld ? "is-held" : ""} ${moment ? "has-moment" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={story.title}
@@ -519,7 +522,7 @@ export function CinemaMode({
       />
 
 
-      {(ended || moment) && <button type="button" className="cinema__close" onClick={close} aria-label={t("Back", "Назад")}><ArrowLeft /></button>}
+      {(recordingHeld || ended || moment) && <button type="button" className="cinema__close" onClick={close} aria-label={t("Back", "Назад")}><ArrowLeft /></button>}
 
       {phase === "cover" && recording && (
         <button type="button" className="cinema__peek" onClick={() => begin(0)} aria-label={words.listen} />
@@ -548,9 +551,14 @@ export function CinemaMode({
           <button
             type="button"
             className="cinema__peek"
-            onClick={() => setBare((hidden) => !hidden)}
-            aria-label={bare ? words.showWords : words.hideWords}
-            aria-pressed={bare}
+            onClick={() => {
+              // Nothing else on screen to press while filming: a tap is the play button.
+              if (!recording) setBare((hidden) => !hidden);
+              else if (progress.speaking) narrator.current?.pause();
+              else narrator.current?.resume();
+            }}
+            aria-label={recording ? (progress.speaking ? words.pause : words.listen) : bare ? words.showWords : words.hideWords}
+            aria-pressed={recording ? undefined : bare}
           />
 
           <div className={`cinema__stage ${bare ? "is-bare" : ""}`}>

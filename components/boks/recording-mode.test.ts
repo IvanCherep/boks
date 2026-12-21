@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { recordingRequested } from "@/components/boks/recording-mode";
 
 describe("recordingRequested", () => {
-  it("is on for the spellings an admin would type", () => {
+  it("is on for the spellings people type", () => {
     for (const search of ["?recording=1", "?recording=true", "?recording", "?bok=7&recording=TRUE"]) {
       expect(recordingRequested(search)).toBe(true);
     }

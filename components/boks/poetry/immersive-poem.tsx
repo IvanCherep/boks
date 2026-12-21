@@ -1003,6 +1003,8 @@ export function ImmersivePoem({
     return () => cancelAnimationFrame(raf);
   });
 
+  /** Filming, and the piece is not running: the way out may stand on screen. */
+  const recordingHeld = recording && !playing && status !== "loading";
   const interludeHint = interlude >= 0 ? manifest.interludes?.[interlude]?.hint : undefined;
   const gestureHint =
     status === "ended" || recording || replaying
@@ -1052,7 +1054,7 @@ export function ImmersivePoem({
   return (
     <div
       ref={stage}
-      className={`poem poem--${preset} ${reduced ? "is-still" : ""} ${chromeVisible || !playing ? "" : "is-quiet"} ${menuOpen ? "has-playback-menu" : ""} ${recording ? "is-recording" : ""} ${!hasBegun ? "is-cover" : ""} ${textPreview ? "has-text-preview" : ""}`}
+      className={`poem poem--${preset} ${reduced ? "is-still" : ""} ${chromeVisible || !playing ? "" : "is-quiet"} ${menuOpen ? "has-playback-menu" : ""} ${recording ? "is-recording" : ""} ${recordingHeld ? "is-held" : ""} ${!hasBegun ? "is-cover" : ""} ${textPreview ? "has-text-preview" : ""}`}
       style={
         {
           "--poem-text": manifest.palette.text,
@@ -1282,7 +1284,7 @@ export function ImmersivePoem({
         {manifest.title}. {manifest.author}. {manifest.lines.map((l) => l.tokens.map((t) => t.text).join(" ")).join(" ")}
       </p>
 
-      {status === "ended" && (!curtained || curtainDown) && <button type="button" className="poem__close" onClick={onClose} aria-label={t("Back", "Назад")}><ArrowLeft /></button>}
+      {(recordingHeld || status === "ended") && !textPreview && (!curtained || curtainDown) && <button type="button" className="poem__close" onClick={onClose} aria-label={t("Back", "Назад")}><ArrowLeft /></button>}
 
       {curtained && <FormatCurtain
         title={manifest.title} byline={manifest.author} ready={status !== "loading"} closed={status === "ended"}

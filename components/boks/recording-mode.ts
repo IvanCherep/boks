@@ -2,10 +2,10 @@
  * Recording mode: a format with no interface over it, for filming a piece.
  *
  * Asked for with `?recording=1` on any reader address (`/series`, `/b/<id>`,
- * `/?bok=<id>`). The flag only says what the admin would like drawn; whether it
- * applies is the reader's role, which comes from `get_boks_user_context` - a
- * reader who adds the flag gets the ordinary player. Nothing is unlocked by
- * it: the close button, the bar and the transport go, and their keys stay.
+ * `/?bok=<id>`), by anyone since 2026-12-21 (before, admins only), so an author
+ * or a reader can film a piece for their own page. Nothing is unlocked by it:
+ * the bar and the transport go, and their keys stay. A phone has no keys, so a
+ * tap plays and pauses, and Back stands on screen while the piece is held.
  */
 export const recordingParam = "recording";
 

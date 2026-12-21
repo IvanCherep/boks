@@ -733,10 +733,11 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
   /** The admin-only "listen and read" prototype. See `components/boks/cinema`. */
   const [cinemaOpen, setCinemaOpen] = useState(false);
   /**
-   * `?recording=1`, read once before the address bar is cleaned. Only the
-   * admin role turns it into anything - see `recording-mode.ts`.
+   * `?recording=1`, read once before the address bar is cleaned.
+   * Anyone may ask for it: it hides controls and unlocks nothing - see
+   * `recording-mode.ts`.
    */
-  const [recordingAsked] = useState(() =>
+  const [recording] = useState(() =>
     typeof window === "undefined" ? false : recordingRequested(window.location.search)
   );
   /** A format took the whole screen, so closing it owes the screen back. */
@@ -1686,8 +1687,6 @@ export function ReaderFeed({ initialView = "feed", seriesCollection = null, arri
    */
   const poemManifestUrl = currentStory ? poemManifestFor(currentStory.id) : null;
   const cinemaOffered = cinemaIsFinished || Boolean(poemManifestUrl) || isAdminReader;
-  /** The formats open without their interface, for filming. */
-  const recording = recordingAsked && isAdminReader;
   const currentSeriesPiece = seriesPieceFor(currentStory?.id);
   const currentPortrait = authorPortraitFor(currentStory?.authorHandle);
   const currentLength = clockLabel(currentSeriesPiece?.durationSeconds ?? 0);

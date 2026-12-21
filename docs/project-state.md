@@ -15,6 +15,11 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 
 ## Live, every study switched off
 
+**Recording mode is for everyone (2026-12-21).** `?recording=1` on a bok's
+address opens its Series with no buttons over it, so an author or a reader can
+film the screen; it was for admins only. A tap plays and pauses, and Back shows
+while the piece is paused or over. `docs/reading-formats.md`, "Recording mode".
+
 **The introduction has an address to share: `/start` (2026-12-19).** A link from
 a social network opens the tour from the first paint, over the home page, for
 anyone; closed, the address becomes `/`. In Telegram share

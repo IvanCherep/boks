@@ -842,14 +842,15 @@ piece the reader has not heard leads; it is called a premiere for 14 days.
 
 ### Recording mode, for filming a piece
 
-An admin adds `?recording=1` to any reader address - `/series?recording=1`,
+Anyone adds `?recording=1` to any reader address - `/series?recording=1`,
 `/b/<id>?recording=1` - and both formats open with no interface over them: no
 close button, no bar, no transport, no scene column, no "Continue" on a moment,
-no pointer. The picture, the words, the moments and the finale stay. A tap on
-the cinema cover starts from the beginning (never "continue from"); Space plays
+no pointer. Paused or over, the pointer and Back return (a phone has no
+Escape). The picture, the words, the moments and the finale stay. A tap on
+the cinema cover starts from the beginning (never "continue from"); a tap or Space plays
 and pauses, the arrows skip 15 seconds in cinema, Escape leaves. The flag is
-read once in `reader-feed.tsx` and only applies to `user_profiles.role =
-admin` - it hides controls and unlocks nothing (`components/boks/recording-mode.ts`).
+read once in `reader-feed.tsx`. Admins only until 2026-12-21, now for every
+reader and guest - it hides controls and unlocks nothing (`components/boks/recording-mode.ts`).
 
 `?recording=true` is equivalent. In immersive poems, text zones start at least
 16% down the frame in recording mode so the Reels header does not cover the
