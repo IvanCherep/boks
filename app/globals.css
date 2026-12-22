@@ -5528,6 +5528,15 @@ body:has(.poem, .cinema) .reader-dock {
   );
 }
 
+/* A word waits in the colour it will be lit in. It used to wait in the ink of
+   the text, so every word surfaced black and only then reddened: the colour
+   transition ran in full view, where on a dark picture cream to warm is never
+   seen. Now it arrives the way it does everywhere else - only the fade and the
+   lift are seen - and the ink comes after, as the word settles. */
+.poem.is-paper .poem__word {
+  color: var(--poem-active);
+}
+
 .poem.is-paper .poem__word.is-active {
   color: var(--poem-active);
   text-shadow: 0 0 8px rgb(255 254 250 / 95%), 0 0 22px rgb(255 254 250 / 90%);
