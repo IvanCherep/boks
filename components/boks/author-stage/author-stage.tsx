@@ -31,6 +31,19 @@ import type { Curtain } from "./curtain-gl";
  */
 const seen = new Set<string>();
 const drawn = new Set<string>();
+/** The cloth's module, asked for with the first render: by the effect it is on its way. */
+let clothModule: Promise<typeof import("./curtain-gl")> | null = null;
+const loadCloth = () =>
+  (clothModule ??= import("./curtain-gl").catch((error) => {
+    clothModule = null;
+    throw error;
+  }));
+/**
+ * How long the opening waits for the drawn cloth. Prepared, it opens smoothly;
+ * past this the CSS cloth opens instead and the drawn one takes over at rest,
+ * never in mid-motion, where its first frame cost half a second on a phone.
+ */
+const clothPatience = 900;
 const clip = (value: number) => Math.min(1, Math.max(0, value));
 const edgeSamples = [
   0, 0.16, 0.32, 0.42, 0.47, 0.5, 0.53, 0.57, 0.6, 0.63, 0.69, 0.81, 0.92, 1,
@@ -76,6 +89,7 @@ export function AuthorStage({
   const canvas = useRef<HTMLCanvasElement>(null);
   const ribbon = useRef<HTMLButtonElement>(null);
   const locked = !photo;
+  if (!locked && typeof window !== "undefined") loadCloth().catch(() => {});
 
   const instance = photo || "";
   // One controller for the life of the stage; React only renders the markup.
@@ -130,6 +144,11 @@ export function AuthorStage({
     let pull: Pull | null = null;
     let curtain: Curtain | null = null;
     let disposed = false;
+    // The drawn cloth is prepared; it has taken over from the CSS one.
+    let clothPrepared = false;
+    let clothDrawn = false;
+    let clothSettled = () => {};
+    const clothReady = new Promise<void>((resolve) => { clothSettled = resolve; });
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
 
     let rig = new Drape(width, height, opening);
@@ -140,7 +159,14 @@ export function AuthorStage({
       needsPaint = !inView;
       if (needsPaint) return;
       paint(node, opening, width, height, rig);
-      curtain?.render(rig, opening);
+      if (clothDrawn) curtain?.render(rig, opening);
+    };
+    /** Only at rest: the first draw is the dearest, the driver finishes the program for it. */
+    const takeOver = () => {
+      if (!clothPrepared || clothDrawn || animation || pull) return;
+      clothDrawn = true;
+      project();
+      requestAnimationFrame(clothSettled);
     };
     const draw = (open: number, instant = false, now = performance.now()) => {
       const dt = Math.max(0, now - lastDraw) / 1000;
@@ -188,6 +214,7 @@ export function AuthorStage({
       if (deferWhileScrolling(settle)) return;
       draw(opening);
       animation = rig.moving ? requestAnimationFrame(settle) : 0;
+      takeOver();
     };
 
     const ease = (
@@ -200,7 +227,11 @@ export function AuthorStage({
       target = to;
       band?.setAttribute("aria-pressed", String(target === 1));
       const from = opening;
-      if (!inView || !duration || motion.matches) return draw(to, true);
+      if (!inView || !duration || motion.matches) {
+        draw(to, true);
+        takeOver();
+        return;
+      }
       if (Math.abs(from - to) < 0.001) {
         draw(to);
         settle();
@@ -455,9 +486,14 @@ export function AuthorStage({
           if (!interrupted) ease(1, duration(), true, 0.56);
         }, 90);
       };
-      if (!portrait || portrait.complete) begin();
-      else portrait.decode().then(begin, begin);
-      fallback = window.setTimeout(begin, 300);
+      const shown = !portrait || portrait.complete
+        ? Promise.resolve()
+        : Promise.race([
+            portrait.decode().catch(() => {}),
+            new Promise<void>((resolve) => window.setTimeout(resolve, 300)),
+          ]);
+      void Promise.all([shown, clothReady]).then(begin);
+      fallback = window.setTimeout(begin, clothPatience);
     }
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     // A return to a work can put the stage entirely above the viewport.
@@ -482,13 +518,19 @@ export function AuthorStage({
       if (needsPaint) project();
       if (loading || curtain) return;
       loading = true;
-      import("./curtain-gl")
+      loadCloth()
         .then(({ createCurtain }) => {
           if (disposed || !inView) return;
-          curtain = createCurtain(cloth);
-          project();
+          const made = createCurtain(cloth);
+          if (!made) return clothSettled();
+          curtain = made;
+          void made.ready.then(() => {
+            if (disposed) return;
+            clothPrepared = true;
+            takeOver();
+          });
         })
-        .catch(() => { /* Keep the CSS cloth. */ })
+        .catch(() => clothSettled() /* Keep the CSS cloth. */)
         .finally(() => { loading = false; });
     }, { threshold: 0.001 });
     visibility.observe(node);

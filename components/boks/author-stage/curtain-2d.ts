@@ -12,6 +12,8 @@ export function softwareCurtain(
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   const photo = new Image();
+  let settled = () => {};
+  const ready = new Promise<void>((resolve) => { settled = resolve; });
   let last: Drape | undefined;
   let opening = 0;
   const render = (s: Drape, open: number) => {
@@ -99,11 +101,15 @@ export function softwareCurtain(
   };
   photo.onload = () => {
     if (last) render(last, opening);
+    settled();
   };
+  photo.onerror = () => settled();
   photo.src = src;
   return {
     render,
+    ready,
     destroy() {
+      settled();
       last = undefined;
       photo.onload = null;
     },

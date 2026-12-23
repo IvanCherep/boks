@@ -3,6 +3,14 @@
 // This is an estimate of fold relief, not a scan. Softening before taking
 // the gradient keeps individual threads out of the cast shadow.
 export function reliefPixels(rgba: Uint8ClampedArray, w: number, h: number) {
+  const work = reliefSteps(rgba, w, h);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+/** The same work in slices, so a phone can answer a touch or draw a frame between them. */
+function* reliefSteps(rgba: Uint8ClampedArray, w: number, h: number): Generator<void, Uint8Array, void> {
   const n = w * h,
     ridge = new Float32Array(n),
     tmp = new Float32Array(n);
@@ -32,12 +40,15 @@ export function reliefPixels(rgba: Uint8ClampedArray, w: number, h: number) {
     }
   }
   for (let i = 0; i < 3; i++) {
+    yield;
     blur(ridge, tmp, 1, w, h, w);
+    yield;
     blur(tmp, ridge, w, h, w, 1);
   }
   // G and B carry the two signed derivatives per unit of material UV.
   const packed = new Uint8ClampedArray(4 * n);
-  for (let y = 0; y < h; y++)
+  for (let y = 0; y < h; y++) {
+    if (y % 128 === 0) yield;
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const dx = ridge[i + Number(x < w - 1)] - ridge[i - Number(x > 0)];
@@ -47,10 +58,13 @@ export function reliefPixels(rgba: Uint8ClampedArray, w: number, h: number) {
       packed[i * 4 + 2] = 128 + dy * h;
       packed[i * 4 + 3] = 255;
     }
+  }
   return new Uint8Array(packed.buffer);
 }
 let cache: { w: number; h: number; bytes: Uint8Array; src: string } | undefined;
-export function velvetRelief(image: HTMLImageElement) {
+/** Lets the browser draw and answer before the next slice. */
+export const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+export async function velvetRelief(image: HTMLImageElement) {
   if (cache && cache.src === image.src) return cache;
   const w = 768,
     h = 512;
@@ -59,7 +73,13 @@ export function velvetRelief(image: HTMLImageElement) {
   buffer.height = h;
   const ctx = buffer.getContext("2d")!;
   ctx.drawImage(image, 0, 0, w, h);
-  const bytes = reliefPixels(ctx.getImageData(0, 0, w, h).data, w, h);
+  const work = reliefSteps(ctx.getImageData(0, 0, w, h).data, w, h);
+  let step = work.next();
+  while (!step.done) {
+    await breathe();
+    step = work.next();
+  }
+  const bytes = step.value;
   cache = { w, h, bytes, src: image.src };
   return cache;
 }

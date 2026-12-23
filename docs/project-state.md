@@ -29,6 +29,12 @@ length, or as a list. Share opens a dialog with the link's real preview and
 three cards for a story or a post (`docs/story-kit.md`). The curtain around a
 Series is the earlier cloth, kept apart: `components/boks/series-curtain/`,
 `app/series-curtain.css`.
+The opening waits (up to 0.9 s) for the WebGL cloth to be prepared, and the drawn
+cloth takes over from the CSS one only at rest: compiled in mid-motion, it froze
+the opening for up to half a second on a phone. A phone that falls behind draws
+the moving cloth with fewer pixels (`author-stage/pace.ts`). A page in Russian
+takes digits and punctuation from `app/author-marks.woff2` (20 KB), not from the
+whole Latin file (120 KB).
 
 **Dmitry Vodennikov's birthday on the home page (22 December 2026, one day).**
 From 00:00 to 24:00 by Moscow time, for every reader, the home page opens with

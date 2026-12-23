@@ -25,8 +25,12 @@ import { coverSrcSet } from "@/lib/boks/cover-variant";
 import { linkOnlyCover } from "@/lib/boks/link-only";
 import { plural } from "@/lib/i18n/messages";
 
-/** A cover in the gallery: two columns on a phone, three from 680 px, four from 950 (app/author-page.css). */
-const coverSizes = "(min-width: 950px) 24vw, (min-width: 680px) 32vw, 48vw";
+/**
+ * A cover in the gallery: two columns on a phone, three from 680 px, four from
+ * 950 (app/author-page.css). A phone up to 480 px is told 180 px, not its 48vw:
+ * the 540 px copy is all a 3x screen needs there, and half the full cover's weight.
+ */
+const coverSizes = "(min-width: 950px) 24vw, (min-width: 680px) 32vw, (min-width: 480px) 48vw, 180px";
 /** The same cover in the list. */
 const listSizes = "(min-width: 780px) 7.2vw, 56px";
 

@@ -1,4 +1,5 @@
-import { velvetRelief } from "./velvet-light";
+import { breathe, velvetRelief } from "./velvet-light";
+import { Pace } from "./pace";
 import { ribbonPose } from "./tieback";
 import { authorTie, velvetBounds } from "./curtain-shape";
 import { softwareCurtain } from "./curtain-2d";
@@ -168,8 +169,7 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
   const s = gl.createShader(type)!;
   gl.shaderSource(s, source);
   gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
-    throw new Error(gl.getShaderInfoLog(s) || "Shader compilation");
+  // The result is read once, after linking: asking here would wait for the driver.
   return s;
 }
 const floats = 11;
@@ -204,19 +204,35 @@ function refine(p: Float32Array, dense: Float32Array) {
   }
   dense.set(p.subarray(H * step), rows * step);
 }
-function makeScene(gl: WebGLRenderingContext, velvet: HTMLImageElement) {
+/**
+ * Everything slow happens here, off the frame: the driver compiles while the
+ * page goes on (0.3 s on a phone, in the middle of the opening, before
+ * 2026-12-23), and the relief is worked out in slices.
+ */
+async function makeScene(gl: WebGLRenderingContext, velvet: HTMLImageElement, live: () => boolean) {
   const program = gl.createProgram()!;
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  const shaders: WebGLShader[] = [];
   for (const [type, source] of [
     [gl.VERTEX_SHADER, vertexSource],
     [gl.FRAGMENT_SHADER, fragmentSource],
   ] as const) {
     const s = compile(gl, type, source);
     gl.attachShader(program, s);
-    gl.deleteShader(s);
+    shaders.push(s);
   }
   gl.linkProgram(program);
+  const map = await velvetRelief(velvet);
+  while (parallel && live() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR))
+    await new Promise((resolve) => setTimeout(resolve, 8));
+  if (!live()) return null;
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-    throw new Error(gl.getProgramInfoLog(program) || "Program link");
+    throw new Error(
+      gl.getProgramInfoLog(program) || shaders.map((s) => gl.getShaderInfoLog(s)).join("") || "Program link",
+    );
+  for (const s of shaders) gl.deleteShader(s);
+  await breathe();
+  if (!live()) return null;
   gl.useProgram(program);
   const indices = [];
   for (let j = 0; j < rows; j++)
@@ -259,7 +275,6 @@ function makeScene(gl: WebGLRenderingContext, velvet: HTMLImageElement) {
   }
   sampler(0, "cloth");
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, velvet);
-  const map = velvetRelief(velvet);
   const reliefTex = sampler(1, "relief");
   gl.texImage2D(
     gl.TEXTURE_2D,
@@ -384,7 +399,10 @@ function makeScene(gl: WebGLRenderingContext, velvet: HTMLImageElement) {
 export type Curtain = {
   render: (s: Drape, opening: number) => void;
   destroy: () => void;
+  /** The cloth can be drawn, or never will be (then `render` does nothing). Draws nothing itself. */
+  ready: Promise<void>;
 };
+const pace = new Pace();
 export function createCurtain(canvas: HTMLCanvasElement): Curtain | null {
   const gl = canvas.getContext("webgl", {
     alpha: true,
@@ -398,8 +416,9 @@ export function createCurtain(canvas: HTMLCanvasElement): Curtain | null {
     failIfMajorPerformanceCaveat: true,
   });
   if (!gl) return softwareCurtain(canvas, velvetUrl);
-  let draw: ReturnType<typeof makeScene>,
+  let draw: NonNullable<Awaited<ReturnType<typeof makeScene>>>,
     ready = false,
+    attempt = 0,
     disposed = false;
   let rig: Drape,
     opening = 1;
@@ -410,7 +429,8 @@ export function createCurtain(canvas: HTMLCanvasElement): Curtain | null {
     const { width, height } = s;
     // During a pull, trade oversampling for response time. The still frame
     // is resolved at display density as soon as the last folds settle.
-    const budget = s.moving ? 2150000 : 4800000;
+    // A phone that cannot keep up draws the moving cloth with fewer pixels.
+    const budget = pace.budget(s.moving, performance.now());
     const ratio = Math.min(
       devicePixelRatio || 1,
       2.25,
@@ -427,32 +447,47 @@ export function createCurtain(canvas: HTMLCanvasElement): Curtain | null {
     if (!canvas.hasAttribute("data-rendered")) canvas.setAttribute("data-rendered", "");
   }
   const velvet = new Image();
-  const load = () => {
+  let settled = () => {};
+  const first = new Promise<void>((resolve) => { settled = resolve; });
+  const load = async () => {
     if (disposed) return;
+    const turn = ++attempt;
+    const live = () => !disposed && turn === attempt && !gl.isContextLost();
     try {
-      draw = makeScene(gl, velvet);
+      await velvet.decode().catch(() => {});
+      if (!live()) return;
+      const scene = await makeScene(gl, velvet, live);
+      if (!scene || !live()) return;
+      draw = scene;
     } catch (err) {
       // Keep the CSS silhouette and working ribbon if the driver rejects
       // a shader or the host forbids texture access.
       console.warn("Curtain lighting unavailable", err);
+      settled();
       return;
     }
     ready = true;
+    settled();
+    // After a lost context: the last pose again.
     if (rig) render(rig, opening);
   };
   const lost = (e: Event) => {
     e.preventDefault();
     ready = false;
+    attempt++;
     canvas.removeAttribute("data-rendered");
   };
   canvas.addEventListener("webglcontextlost", lost);
   canvas.addEventListener("webglcontextrestored", load);
   velvet.onload = load;
+  velvet.onerror = () => settled();
   velvet.src = velvetUrl;
   return {
     render,
+    ready: first,
     destroy() {
       disposed = true;
+      settled();
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", load);
       gl.getExtension("WEBGL_lose_context")?.loseContext();

@@ -2,9 +2,20 @@
    the stage with the curtain, the name and the actions; the gallery of boks as
    3:5 covers or a list; the Share dialog. The sizes, ratios and light come from the
    designers' kit. The curtain around a Series is another cloth: app/series-curtain.css. */
+/* Spaces, digits and punctuation of Source Serif 4 on their own, for a page in Russian: the whole Latin file (120 KB) came for a full stop and a count.
+   Latin letters still bring it. Same outlines and axes;
+   made with pyftsubset from source-serif-4-latin-standard-normal.woff2. */
+@font-face{
+  font-family:"Boks Author Marks";font-style:normal;font-display:swap;font-weight:200 900;
+  src:url(./author-marks.woff2) format("woff2-variations");
+  unicode-range:U+0020-0022,U+0026-0029,U+002C-003B,U+003F,U+00A0,U+00AB,U+00BB,U+2011-2014,U+2019,U+201C-201E,U+2026
+}
+/* In English the letters bring the whole file anyway, and keep their kerning with the marks. */
+:root{--ap-marks:"Source Serif 4 Variable"}
+:root:lang(ru){--ap-marks:"Boks Author Marks"}
 .ap{
   --ap-ink:#192523;--ap-paper:#fcf0dd;--ap-ground:#120e0e;--ap-red:#de593b;
-  --ap-serif:"Source Serif 4 Variable","Source Serif 4",Georgia,serif;
+  --ap-serif:var(--ap-marks),"Source Serif 4 Variable","Source Serif 4",Georgia,serif;
   --ap-sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   --ap-safe:env(safe-area-inset-bottom,0px);
   --ap-gutter:clamp(20px,5.9vw,48px);
@@ -35,7 +46,7 @@
   --type:#fcf0dd;
   --subtle:#c9bbad;
   --rule:#fff1dc26;
-  --display:"Source Serif 4 Variable",Georgia,serif;
+  --display:var(--ap-marks),"Source Serif 4 Variable",Georgia,serif;
   --gutter:clamp(16px,4.15vw,78px);
   color:var(--type);
   background:linear-gradient(#150f0e,transparent 190px),var(--ground);
@@ -176,7 +187,7 @@
 html:has(.ap-sheet[open]),.au-viewer:has(.ap-sheet[open]){overflow:hidden}
 .ap .ap-sheet{
   color-scheme:dark;--cream:#fcf0dd;--soft:#cbbeb1;--stroke:#ffefdb29;--surface:#ffffff0d;
-  --display:"Source Serif 4 Variable", Georgia,serif;
+  --display:var(--ap-marks),"Source Serif 4 Variable",Georgia,serif;
   position:fixed;inset:0;margin:auto;padding:0;
   width:min(812px,calc(100vw - 40px));max-width:none;
   max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;
@@ -351,7 +362,7 @@ html:has(.ap-sheet[open]),.au-viewer:has(.ap-sheet[open]){overflow:hidden}
 
 /* Author portrait and curtain, shared with the cabinet preview. */
 .ap-hero {
-  --ink:#282421; --red:#ef4b31; --serif:"Source Serif 4 Variable",Georgia,serif;
+  --ink:#282421; --red:#ef4b31; --serif:var(--ap-marks),"Source Serif 4 Variable",Georgia,serif;
   font:500 16px/1.4 var(--ap-sans);
   text-align:left;
 }
