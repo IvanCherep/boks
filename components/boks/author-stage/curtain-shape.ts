@@ -1,76 +1,77 @@
-/**
- * The author stage's curtain geometry (design: boks-author-stage handoff,
- * 2026-11-10), in CSS pixels: where the cloth's edge runs for an opening from
- * 0 (closed) to 1 (open). Shared by the WebGL cloth (`curtain-gl.ts`), the CSS
- * fallback, the ribbon and the drag area, so all of them agree. Small and
- * loaded at once; the WebGL part loads after first paint.
- */
-export const CURTAIN_TIE_Y = 0.56;
+import { waist, tapeHeight, narrow } from "./tieback";
 
-
-export const clamp = (value: number) => Math.max(0, Math.min(1, value));
-export const BEND_RADIUS = 0.085;
-const TUCK_START = 0.86;
-const TUCKED_SHOULDER = 0.23;
-const lerp = (from: number, to: number, phase: number) => from + (to - from) * phase;
-
-export function narrowStage(width: number, height: number) {
-  const ratio = clamp((1.45 - width / Math.max(1, height)) / 0.65);
-  return ratio * ratio * (3 - 2 * ratio);
+export const clamp = (v: number) => Math.max(0, Math.min(1, v));
+// Leave small landscapes and the narrow portrait composition intact.
+export function wideStage(w: number, h: number) {
+  return w >= 840 && h >= 500 && (w > h || (w >= 920 && w / h >= 0.86));
 }
 
-export function usesCompactCurtain(width: number) {
-  return width <= 700;
+export function authorTie(w: number, h: number, open = 1) {
+  if (wideStage(w, h)) {
+    // In pixels a straight line up to its limit, so the CSS places the name by the
+    // same rule before any script runs (--under-tie in app/author-page.css).
+    const y = Math.min(0.56, (250 + (h - 500) * 0.6692) / h);
+    return y + (1 - open) * 0.004;
+  }
+  const wide = Math.min(0.51, 0.394 + (h - 320) * 0.00049);
+  const small = Math.min(0.468, 0.35 + (h - 320) * 0.00052);
+  return wide + (small - wide) * narrow(w, h) + (1 - open) * 0.004;
 }
 
-function curtainBend(unit: number) {
-  return (Math.hypot(unit, BEND_RADIUS) - BEND_RADIUS) / (Math.hypot(1, BEND_RADIUS) - BEND_RADIUS);
+// Unloaded silhouette. The binding leads, with the runners initially at
+// rest. On a portrait screen most of the gathered fabric parks offstage.
+export function authorShape(open: number, w: number, h: number) {
+  const a = clamp(open),
+    phone = narrow(w, h);
+  const lift = a * (1 + 0.23 * (1 - a)),
+    slack = a * (1 - a) * 4;
+  const desktop = wideStage(w, h);
+  const crown = Math.min(desktop ? 0.112 : 0.187, (0.345 * h) / w);
+  const tail = Math.min(
+    desktop ? 0.069 : 0.041,
+    ((desktop ? 0.125 : 0.085) * h) / w,
+  );
+  return {
+    edge: w * 1.01 * (1 - a) + waist(w, h) * a,
+    upperFlare:
+      w *
+      (lift * (crown + (0.065 - crown) * phone) +
+        slack * (0.049 - 0.014 * phone)),
+    lowerFlare: w * (lift * (tail + (0.018 - tail) * phone) + slack * 0.051),
+  };
+}
+export function curtainEdgeAt(
+  a: number,
+  w: number,
+  h: number,
+  y: number,
+  shape = authorShape(a, w, h),
+) {
+  const tie = authorTie(w, h, a);
+  const dy = clamp(y) - tie;
+  const cuff = (tapeHeight(w, h) * 0.45) / h;
+  const span = dy > 0 ? 1 - tie : tie;
+  const t = clamp((Math.abs(dy) - cuff) / (span - cuff));
+  const upper = t * (1.04 + t * (0.37 - 0.41 * t));
+  const skirt = 0.61 * t + 0.39 * (1 - (1 - t) ** 3);
+  // A small compressed neck and a soft outward turn immediately above
+  // and below the ribbon. Leave the endpoints at the rail and hem fixed.
+  const roll = (1 - Math.exp(-t * 11)) * (1 - t) ** 1.58;
+  return (
+    shape.edge +
+    (dy < 0 ? shape.upperFlare * upper : shape.lowerFlare * skirt) +
+    a * (1 + 0.85 * (1 - a)) * Math.min(h * 0.041, w * 0.034) * roll
+  );
 }
 
-function compactLogoFlare(width: number, height: number, waist: number) {
-  // The compact CSS mark is 62px wide. Fit the shoulder behind its lower
-  // right corner with room for the stage gutter and a phone's top safe area.
-  const gutter = Math.max(18, width * .048);
-  const inkRight = gutter + 62 + 7;
-  const inkBottom = width > height ? 70 : Math.min(92, Math.max(76, height * .11));
-  const unit = 1 - Math.min(.8, inkBottom / Math.max(1, height * CURTAIN_TIE_Y));
-  return (inkRight - waist) / curtainBend(unit);
+// One crop for first paint, the software renderer and WebGL. Coordinates
+// are in units of the velvet plate, before deformation by the hanging mesh.
+export function velvetBounds(w: number, h: number) {
+  const crop = clamp((w / h - 0.58) / 0.62);
+  const span = 0.46 + 0.288 * crop * crop * (3 - 2 * crop);
+  return { left: 0.835 - span, span, top: 0.058, drop: 0.856 };
 }
 
-// Coordinates in CSS pixels. The spreads describe the shoulders at the top
-// and bottom, with the puck following the edge at the waist.
-export function curtainShape(open: number, width: number, height: number) {
-  const reveal = clamp(open);
-  const mobile = narrowStage(width, height);
-  const compact = usesCompactCurtain(width);
-  const minimum = Math.min(108, 72 + width * .025, width * .24);
-  const standardEdge = Math.max(minimum, width * lerp(.134, .115, mobile));
-  const tuckedEdge = Math.max(28, Math.min(43, width * .03));
-  const edge = lerp(width * 1.02, compact ? tuckedEdge : standardEdge, reveal);
-  const shoulder = width * lerp(221 / 1920, .151, mobile);
-  // Keep the puck tied to pointer travel while the cloth catches up near the wall.
-  const tuck = compact ? clamp((reveal - TUCK_START) / (1 - TUCK_START)) : 0;
-  const easeTuck = tuck * tuck * tuck * (tuck * (tuck * 6 - 15) + 10);
-  const gather = reveal * (1 + .24 * (1 - reveal));
-  const logoFlare = compact ? compactLogoFlare(width, height, tuckedEdge) : shoulder;
-  const upperFlare = lerp(Math.max(shoulder, logoFlare), logoFlare, easeTuck) * gather;
-  const lowerShoulder = shoulder * (162 / 221);
-  const gatheredHem = Math.max(22, lowerShoulder * TUCKED_SHOULDER);
-  const lowerFlare = lerp(lowerShoulder, gatheredHem, easeTuck) * gather;
-  return { edge, upperFlare, lowerFlare };
+export function beyondWing(w: number, h: number, open: number) {
+  return w * (0.035 + (0.125 + 0.108 * narrow(w, h)) * open);
 }
-
-export function curtainEdge(open: number, width: number, height: number) {
-  return curtainShape(open, width, height).edge;
-}
-
-export function curtainEdgeAt(open: number, width: number, height: number, normalizedY: number) {
-  const reveal = clamp(open);
-  const { edge, upperFlare, lowerFlare } = curtainShape(reveal, width, height);
-  const dy = clamp(normalizedY) - CURTAIN_TIE_Y;
-  const unit = dy / (dy > 0 ? 1 - CURTAIN_TIE_Y : CURTAIN_TIE_Y);
-  const bend = curtainBend(unit);
-  const closure = .24 * (1 - reveal);
-  return edge + (dy > 0 ? lowerFlare : upperFlare) * bend * (1 + closure * bend) / (1 + closure);
-}
-

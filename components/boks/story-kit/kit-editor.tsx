@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMessages } from "@/components/boks/ui-language";
 import { authorShareLabel, authorShareLabelPrefix } from "@/lib/boks/share-link";
-import { defineMessages, plural } from "@/lib/i18n/messages";
-import { renderKitCard, type KitCard, type KitFormat } from "./kit-render";
+import { defineMessages } from "@/lib/i18n/messages";
+import { renderKitCard, type KitCard, type KitFormat, type PageWork } from "./kit-render";
 import { defaultQuote, kitFileName, kitLanguage, manifestFrames, manifestLines, quotedLines, textLines, toggleQuoteLine, type KitFrame, type KitManifest } from "./kit-content";
 
 /**
@@ -34,11 +34,8 @@ export type KitSubject =
       photo: string | null;
       /** Where the photo's face sits (CSS object-position), for the full-bleed portrait. */
       photoFocus?: string;
-      covers: string[];
-      works: number;
-      series: number;
-      /** The works in the page's order, for the contents card. */
-      items?: { title: string; cover: string | null; series: boolean }[];
+      /** The works in the page's order: the cards show the first three. */
+      items: PageWork[];
     };
 
 export type KitStyle = "poster" | "frame" | "lines" | "portrait" | "author" | "shelf";
@@ -48,7 +45,7 @@ export const kitWords = defineMessages(
     format: "Format",
     story: "Story 9:16",
     post: "Post 4:5",
-    styles: { poster: "Poster", frame: "Frame", lines: "Lines", portrait: "Portrait", author: "Page", shelf: "Contents" } as Record<KitStyle, string>,
+    styles: { poster: "Poster", frame: "Frame", lines: "Lines", portrait: "Portrait", author: "Covers", shelf: "Collection" } as Record<KitStyle, string>,
     frames: "Choose a frame",
     linesPick: "Choose up to 8 lines",
     full: "The card is full: take a line off first.",
@@ -60,7 +57,7 @@ export const kitWords = defineMessages(
       format: "Формат",
       story: "Сторис 9:16",
       post: "Пост 4:5",
-      styles: { poster: "Афиша", frame: "Кадр", lines: "Строки", portrait: "Портрет", author: "Страница", shelf: "Оглавление" },
+      styles: { poster: "Афиша", frame: "Кадр", lines: "Строки", portrait: "Портрет", author: "Обложки", shelf: "Подборка" },
       frames: "Выберите кадр",
       linesPick: "Выберите до 8 строк",
       full: "Карточка заполнена: сначала уберите строку.",
@@ -72,8 +69,8 @@ export const kitWords = defineMessages(
 
 /** The card's own small words, in the language of the work, not of the phone. */
 const cardWords = {
-  ru: { read: "Читайте на boks", watch: "Смотрите и слушайте на boks", page: "Мои тексты на boks", series: "boks series", texts: { one: "# текст", few: "# текста", many: "# текстов", other: "# текста" }, seriesCount: "# Series", kindSeries: "Series · текст и голос", kindText: "Текст", more: "и ещё #" },
-  en: { read: "Read on boks", watch: "Watch and listen on boks", page: "My writing on boks", series: "boks series", texts: { one: "# text", other: "# texts" }, seriesCount: "# Series", kindSeries: "Series · text and voice", kindText: "Text", more: "and # more" },
+  ru: { read: "Читайте на boks", watch: "Смотрите и слушайте на boks", series: "boks series" },
+  en: { read: "Read on boks", watch: "Watch and listen on boks", series: "boks series" },
 } as const;
 
 async function loadManifest(url: string): Promise<KitManifest | null> {
@@ -98,14 +95,15 @@ export function useKitCard(subject: KitSubject, handle: string, initialFormat: K
   const cardLanguage = kitLanguage(subject.kind === "work" ? `${subject.title} ${subject.byline ?? ""}` : subject.name);
   const cw = cardWords[cardLanguage];
   const [format, setFormat] = useState<KitFormat>(initialFormat);
-  const pageStyles: KitStyle[] = subject.kind === "page" ? [...(subject.photo ? (["portrait"] as const) : []), "author", ...((subject.items?.length ?? 0) >= 2 ? (["shelf"] as const) : [])] : [];
+  const pageStyles: KitStyle[] = subject.kind === "page" ? [...(subject.photo ? (["portrait"] as const) : []), "author", ...(subject.items.length >= 2 ? (["shelf"] as const) : [])] : [];
   const [chosenStyle, setStyle] = useState<KitStyle>(subject.kind === "page" ? pageStyles[0] : "poster");
   // A page's choices follow what has loaded (a photo, the works): a style that is gone falls back to the first.
   const style: KitStyle = subject.kind === "page" && !pageStyles.includes(chosenStyle) ? pageStyles[0] : chosenStyle;
   const [manifest, setManifest] = useState<KitManifest | null>(null);
   const [frameIndex, setFrameIndex] = useState(0);
   const [chosen, setChosen] = useState<number[] | null>(null);
-  const [picture, setPicture] = useState<{ url: string; blob: Blob } | null>(null);
+  const [picture, setPicture] = useState<{ url: string; blob: Blob; format: KitFormat } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [drawing, setDrawing] = useState(true);
   const [failed, setFailed] = useState(false);
   const urlRef = useRef<string | null>(null);
@@ -127,15 +125,13 @@ export function useKitCard(subject: KitSubject, handle: string, initialFormat: K
   const styles: KitStyle[] = subject.kind === "page" ? pageStyles : ["poster", ...(frames.length ? (["frame"] as const) : []), ...(lines.length ? (["lines"] as const) : [])];
 
   const link = printedLink(handle);
-  const card: KitCard = (() => {
+  const cardFor = (style: KitStyle, format: KitFormat): KitCard => {
     if (subject.kind === "page") {
-      const note = [subject.works ? plural(cardLanguage, subject.works, cw.texts).replace("#", String(subject.works)) : "", subject.series ? cw.seriesCount.replace("#", String(subject.series)) : ""].filter(Boolean).join(" · ");
-      if (style === "portrait" && subject.photo) return { format, link, invite: cw.page, style: "portrait", photo: subject.photo, focus: subject.photoFocus, name: subject.name, covers: subject.covers, note: note || null };
-      if (style === "shelf" && subject.items?.length) {
-        const items = subject.items.map((item) => ({ title: item.title, cover: item.cover, kind: item.series ? cw.kindSeries : cw.kindText }));
-        return { format, link, invite: cw.page, style: "shelf", photo: subject.photo, name: subject.name, note: note || null, items: items.slice(0, 8), total: subject.works, more: cw.more };
-      }
-      return { format, link, invite: cw.page, style: "author", photo: subject.photo, name: subject.name, covers: subject.covers, note: note || null };
+      const { name, photo, photoFocus: focus } = subject;
+      const items = subject.items.slice(0, 3);
+      if (style === "portrait" && photo) return { format, link, style, photo, focus, name };
+      if (style === "shelf") return { format, link, style, name, items };
+      return { format, link, style: "author", photo, focus, name, items };
     }
     const invite = isSeries ? cw.watch : cw.read;
     if (style === "frame" && frames.length) {
@@ -146,7 +142,8 @@ export function useKitCard(subject: KitSubject, handle: string, initialFormat: K
       return { format, link, invite, style: "lines", image: subject.cover, focus: subject.focus, lines: quotedLines(lines, selection), title: subject.title, byline: subject.byline };
     }
     return { format, link, invite, style: "poster", image: subject.cover, focus: subject.focus, title: subject.title, byline: subject.byline, kicker: isSeries ? cw.series : null };
-  })();
+  };
+  const card = cardFor(style, format);
   // What is drawn, as text: the picture is drawn again only when this changes.
   const cardKey = JSON.stringify(card);
 
@@ -156,19 +153,20 @@ export function useKitCard(subject: KitSubject, handle: string, initialFormat: K
     const timer = window.setTimeout(() => {
       setDrawing(true);
       setFailed(false);
-      renderKitCard(JSON.parse(cardKey) as KitCard)
+      const drawn = JSON.parse(cardKey) as KitCard;
+      renderKitCard(drawn)
         .then((blob) => {
           if (!live) return;
           const url = URL.createObjectURL(blob);
           if (urlRef.current) URL.revokeObjectURL(urlRef.current);
           urlRef.current = url;
-          setPicture({ url, blob });
+          setPicture({ url, blob, format: drawn.format });
         })
         .catch(() => { if (live) setFailed(true); })
         .finally(() => { if (live) setDrawing(false); });
     }, 120);
     return () => { live = false; window.clearTimeout(timer); };
-  }, [cardKey]);
+  }, [cardKey, attempt]);
   useEffect(() => () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current); }, []);
 
   const fileName = kitFileName([subject.kind === "page" ? subject.name : subject.title, w.styles[style], format]);
@@ -177,7 +175,7 @@ export function useKitCard(subject: KitSubject, handle: string, initialFormat: K
 
   return {
     subject, format, setFormat, style, setStyle, styles, frames, frameIndex, setFrameIndex, lines, selection, setChosen,
-    picture, drawing, failed, ready, fileName, file,
+    picture, pictureFormat: picture?.format ?? null, drawing, failed, ready, fileName, file, cardFor, retry: () => setAttempt((count) => count + 1),
     alt: subject.kind === "work" ? subject.title : subject.name,
   };
 }

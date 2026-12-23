@@ -36,7 +36,7 @@ Paths are from the repository root.
 |---|---|
 | `components/boks/reader-feed.tsx` | the ordinary feed, the button that opens either format, and the one `FinaleActions` both are given |
 | `components/boks/reading-finale.tsx` | the single ending shared with HTML reading: optional aftertaste, like / comments / share / replay / next |
-| `components/boks/author-stage/format-curtain.tsx` | the curtain around every series piece: opens on it, closes at its end with the title, opens again on the finale |
+| `components/boks/series-curtain/format-curtain.tsx` | the curtain around every series piece: opens on it, closes at its end with the title, opens again on the finale |
 | `components/boks/cinema/voices.ts` | who reads what: the cast rule, the model, the stability per reading |
 | `components/boks/cinema/voices.test.ts` | holds the cast and the one-credit-per-character rule |
 | `components/boks/reading-music.ts` | lo-fi under ordinary silent reading; nothing to do with either format |

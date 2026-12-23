@@ -7,7 +7,7 @@ import { ReaderBackIcon as ArrowLeft } from "@/components/boks/reader/reader-ico
 import { FormatControls, FormatStatus, type FormatPlaybackState } from "@/components/boks/cinema/format-controls";
 import { ReadingFinale, type FinaleActions } from "@/components/boks/reading-finale";
 import { gestureHintIn } from "@/components/boks/poetry/gesture-hints";
-import { FormatCurtain } from "@/components/boks/author-stage/format-curtain";
+import { FormatCurtain } from "@/components/boks/series-curtain/format-curtain";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { defineMessages } from "@/lib/i18n/messages";
 import {

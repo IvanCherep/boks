@@ -25,13 +25,19 @@ type Common = {
   format: KitFormat;
   /** The page's address as printed, `tryboks.com/@name`. */
   link: string;
+};
+
+type WorkCommon = {
   /** The small line that invites: "Read on boks". */
   invite: string;
 };
 
+/** A work as the page cards show it. */
+export type PageWork = { title: string; cover: string | null; focus?: string };
+
 export type KitCard = Common &
   (
-    | {
+    | (WorkCommon & {
         /** The cover full bleed, the ribbon above, the title below: a poster. */
         style: "poster";
         image: string | null;
@@ -40,8 +46,8 @@ export type KitCard = Common &
         byline: string | null;
         /** A word above the title ("boks series"), or nothing. */
         kicker?: string | null;
-      }
-    | {
+      })
+    | (WorkCommon & {
         /** A picture of the Series with the words it carries. */
         style: "frame";
         image: string;
@@ -49,8 +55,8 @@ export type KitCard = Common &
         lines: string[];
         title: string;
         byline: string | null;
-      }
-    | {
+      })
+    | (WorkCommon & {
         /** Lines of the text, set on paper. */
         style: "lines";
         image: string | null;
@@ -58,36 +64,27 @@ export type KitCard = Common &
         lines: string[];
         title: string;
         byline: string | null;
-      }
+      })
     | {
-        /** The author's page as a portrait: their photo full bleed, the name set as on the page, a strip of covers. */
+        /** The author's page as a portrait: their photo black and white, the name set as on the page. */
         style: "portrait";
         photo: string;
         focus?: string;
         name: string;
-        covers: string[];
-        note?: string | null;
       }
     | {
-        /** The author's page as a table of contents: the name, then the works numbered, each with its cover. */
+        /** The author's page as a collection: one cover across the top, the name, three works numbered. */
         style: "shelf";
-        photo: string | null;
         name: string;
-        note?: string | null;
-        items: { title: string; cover: string | null; kind: string }[];
-        /** How many works the page has, of which `items` are the first. */
-        total: number;
-        /** "and # more": said under the rows when not every work fits. */
-        more: string;
+        items: PageWork[];
       }
     | {
-        /** The author's page: their photo, name and covers. */
+        /** The author's page as covers on paper: the photo small, the name, three covers with their titles. */
         style: "author";
         photo: string | null;
+        focus?: string;
         name: string;
-        covers: string[];
-        /** "6 texts · 4 Series", or nothing. */
-        note?: string | null;
+        items: PageWork[];
       }
   );
 
@@ -104,6 +101,8 @@ const fontFiles = [
 
 const stage = {
   word: "/share/curtain/stage/boks-ink.webp",
+  puck: "/share/curtain/stage/puck.webp",
+  paper: "/card/cotton-paper.png",
 } as const;
 
 let fontsReady: Promise<void> | undefined;
@@ -145,10 +144,11 @@ export function loadKitImage(src: string | null | undefined): Promise<HTMLImageE
   return pending;
 }
 
-type Stage = { word: HTMLImageElement | null };
+type Stage = { word: HTMLImageElement | null; puck: HTMLImageElement | null };
 
 async function loadStage(): Promise<Stage> {
-  return { word: await loadKitImage(stage.word) };
+  const [word, puck] = await Promise.all([stage.word, stage.puck].map(loadKitImage));
+  return { word, puck };
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -213,24 +213,6 @@ function vertical(context: Ctx, y0: number, y1: number, stops: [number, string][
   const gradient = context.createLinearGradient(0, y0, 0, y1);
   for (const [at, color] of stops) gradient.addColorStop(at, color);
   return gradient;
-}
-
-/**
- * A picture blurred into a backdrop: drawn tiny, then stretched back with
- * smoothing - the same in every browser, unlike `context.filter`.
- */
-function blurred(context: Ctx, image: CanvasImageSource & { width: number; height: number }, width: number, height: number) {
-  const small = document.createElement("canvas");
-  small.width = 27;
-  small.height = Math.max(1, Math.round((27 * height) / width));
-  const piece = small.getContext("2d");
-  if (!piece) return;
-  cover(piece, image, 0, 0, small.width, small.height);
-  context.save();
-  context.imageSmoothingEnabled = true;
-  context.imageSmoothingQuality = "high";
-  context.drawImage(small, 0, 0, width, height);
-  context.restore();
 }
 
 /** Where the ribbon sits at the top: below a story's progress bars and name, so nothing covers it. */
@@ -367,7 +349,7 @@ function plain(context: Ctx) {
 }
 
 /** The invitation and the address at the foot of a card. */
-function footer(context: Ctx, card: Common, width: number, y: number, color: string, muted: string, align: CanvasTextAlign = "left", left = 96) {
+function footer(context: Ctx, card: Common & WorkCommon, width: number, y: number, color: string, muted: string, align: CanvasTextAlign = "left", left = 96) {
   context.textAlign = align;
   const x = align === "center" ? width / 2 : left;
   context.fillStyle = muted;
@@ -541,299 +523,226 @@ async function drawLines(context: Ctx, card: Extract<KitCard, { style: "lines" }
   footer(context, card, width, foot, paperInk, "rgba(31,43,49,.6)", "left", left);
 }
 
-async function drawAuthor(context: Ctx, card: Extract<KitCard, { style: "author" }>, width: number, height: number, parts: Stage) {
-  const story = card.format === "story";
-  const [photo, ...covers] = await Promise.all([loadKitImage(card.photo), ...card.covers.slice(0, 3).map(loadKitImage)]);
-  fill(context, ground, 0, 0, width, height);
-  // The first cover, blurred into a backdrop in its own colours; a spotlight from above.
-  const backdrop = covers.find((image): image is HTMLImageElement => Boolean(image));
-  if (backdrop) blurred(context, backdrop, width, height);
-  const spotY = story ? 520 : 300;
-  const light = context.createRadialGradient(width / 2, spotY, 40, width / 2, spotY, story ? 900 : 700);
-  light.addColorStop(0, "rgba(255,240,220,.10)");
-  light.addColorStop(0.45, "rgba(0,0,0,.35)");
-  light.addColorStop(1, "rgba(0,0,0,.78)");
-  fill(context, light, 0, 0, width, height);
-  fill(context, vertical(context, 0, height, [[0, "rgba(0,0,0,0)"], [0.6, "rgba(0,0,0,0)"], [1, "rgba(5,3,3,.78)"]]), 0, 0, width, height);
-
-  const center = width / 2;
-  const radius = story ? 200 : 130;
-  const photoY = story ? 500 : 250;
-  context.save();
-  context.shadowColor = "rgba(0,0,0,.6)";
-  context.shadowBlur = 50;
-  context.shadowOffsetY = 18;
-  context.beginPath();
-  context.arc(center, photoY, radius + 10, 0, Math.PI * 2);
-  context.fillStyle = "#ffd60a";
-  context.fill();
-  context.restore();
-  context.save();
-  context.beginPath();
-  context.arc(center, photoY, radius, 0, Math.PI * 2);
-  context.clip();
-  const grey = photo ? housePhoto(photo) : null;
-  if (grey) cover(context, grey, center - radius, photoY - radius, radius * 2, radius * 2, "50% 30%");
-  else {
-    fill(context, ground, center - radius, photoY - radius, radius * 2, radius * 2);
-    context.fillStyle = ink;
-    context.font = `${Math.round(radius * 1.1)}px KitTitle, Georgia, serif`;
-    context.textAlign = "center";
-    context.fillText(card.name.replace(/^@/, "").charAt(0).toUpperCase(), center, photoY + radius * 0.38);
-    context.textAlign = "left";
-  }
-  context.restore();
-
-  const name = fitText(context, card.name, (size) => `${size}px KitTitle, Georgia, serif`, width - 160, story ? 104 : 84, 52, 2);
-  context.font = `${name.size}px KitTitle, Georgia, serif`;
-  context.fillStyle = ink;
-  context.textAlign = "center";
-  shadowed(context, 16);
-  let y = photoY + radius + (story ? 60 : 40) + name.size * 0.8;
-  name.lines.forEach((line, index) => context.fillText(line, center, y + index * name.size * 1.02));
-  y += (name.lines.length - 1) * name.size * 1.02;
-  if (card.note) {
-    y += story ? 66 : 54;
-    context.font = "38px KitSans, Arial, sans-serif";
-    context.fillStyle = "rgba(247,246,239,.84)";
-    context.fillText(card.note, center, y);
-  }
-  plain(context);
-  context.textAlign = "left";
-
-  const foot = footerY(story, height);
-  const ribbonHeight = story ? 96 : 84;
-  const ribbonY = foot - (story ? 130 : 110);
-  // Up to three covers fanned out between the name and the ribbon, as books on a table.
-  const shown = covers.filter((image): image is HTMLImageElement => Boolean(image));
-  if (shown.length) {
-    const room = ribbonY - ribbonHeight / 2 - (story ? 70 : 40) - (y + (story ? 90 : 60));
-    const coverHeight = Math.min(story ? 470 : 340, room);
-    const coverWidth = Math.round((coverHeight * 9) / 16);
-    const middle = y + (story ? 90 : 60) + room / 2;
-    const step = coverWidth * 1.02;
-    const angles = shown.length === 1 ? [0] : shown.length === 2 ? [-5, 5] : [-8, 0, 8];
-    const offsets = shown.length === 1 ? [0] : shown.length === 2 ? [-step / 2, step / 2] : [-step, 0, step];
-    const order = shown.length === 3 ? [0, 2, 1] : shown.map((_, index) => index);
-    for (const index of order) {
-      context.save();
-      context.translate(center + offsets[index], middle + (shown.length === 3 && index !== 1 ? coverHeight * 0.06 : 0));
-      context.rotate((angles[index] * Math.PI) / 180);
-      context.shadowColor = "rgba(0,0,0,.6)";
-      context.shadowBlur = 40;
-      context.shadowOffsetY = 18;
-      fill(context, "#111", -coverWidth / 2, -coverHeight / 2, coverWidth, coverHeight);
-      plain(context);
-      cover(context, shown[index], -coverWidth / 2, -coverHeight / 2, coverWidth, coverHeight);
-      context.restore();
-    }
-  }
-  ribbon(context, parts, ribbonY, story ? 400 : 360, ribbonHeight);
-  footer(context, card, width, foot, ink, "rgba(247,246,239,.74)", "left", 96);
-}
-
-/** A name as the author's page sets it: the given names small above, the family name large. */
-function splitName(name: string) {
-  const words = name.replace(/^@/, "").trim().split(/\s+/).filter(Boolean);
-  if (words.length < 2) return { given: "", family: words[0] ?? "" };
-  return { given: words.slice(0, -1).join(" "), family: words[words.length - 1] };
-}
-
-const dot = "#e65436";
-
-/**
- * The family name as large as fits `room` on one line, closed by the page's
- * red full stop. Returns the size used; draws with its baseline at `y`.
+/*
+ * The author's page as three cards (design v157, 2026-12-23): the portrait, the covers, the
+ * collection. Story viewers put controls at both ends of the picture: the type keeps clear of them.
  */
-function familyLine(context: Ctx, family: string, x: number, y: number, room: number, max: number, min: number, color: string) {
-  let size = max;
-  for (; size > min; size -= 4) {
-    context.font = `${size}px KitTitle, Georgia, serif`;
-    if (context.measureText(`${family}.`).width <= room) break;
-  }
-  context.font = `${size}px KitTitle, Georgia, serif`;
-  context.fillStyle = color;
-  context.fillText(family, x, y);
-  context.fillStyle = dot;
-  context.fillText(".", x + context.measureText(family).width, y);
-  return size;
+const serif = (n: number) => `${n}px KitTitle, Georgia, serif`;
+const italic = (n: number) => `${n}px KitItalic, Georgia, serif`;
+const sans = (n: number) => `${n}px KitSans, Arial, sans-serif`;
+const accent = "#ed492e";
+const yellow = "#ffe53a";
+const margin = 76;
+const pageInk = "#fffcf1";
+const pagePaper = "#faf5eb";
+
+type PageCard = Extract<KitCard, { style: "author" | "portrait" | "shelf" }>;
+
+function text(c: Ctx, value: string, x: number, baseline: number, font: string,
+  color: string, room: number, align: CanvasTextAlign = "left") {
+  c.font = font;
+  c.textAlign = align;
+  c.fillStyle = color;
+  c.fillText(value, x, baseline, room);
 }
 
-async function drawPortrait(context: Ctx, card: Extract<KitCard, { style: "portrait" }>, width: number, height: number, parts: Stage) {
-  const story = card.format === "story";
-  const [photo, ...covers] = await Promise.all([loadKitImage(card.photo), ...card.covers.slice(0, 4).map(loadKitImage)]);
-  fill(context, "#0b0b0d", 0, 0, width, height);
-  // The photo fills the top of the card and sinks into night, so the name below never lies across a face.
-  const photoHeight = Math.round(height * (story ? 0.66 : 0.62));
-  const grey = photo ? housePhoto(photo) : null;
-  if (grey) cover(context, grey, 0, 0, width, photoHeight, card.focus ?? "50% 30%");
-  fill(context, vertical(context, 0, photoHeight, [[0, "rgba(11,11,13,.45)"], [0.22, "rgba(11,11,13,.04)"], [0.6, "rgba(11,11,13,.1)"], [0.86, "rgba(11,11,13,.7)"], [1, "rgba(11,11,13,1)"]]), 0, 0, width, photoHeight);
-  const side = context.createRadialGradient(width / 2, height * 0.36, width * 0.3, width / 2, height * 0.36, width * 1.05);
-  side.addColorStop(0, "rgba(0,0,0,0)");
-  side.addColorStop(1, "rgba(0,0,0,.5)");
-  fill(context, side, 0, 0, width, height);
-  const top = topRibbon(story);
-  ribbon(context, parts, top.y, top.length, top.height);
-
-  const left = 80;
-  const room = width - left * 2;
-  const foot = footerY(story, height);
-  // From the foot up: covers, the note, the family name, the given names.
-  const shown = covers.filter((image): image is HTMLImageElement => Boolean(image));
-  const coverHeight = story ? 250 : 170;
-  const coverWidth = Math.round((coverHeight * 9) / 16);
-  let y = foot - (story ? 110 : 96);
-  if (shown.length) {
-    const coverTop = y - coverHeight;
-    shown.forEach((image, index) => {
-      const x = left + index * (coverWidth + 18);
-      context.save();
-      context.shadowColor = "rgba(0,0,0,.55)";
-      context.shadowBlur = 26;
-      context.shadowOffsetY = 10;
-      fill(context, "#111", x, coverTop, coverWidth, coverHeight);
-      context.restore();
-      cover(context, image, x, coverTop, coverWidth, coverHeight);
-      context.strokeStyle = "rgba(247,246,239,.28)";
-      context.lineWidth = 2;
-      context.strokeRect(x + 1, coverTop + 1, coverWidth - 2, coverHeight - 2);
-    });
-    y = coverTop - (story ? 70 : 50);
-  }
-  const { given, family } = splitName(card.name);
-  shadowed(context, 18, 0.75);
-  if (card.note) {
-    context.font = "36px KitSans, Arial, sans-serif";
-    context.fillStyle = "rgba(247,246,239,.8)";
-    context.fillText(card.note, left, y);
-    y -= story ? 92 : 74;
-  }
-  const familySize = familyLine(context, family, left - 6, y, room, story ? 230 : 180, 80, ink);
-  y -= familySize * 0.86;
-  if (given) {
-    const givenSize = Math.round(Math.min(story ? 84 : 66, familySize * 0.42));
-    context.font = `${givenSize}px KitTitle, Georgia, serif`;
-    context.fillStyle = "rgba(247,246,239,.9)";
-    const fitted = fitText(context, given, (size) => `${size}px KitTitle, Georgia, serif`, room, givenSize, 40, 1);
-    context.font = `${fitted.size}px KitTitle, Georgia, serif`;
-    context.fillText(fitted.lines[0], left, y);
-  }
-  plain(context);
-  footer(context, card, width, foot, ink, "rgba(247,246,239,.72)", "left", left);
+function block(c: Ctx, fit: Fitted, x: number, top: number, font: (n: number) => string,
+  color: string, room: number, leading: number, align: CanvasTextAlign = "left") {
+  const { size, lines } = fit;
+  lines.forEach((line, i) => text(c, line, x, top + size * (.8 + i * leading), font(size), color, room, align));
+  return top + lines.length * leading * size;
 }
 
-async function drawShelf(context: Ctx, card: Extract<KitCard, { style: "shelf" }>, width: number, height: number, parts: Stage) {
+function dot(c: Ctx, x: number, y: number, radius: number, color: string) {
+  c.beginPath();
+  c.arc(x, y, radius, 0, 2 * Math.PI);
+  c.fillStyle = color;
+  c.fill();
+}
+
+function flag(c: Ctx, parts: Stage, y: number) {
+  const height = 94;
+  const end = 273;
+  c.save();
+  c.fillStyle = vertical(c, y, y + height, [[0, yellow], [1, "#ffcf00"]]);
+  c.shadowColor = "#1b0d0033";
+  c.shadowBlur = 7 * c.getTransform().a;
+  c.shadowOffsetY = 4 * c.getTransform().d;
+  c.beginPath();
+  c.moveTo(0, y);
+  c.arc(end, y + height / 2, height / 2, -Math.PI / 2, Math.PI / 2);
+  c.lineTo(0, y + height);
+  c.fill();
+  c.shadowColor = "transparent";
+  mark(c, parts, 52, y + 15, 142, "#1f2832");
+  if (parts.puck) c.drawImage(parts.puck, end - 47, y, 94, 94);
+  else dot(c, end, y + height / 2, 38, accent);
+  c.restore();
+}
+
+function mark(c: Ctx, parts: Stage, x: number, y: number, width: number, color: string) {
+  if (!parts.word) return text(c, "boks", x, y + width * .45, italic(width * .55), color, width);
+  const logo = tinted(parts.word, color);
+  c.drawImage(logo, x, y, width, width * logo.height / logo.width);
+}
+
+function paperTexture(c: Ctx, texture: HTMLImageElement | null, w: number, h: number, opacity: number) {
+  if (!texture) return;
+  c.save();
+  c.globalAlpha = opacity;
+  const grain = c.createPattern(texture, "repeat");
+  if (grain) { c.fillStyle = grain; c.fillRect(0, 0, w, h); }
+  c.restore();
+}
+
+function badge(c: Ctx, card: Extract<KitCard, { style: "author" }>, photo: HTMLImageElement | null, x: number, y: number, radius: number) {
+  const grey = photo && housePhoto(photo);
+  c.save();
+  dot(c, x, y, radius, "#c6321b");
+  c.clip();
+  if (grey) cover(c, grey, x - radius, y - radius, radius * 2, radius * 2, card.focus ?? "50% 35%");
+  else text(c, card.name.replace(/^@/, "").charAt(0), x, y + radius * .39, italic(radius * 1.4), pageInk, radius * 1.7, "center");
+  c.restore();
+}
+
+/** Split the name on its last space. Keep a pen name intact, including long names. */
+function signature(c: Ctx, name: string, w: number, baseline: number, color: string, centered = false) {
+  const names = name.trim().split(/\s+/);
+  const last = names.pop() || "";
+  const room = w - margin * 2 - 40;
+  const size = fitText(c, last, serif, room, centered ? 133 : 174, 48, 1).size;
+  const before = names.join(" ");
+  if (before) {
+    const first = fitText(c, before, italic, room, Math.min(centered ? 83 : 104, Math.round(size * .85)), 40, 1).size;
+    text(c, before, centered ? w / 2 : margin, baseline - size * .79 - 34, italic(first), color,
+      room, centered ? "center" : "left");
+  }
+  c.font = serif(size);
+  const width = Math.min(room, c.measureText(last).width);
+  const r = size * .079;
+  const left = centered ? (w - width) / 2 - r * 1.35 : margin;
+  text(c, last, left, baseline, serif(size), color, room);
+  if (!/[.!?…]$/u.test(last)) dot(c, left + width + r * 1.55, baseline - r, r, "#ff4025");
+}
+
+function address(c: Ctx, card: PageCard, parts: Stage, w: number, h: number, light = false) {
+  const y = h - (card.format === "story" ? 285 : 108);
+  mark(c, parts, margin, y - 36, 154, light ? "#c13920" : pageInk);
+  text(c, card.link, w - margin, y + 16, sans(42), light ? paperInk : pageInk, w - 365, "right");
+}
+
+async function drawPortrait(c: Ctx, card: Extract<KitCard, { style: "portrait" }>, w: number, h: number, parts: Stage) {
+  const photo = await loadKitImage(card.photo);
+  const grey = photo && housePhoto(photo);
+  if (!grey) throw new Error("Portrait unavailable");
+
+  // Use the same square crop in both formats. Keep the top of the head out of the story controls.
   const story = card.format === "story";
-  const [photo, ...thumbs] = await Promise.all([loadKitImage(card.photo), ...card.items.map((item) => loadKitImage(item.cover))]);
-  fill(context, paper, 0, 0, width, height);
-  const top = topRibbon(story);
-  ribbon(context, parts, top.y, top.length, top.height);
-  const left = 96;
-  const room = width - left * 2;
+  const black = "#0e0d0e";
+  const y = story ? 150 : 0;
+  const bottom = y + w;
+  fill(c, black, 0, 0, w, h);
+  cover(c, grey, 0, y, w, w, card.focus ?? "50% 35%");
+  if (story) fill(c, vertical(c, y, y + 205, [[0, black], [1, "#0e0d0e00"]]), 0, y, w, 205);
+  fill(c, vertical(c, bottom - 530, bottom, [[0, "#0e0d0e00"], [.56, "#0e0d0e70"], [1, black]]), 0, bottom - 530, w, 530);
 
-  // The photo, small and round, level with the ribbon on the right.
-  const grey = photo ? housePhoto(photo) : null;
-  if (grey) {
-    const radius = story ? 92 : 70;
-    const cx = width - 96 - radius;
-    const cy = top.y;
-    // Flat on the paper, as the ribbon beside it: the band's yellow as a ring, no shadow.
-    context.beginPath();
-    context.arc(cx, cy, radius + 6, 0, Math.PI * 2);
-    context.fillStyle = ribbonColors.band;
-    context.fill();
-    context.save();
-    context.beginPath();
-    context.arc(cx, cy, radius, 0, Math.PI * 2);
-    context.clip();
-    cover(context, grey, cx - radius, cy - radius, radius * 2, radius * 2, "50% 30%");
-    context.restore();
+  // Keep the engraved lines on the dark lower part of the portrait.
+  c.save();
+  c.lineWidth = 1.5;
+  c.strokeStyle = "#fff9f01c";
+  for (let i = 0; i < 54; i++) {
+    const y = h - (story ? 535 : 285) + i * 11;
+    c.beginPath();
+    c.moveTo(-5, y + 120);
+    c.bezierCurveTo(470, y + 180 - 5 * i, 725, y - 735 + 9 * i, w + 5, y - 510 + 3 * i);
+    c.stroke();
   }
+  c.restore();
+  signature(c, card.name, w, h - (story ? 500 : 264), pageInk);
+  const line = h - (story ? 279 : 102);
+  flag(c, parts, line - 48);
+  text(c, card.link, w - margin, line + 15, sans(41), pageInk, w - 426, "right");
+}
 
-  const { given, family } = splitName(card.name);
-  let y = top.y + top.height / 2 + (story ? 170 : 120);
-  if (given) {
-    context.font = `${story ? 56 : 46}px KitTitle, Georgia, serif`;
-    context.fillStyle = "rgba(31,43,49,.78)";
-    const fitted = fitText(context, given, (size) => `${size}px KitTitle, Georgia, serif`, room, story ? 56 : 46, 34, 1);
-    context.font = `${fitted.size}px KitTitle, Georgia, serif`;
-    context.fillText(fitted.lines[0], left, y);
-    y += story ? 140 : 110;
-  } else y += story ? 80 : 60;
-  const familySize = familyLine(context, family, left - 5, y, room, story ? 150 : 120, 64, paperInk);
-  y += Math.round(familySize * 0.36) + 30;
-  if (card.note) {
-    context.font = "34px KitSans, Arial, sans-serif";
-    context.fillStyle = "rgba(31,43,49,.62)";
-    context.fillText(card.note, left, y);
-    y += story ? 40 : 30;
-  }
-  y += story ? 34 : 24;
-  fill(context, "rgba(31,43,49,.82)", left, y, room, 3);
-  y += story ? 26 : 18;
-
-  // The contents: as many rows as fit above the footer, then "and N more".
-  const foot = footerY(story, height);
-  const bottom = foot - (story ? 96 : 80);
-  const rowHeight = story ? 156 : 120;
-  const thumbHeight = rowHeight - (story ? 30 : 24);
-  const thumbWidth = Math.round((thumbHeight * 3) / 4);
-  // "and N more" takes a line of its own, so it is asked for only when some work is left out.
-  const total = Math.max(card.total, card.items.length);
-  const whole = Math.max(1, Math.floor((bottom - y) / rowHeight));
-  const fits = total > whole ? Math.max(1, Math.floor((bottom - y - (story ? 56 : 44)) / rowHeight)) : whole;
-  const rows = card.items.slice(0, fits);
-  const hidden = total - rows.length;
-  rows.forEach((item, index) => {
-    const rowTop = y + index * rowHeight;
-    const middle = rowTop + rowHeight / 2;
-    context.font = `600 ${story ? 30 : 26}px KitSans, Arial, sans-serif`;
-    context.fillStyle = dot;
-    context.fillText(String(index + 1).padStart(2, "0"), left, middle + 10);
-    const thumbX = left + (story ? 70 : 60);
-    const image = thumbs[index];
-    if (image) {
-      context.save();
-      context.shadowColor = "rgba(20,14,10,.28)";
-      context.shadowBlur = 14;
-      context.shadowOffsetY = 6;
-      fill(context, "#fff", thumbX, middle - thumbHeight / 2, thumbWidth, thumbHeight);
-      context.restore();
-      cover(context, image, thumbX, middle - thumbHeight / 2, thumbWidth, thumbHeight);
-    } else fill(context, "rgba(31,43,49,.1)", thumbX, middle - thumbHeight / 2, thumbWidth, thumbHeight);
-    const textX = thumbX + thumbWidth + (story ? 34 : 26);
-    const title = fitText(context, item.title, (size) => `${size}px KitTitle, Georgia, serif`, width - 96 - textX, story ? 50 : 40, 32, 2);
-    const leading = title.size * 1.06;
-    const kindSize = story ? 28 : 24;
-    const blockHeight = title.lines.length * leading + kindSize + 14;
-    let ty = middle - blockHeight / 2 + title.size * 0.82;
-    context.font = `${title.size}px KitTitle, Georgia, serif`;
-    context.fillStyle = paperInk;
-    title.lines.forEach((line, lineIndex) => context.fillText(line, textX, ty + lineIndex * leading));
-    ty += (title.lines.length - 1) * leading + kindSize + 18;
-    context.font = `${kindSize}px KitSans, Arial, sans-serif`;
-    context.fillStyle = "rgba(31,43,49,.58)";
-    context.fillText(item.kind, textX, ty);
-    if (index < rows.length - 1) fill(context, "rgba(31,43,49,.14)", textX, rowTop + rowHeight - 1, width - 96 - textX, 2);
+async function drawAuthor(c: Ctx, card: Extract<KitCard, { style: "author" }>, w: number, h: number, parts: Stage) {
+  const works = card.items.filter(item => item.cover).slice(0, 3);
+  const [photo, stock, ...covers] = await Promise.all([card.photo, stage.paper, ...works.map(item => item.cover)].map(loadKitImage));
+  const shown = works.flatMap((item, index) => {
+    const image = covers[index];
+    return image ? [{ ...item, image }] : [];
   });
-  if (hidden > 0) {
-    context.font = `italic ${story ? 40 : 34}px KitItalic, Georgia, serif`;
-    context.fillStyle = "rgba(31,43,49,.62)";
-    context.fillText(card.more.replace("#", String(hidden)), left, y + rows.length * rowHeight + (story ? 44 : 34));
-  }
-  footer(context, card, width, foot, paperInk, "rgba(31,43,49,.6)", "left", left);
+  const story = card.format === "story";
+  fill(c, pagePaper, 0, 0, w, h);
+  paperTexture(c, stock, w, h, .2);
+  const radius = shown.length ? (story ? 136 : 100) : w * .235;
+  const y = shown.length ? (story ? 336 : 162) : h * .36;
+  badge(c, card, photo, w / 2, y, radius);
+  signature(c, card.name, w, y + radius + (/\s/u.test(card.name.trim()) ? (story ? 254 : 235) : 150), paperInk, true);
+
+  // Each cover keeps its own title and focus point, even if a neighbour failed to load.
+  const gutter = 23;
+  const width = Math.min(412, (w - 104 - gutter * (shown.length - 1)) / Math.max(1, shown.length));
+  const height = story ? 552 : 456;
+  const start = (w - width * shown.length - gutter * (shown.length - 1)) / 2;
+  const top = story ? 832 : 566;
+  const scale = c.getTransform().a;
+  shown.forEach(({image, title, focus}, i) => {
+    const x = start + (width + gutter) * i;
+    c.save();
+    c.shadowColor = "#28160238";
+    c.shadowBlur = 24 * scale;
+    c.shadowOffsetY = 14 * scale;
+    fill(c, "#fefaf0", x, top, width, height);
+    c.restore();
+    cover(c, image, x, top, width, height, focus);
+    const label = fitText(c, title, serif, width - 8, 44, 32, 3);
+    block(c, label, x + width / 2, top + height + 33, serif, paperInk, width - 8, 1.05, "center");
+  });
+  address(c, card, parts, w, h, true);
 }
 
-/** Draws one card at full size. */
-export async function drawKitCard(card: KitCard): Promise<HTMLCanvasElement> {
+async function drawShelf(c: Ctx, card: Extract<KitCard, { style: "shelf" }>, w: number, h: number, parts: Stage) {
+  const story = card.format === "story";
+  const shown = card.items.slice(0, 3);
+  const top = story ? 1044 : 698;
+  const end = h - (story ? 403 : 202);
+  const row = (end - top) / shown.length;
+  const room = w - 2 * margin;
+  // One full-width illustration leads the contents, as on a collected edition.
+  const black = "#161210";
+  fill(c, black, 0, 0, w, h);
+  for (const item of shown) {
+    const image = await loadKitImage(item.cover);
+    if (!image) continue;
+    cover(c, image, 0, 0, w, top, item.focus);
+    fill(c, vertical(c, top * .29, top, [[0, "#16121000"], [.56, "#16121099"], [1, black]]), 0, 0, w, top);
+    break;
+  }
+  signature(c, card.name, w, top - (story ? 110 : 78), pageInk);
+  for (let i = 0; i <= shown.length; i++) {
+    const y = Math.round(top + i * row);
+    fill(c, "#fff0db52", margin, y, room, 2);
+    if (i === shown.length) break;
+    const title = fitText(c, shown[i].title, serif, room - 107, story ? 63 : 58, 39, 2);
+    const center = y + row / 2;
+    text(c, String(i + 1).padStart(2, "0"), margin, center + 16, italic(49), "#ffa87c", 80);
+    block(c, title, margin + 107, center - title.size * title.lines.length * .52, serif, pageInk, room - 107, 1.04);
+  }
+  address(c, card, parts, w, h);
+}
+
+/** Draws one card: at full size, or smaller for a sample, in the same layout coordinates. */
+export async function drawKitCard(card: KitCard, targetWidth = kitSize[card.format].width): Promise<HTMLCanvasElement> {
   await loadFonts().catch(() => undefined); // fallback fonts still make a card
   const parts = await loadStage();
   const { width, height } = kitSize[card.format];
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = targetWidth;
+  canvas.height = Math.round((height * targetWidth) / width);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Image export is unavailable in this browser.");
+  context.scale(canvas.width / width, canvas.height / height);
+  context.imageSmoothingQuality = "high";
   context.textBaseline = "alphabetic";
   if (card.style === "poster") await drawPoster(context, card, width, height, parts);
   else if (card.style === "frame") await drawFrame(context, card, width, height, parts);

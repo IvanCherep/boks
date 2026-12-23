@@ -40,7 +40,7 @@ export function forgetStageOpen(storage = sessionStore()) {
 
 /**
  * Before first paint: the page's HTML draws the curtain closed, unless this
- * tab came back from the author's books (`author-stage.css`). The component
+ * tab came back from the author's books (`author-page.css`). The component
  * then decides for itself with `stageWasOpened`.
  */
 export const stageOpenBootScript = `(function () {

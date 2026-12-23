@@ -5,7 +5,7 @@ import { CURTAIN_TIE_Y, curtainEdgeAt, curtainShape } from "./curtain-shape";
 import type { Curtain } from "./curtain-gl";
 
 /**
- * The author stage's curtain around a series piece: one curtain for the whole
+ * The velvet curtain around a series piece: one curtain for the whole
  * performance, for every boks series piece (`reader-feed.tsx`).
  *
  *   start   the piece opens behind the closed velvet, its title on it; once
@@ -313,7 +313,7 @@ export function FormatCurtain({
   );
 }
 
-/** The curtain's geometry as CSS variables, as on the author stage. */
+/** The curtain's geometry as CSS variables. */
 function paint(node: HTMLElement, opening: number, width: number, height: number) {
   const { edge, upperFlare } = curtainShape(opening, width, height);
   const points = edgeSamples.map((y) => `${curtainEdgeAt(opening, width, height, y).toFixed(1)}px ${y * 100}%`);

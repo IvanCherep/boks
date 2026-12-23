@@ -1,12 +1,22 @@
 "use client";
+import { paintRibbon } from "./ribbon";
+import { ribbonPose, tabEnd } from "./tieback";
 
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { CURTAIN_TIE_Y, curtainEdge, curtainEdgeAt, curtainShape } from "./curtain-shape";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import {
+  authorTie,
+  authorShape,
+  curtainEdgeAt,
+  beyondWing,
+  velvetBounds,
+} from "./curtain-shape";
+import { Drape, H, type Hold } from "./drape";
+import { duration, openingAt, travelAt } from "./cue";
 import type { Curtain } from "./curtain-gl";
 
 /**
- * The first screen of an author's page as a stage (design: boks-author-stage
- * handoff, 2026-11-10). A red velvet curtain, gathered by the yellow boks
+ * The first screen of an author's page as a stage (design v157,
+ * 2026-12-23). A red velvet curtain, gathered by the yellow boks
  * ribbon, opens on the author's black-and-white portrait. The reader can take
  * the ribbon or the cloth and draw it themselves; a press on the ribbon, or
  * Enter, Space, the arrows, Home and End, opens and closes it.
@@ -17,32 +27,32 @@ import type { Curtain } from "./curtain-gl";
  * Light on purpose: one 48 KB velvet texture, a few KB of ribbon, and a
  * shader that draws only when the curtain moves - no loop, no video, no
  * pre-rendered phases. The WebGL module loads after first paint; until then,
- * and wherever WebGL is missing, the same velvet is clipped by CSS.
+ * the same velvet is clipped by CSS. Canvas 2D takes over without WebGL.
  */
+const seen = new Set<string>();
+const drawn = new Set<string>();
 const clip = (value: number) => Math.min(1, Math.max(0, value));
-const edgeSamples = [0, 0.16, 0.32, 0.44, 0.51, CURTAIN_TIE_Y, 0.61, 0.69, 0.81, 0.92, 1];
+const edgeSamples = [
+  0, 0.16, 0.32, 0.42, 0.47, 0.5, 0.53, 0.57, 0.6, 0.63, 0.69, 0.81, 0.92, 1,
+];
 
 type Pull = {
   id: number;
   owner: Element;
-  from: number;
+  origin?: { x: number; y: number };
   x: number;
   y: number;
-  travel: number;
+  at: number;
+  anchor: number;
   last: number;
   time: number;
   velocity: number;
   moved: boolean;
-  tension: number;
 };
 
 export function AuthorStage({
   photo,
   focus,
-  header,
-  title,
-  handle,
-  actions,
   toWorks,
   curtainLabel,
   ribbonHint,
@@ -55,11 +65,6 @@ export function AuthorStage({
   /** The author's photo; none keeps the curtain closed. */
   photo?: string | null;
   focus?: string;
-  header: ReactNode;
-  title: ReactNode;
-  /** A line under the name; none for an author's own page (no @handle there). */
-  handle?: ReactNode;
-  actions: ReactNode;
   toWorks: string;
   curtainLabel: string;
   ribbonHint: string;
@@ -71,6 +76,8 @@ export function AuthorStage({
   const canvas = useRef<HTMLCanvasElement>(null);
   const ribbon = useRef<HTMLButtonElement>(null);
   const locked = !photo;
+
+  const instance = photo || "";
   // One controller for the life of the stage; React only renders the markup.
   const control = useRef<{ open: (instant?: boolean) => void } | null>(null);
 
@@ -81,88 +88,193 @@ export function AuthorStage({
     const width = node.clientWidth;
     const height = node.clientHeight;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const start = locked || (!reduced && !startOpen && (scrollRoot.current?.scrollTop ?? 0) < 40) ? 0 : 1;
+    const start =
+      locked || (!startOpen && drawn.has(instance))
+        ? 0
+        : !reduced &&
+            !startOpen &&
+            !seen.has(instance) &&
+            (scrollRoot.current?.scrollTop ?? 0) < 40
+          ? 0
+          : 1;
+    ribbon.current?.setAttribute("aria-pressed", String(start === 1));
     paint(node, start, width, height);
-  }, [locked, scrollRoot, startOpen]);
+  }, [locked, photo, instance, scrollRoot, startOpen]);
 
   useEffect(() => {
     const node = stage.current;
     const cloth = canvas.current;
     const band = ribbon.current;
-    if (!node || !cloth) return;
+    if (!node) return;
+    if (locked) {
+      const still = new ResizeObserver(() =>
+        paint(node, 0, node.clientWidth, node.clientHeight),
+      );
+      still.observe(node);
+      return () => still.disconnect();
+    }
+    if (!cloth) return;
     let width = node.clientWidth;
     let height = node.clientHeight;
     let opening = Number(node.dataset.opening ?? 1);
     let target = opening;
     let animation = 0;
-    let introTimer = 0;
-    let interrupted = false;
+    let inView = true;
+    let needsPaint = false;
+    let lastScroll = -Infinity;
+    let resumeTimer = 0;
+    let introTimer = 0,
+      fallback = 0;
+    let interrupted = !!photo && !startOpen && drawn.has(instance);
     let suppressClick = false;
     let pull: Pull | null = null;
     let curtain: Curtain | null = null;
     let disposed = false;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
 
-    const draw = (open: number, tension = 0) => {
-      opening = clip(open);
-      paint(node, opening, width, height);
-      curtain?.render(opening, tension);
-    };
+    let rig = new Drape(width, height, opening);
+    let lastDraw = performance.now();
+    let hold: Hold | undefined;
 
+    const project = () => {
+      needsPaint = !inView;
+      if (needsPaint) return;
+      paint(node, opening, width, height, rig);
+      curtain?.render(rig, opening);
+    };
+    const draw = (open: number, instant = false, now = performance.now()) => {
+      const dt = Math.max(0, now - lastDraw) / 1000;
+      lastDraw = now;
+      opening = clip(open);
+      if (instant || motion.matches || (dt > 0.3 && !pull)) rig.reset(opening);
+      else rig.tick(opening, dt, pull?.moved ? hold : undefined);
+      project();
+    };
     const resize = new ResizeObserver(() => {
+      if (width === node.clientWidth && height === node.clientHeight) return;
       width = node.clientWidth;
       height = node.clientHeight;
-      draw(opening, pull?.moved ? 0.35 : 0);
+      if (!width || !height) return;
+      rig = new Drape(width, height, opening);
+      project();
     });
     resize.observe(node);
 
-    if (locked) {
-      // Closed for good: the CSS velvet is all there is.
-      return () => resize.disconnect();
-    }
-
     const stop = () => {
       cancelAnimationFrame(animation);
+      window.clearTimeout(resumeTimer);
       window.clearTimeout(introTimer);
+      window.clearTimeout(fallback);
       animation = 0;
     };
 
-    const ease = (to: number, duration: number, automatic = false, tension = 0.25) => {
+    // While a page scroll has momentum, leave the last composed frame alone.
+    // No layout reads in the scroll listener. A grab always retains priority.
+    const onScroll = (event: Event) => {
+      if (!inView || pull) return;
+      if (event.target === document || (event.target instanceof Element && event.target.contains(node))) {
+        lastScroll = performance.now();
+      }
+    };
+    const deferWhileScrolling = (next: FrameRequestCallback) => {
+      const wait = lastScroll + 100 - performance.now();
+      if (pull || wait <= 0) return false;
+      resumeTimer = window.setTimeout(() => {
+        animation = requestAnimationFrame(next);
+      }, wait);
+      return true;
+    };
+    const settle = () => {
+      if (deferWhileScrolling(settle)) return;
+      draw(opening);
+      animation = rig.moving ? requestAnimationFrame(settle) : 0;
+    };
+
+    const ease = (
+      to: number,
+      duration: number,
+      automatic = false,
+      tension = 0,
+    ) => {
       stop();
       target = to;
       band?.setAttribute("aria-pressed", String(target === 1));
       const from = opening;
-      if (!duration || motion.matches || Math.abs(from - to) < 0.001) return draw(to);
-      const started = performance.now();
+      if (!inView || !duration || motion.matches) return draw(to, true);
+      if (Math.abs(from - to) < 0.001) {
+        draw(to);
+        settle();
+        return;
+      }
+      let started = performance.now();
+      lastDraw = started;
+      let paused = false;
+      const speedIn = Math.min(
+        2.0,
+        Math.max(
+          0,
+          (Math.sign(to - from) * tension * duration) /
+            Math.max(1, Math.abs(to - from) * width * 0.85),
+        ),
+      );
       const tick = (now: number) => {
+        if (deferWhileScrolling(tick)) {
+          paused = true;
+          return;
+        }
+        if (paused) {
+          // Resume from the visible pose, excluding the time spent scrolling.
+          started += now - lastDraw;
+          lastDraw = now;
+          paused = false;
+        }
         const t = clip((now - started) / duration);
         // Accelerates and settles with zero speed at either end.
-        const progress = automatic ? t * t * t * (t * (t * 6 - 15) + 10) : 1 - (1 - t) ** 3;
-        const foldPull = automatic ? tension * Math.sin(Math.PI * t) : tension * (1 - t) ** 2;
-        draw(from + (to - from) * progress, foldPull);
-        animation = t < 1 ? requestAnimationFrame(tick) : 0;
+        const progress = automatic
+          ? openingAt((t * duration) / 1000)
+          : travelAt(t) + speedIn * t * (1 + 4 * t) * (1 - t) ** 4;
+        draw(from + (to - from) * progress, false, now);
+        animation = requestAnimationFrame(t < 1 ? tick : settle);
       };
       animation = requestAnimationFrame(tick);
     };
 
     const go = (to: number, tension?: number) => {
       interrupted = true;
-      ease(to, 370 + 1050 * Math.abs(to - opening), false, tension);
+      if (photo) {
+        if (to === 0) drawn.add(instance);
+        else drawn.delete(instance);
+      }
+      const speed = Math.abs(tension ?? 0);
+      const travel = Math.abs(to - opening);
+      const time = 175 + 940 * Math.sqrt(travel);
+      ease(to, time / (1 + Math.min(0.52, speed * 0.19)), false, tension);
     };
     control.current = {
       open: (instant) => {
         interrupted = true;
+        if (target === 1 && opening === 1) return;
         if (instant) ease(1, 0);
         else go(1);
       },
     };
 
     const onRibbonClick = (event: MouseEvent) => {
-      if (event.detail && suppressClick) return;
+      if (event.detail && suppressClick) {
+        suppressClick = false;
+        return;
+      }
       go(target === 1 ? 0 : 1);
     };
     const onRibbonKey = (event: KeyboardEvent) => {
-      const next = ({ ArrowLeft: 1, ArrowRight: 0, Home: 1, End: 0 } as Record<string, number>)[event.key];
+      const next = (
+        {
+          ArrowLeft: 1,
+          ArrowRight: 0,
+          Home: 1,
+          End: 0,
+        } as Record<string, number>
+      )[event.key];
       if (next === undefined) return;
       event.preventDefault();
       go(next);
@@ -170,6 +282,8 @@ export function AuthorStage({
     band?.addEventListener("click", onRibbonClick);
     band?.addEventListener("keydown", onRibbonKey);
 
+    const axis = (event: PointerEvent) => event.clientX;
+    const cross = (event: PointerEvent) => event.clientY;
     const onCurtainSurface = (event: PointerEvent) => {
       const element = event.target as Element;
       if (band?.contains(element)) return true;
@@ -177,60 +291,134 @@ export function AuthorStage({
       const rect = node.getBoundingClientRect();
       const x = event.clientX - rect.left;
       const y = (event.clientY - rect.top) / rect.height;
-      return y > 0.08 && y < 0.91 && x < curtainEdgeAt(opening, width, height, y);
+      return x < rig.edge(y);
     };
     const onDown = (event: PointerEvent) => {
       if (!event.isPrimary || event.button !== 0 || pull) return;
       suppressClick = false;
       if (!onCurtainSurface(event)) return;
       const owner = band?.contains(event.target as Node) ? band : node;
+      if (opening < 0.7 && !interrupted) target = 0;
+      interrupted = true;
+      stop();
+      lastDraw = performance.now();
+      const bounds = node.getBoundingClientRect();
+      const at =
+        owner === band
+          ? authorTie(width, height, opening)
+          : clip((event.clientY - bounds.top) / bounds.height);
+      // Match the equilibrium travel, not an instantaneous speed-dependent
+      // offset, when catching the moving curtain halfway through the cue.
+      const start = curtainEdgeAt(opening, width, height, at);
+      const edgeAt =
+        owner === band ? tabEnd(width, height, opening, start) : start;
+      hold =
+        owner === band
+          ? { u: 1, v: at }
+          : rig.panels[0].grab(
+              event.clientX - bounds.left,
+              event.clientY - bounds.top,
+            );
       pull = {
         id: event.pointerId,
         owner,
-        from: opening,
-        x: event.clientX,
-        y: event.clientY,
-        travel: curtainEdge(0, width, height) - curtainEdge(1, width, height),
-        last: event.clientX,
+        origin: hold.grip ? { x: hold.grip.x, y: hold.grip.y } : undefined,
+        x: axis(event),
+        y: cross(event),
+        at,
+        anchor: edgeAt,
+        last: axis(event),
         time: event.timeStamp,
         velocity: 0,
         moved: false,
-        tension: 0,
       };
+      if (owner === band) {
+        node.dataset.contact = "";
+        project();
+      }
       owner.setPointerCapture(event.pointerId);
+      if (rig.moving) animation = requestAnimationFrame(settle);
     };
     const onMove = (event: PointerEvent) => {
       if (!pull || pull.id !== event.pointerId) return;
-      const dx = pull.x - event.clientX;
-      const dy = event.clientY - pull.y;
+      const dx = pull.x - axis(event);
+      const dy = cross(event) - pull.y;
       // A vertical swipe scrolls the page; only a sideways one takes the cloth.
       if (!pull.moved && Math.abs(dx) < Math.max(6, Math.abs(dy))) return;
       if (!pull.moved) {
-        interrupted = true;
         stop();
-        pull.from = opening;
         pull.moved = true;
         node.dataset.dragging = "";
       }
-      const elapsed = Math.max(12, event.timeStamp - pull.time);
-      pull.velocity = 0.42 * pull.velocity + (0.58 * (pull.last - event.clientX)) / elapsed;
-      pull.last = event.clientX;
+      const elapsed = Math.max(1, event.timeStamp - pull.time);
+      const memory = Math.exp(-elapsed / 32);
+      pull.velocity =
+        memory * pull.velocity +
+        ((1 - memory) * (pull.last - axis(event))) / elapsed;
+      pull.last = axis(event);
       pull.time = event.timeStamp;
-      pull.tension = clip(0.2 + Math.abs(pull.velocity) * 0.5);
-      draw(pull.from + dx / Math.max(1, pull.travel), pull.tension);
+
+      // Invert the drape at the actual grab height. The hem travels less than the tie.
+      let lo = 0,
+        hi = 1;
+      for (let k = 0; k < 14; k++) {
+        const v = (lo + hi) / 2;
+        const edge = curtainEdgeAt(
+          v,
+          width,
+          height,
+          pull.owner === band ? authorTie(width, height, v) : pull.at,
+        );
+        if (
+          (pull.owner === band ? tabEnd(width, height, v, edge) : edge) >
+          pull.anchor - dx
+        )
+          lo = v;
+        else hi = v;
+      }
+      if (hold?.grip && pull.origin) {
+        hold.grip.x = pull.origin.x - dx / height;
+        hold.grip.y = pull.origin.y + dy / height;
+      } else if (hold) {
+        hold.v = authorTie(width, height, (lo + hi) / 2);
+        const travel = (lo + hi) / 2;
+        const idle = width > height ? 0.019 : 0.032;
+        const limit = idle + 0.024 * clip((travel - 0.77) * 5);
+        hold.lift = limit * Math.tanh(dy / (height * limit));
+      }
+      // Coalesce high-rate pen/touch samples. The simulation still substeps
+      // at 180 Hz but uploads the mesh no more than once per display frame.
+      opening = (lo + hi) * 0.5;
+      if (!animation) animation = requestAnimationFrame(settle);
     };
     const onUp = (event: PointerEvent) => {
       if (!pull || pull.id !== event.pointerId) return;
       const held = pull;
+      delete node.dataset.contact;
+      if (held.moved) draw(opening);
+      else if (held.owner === band) project();
+      hold = undefined;
+
       pull = null;
-      if (held.owner.hasPointerCapture(event.pointerId)) held.owner.releasePointerCapture(event.pointerId);
-      if (!held.moved) return;
+      if (held.owner.hasPointerCapture(event.pointerId))
+        held.owner.releasePointerCapture(event.pointerId);
+      if (!held.moved) {
+        if (event.type !== "pointerup" || Math.abs(held.y - cross(event)) > 8) {
+          go(target);
+          suppressClick = true;
+        } else if (held.owner !== band) go(target === 1 ? 0 : 1);
+        return;
+      }
       delete node.dataset.dragging;
       suppressClick = true;
-      const quick = event.timeStamp - held.time < 100 && Math.abs(held.velocity) > 0.38;
+      const quick =
+        event.timeStamp - held.time < 100 && Math.abs(held.velocity) > 0.38;
       let destination = target;
-      if (event.type === "pointerup") destination = quick ? Number(held.velocity > 0) : Number(opening >= 0.5);
-      go(destination, held.tension);
+      if (event.type === "pointerup")
+        destination = quick
+          ? Number(held.velocity > 0)
+          : Number(opening + (target === 1 ? 0.045 : -0.045) >= 0.5);
+      go(destination, quick ? held.velocity : 0);
     };
     node.addEventListener("pointerdown", onDown);
     node.addEventListener("pointermove", onMove);
@@ -240,6 +428,7 @@ export function AuthorStage({
 
     const onMotion = (event: MediaQueryListEvent) => {
       if (event.matches) {
+        if (photo) drawn.delete(instance);
         interrupted = true;
         ease(1, 0);
       }
@@ -253,26 +442,63 @@ export function AuthorStage({
     motion.addEventListener("change", onMotion);
     document.addEventListener("visibilitychange", onHidden);
 
-    // The cloth: WebGL loads after first paint; the CSS velvet stands in until then.
-    import("./curtain-gl").then(({ createCurtain }) => {
+    // Opening never depends on the GPU. Give the portrait a short head
+    // start and reveal once per visit, even when a reader returns at y=0.
+    seen.add(instance);
+    if (startOpen) drawn.delete(instance);
+    if (opening < 1 && !interrupted) {
+      target = 0;
+      const portrait = node.querySelector("img");
+      const begin = () => {
+        if (disposed || interrupted || introTimer) return;
+        introTimer = window.setTimeout(() => {
+          if (!interrupted) ease(1, duration(), true, 0.56);
+        }, 90);
+      };
+      if (!portrait || portrait.complete) begin();
+      else portrait.decode().then(begin, begin);
+      fallback = window.setTimeout(begin, 300);
+    }
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    // A return to a work can put the stage entirely above the viewport.
+    // Defer the GL context until needed, and finish an unseen cue without
+    // uploading a single offscreen frame. A manual close stays closed.
+    let loading = false;
+    const visibility = new IntersectionObserver(([entry]) => {
+      const visible = entry.isIntersecting && entry.intersectionRatio > 0;
       if (disposed) return;
-      curtain = createCurtain(cloth, node);
-      const ready = curtain?.ready ?? Promise.resolve(false);
-      if (opening < 1) {
-        Promise.race([ready, new Promise((resolve) => window.setTimeout(resolve, 350))]).then(() => {
-          if (disposed || interrupted) return;
-          introTimer = window.setTimeout(() => {
-            if (!interrupted) ease(1, 2350, true, 0.6);
-          }, 280);
-        });
+      if (!visible) {
+        if (inView && !pull) {
+          inView = false;
+          const rest = interrupted ? target : 1;
+          if (animation || opening !== rest) ease(rest, 0);
+          interrupted = true;
+        }
+        return;
       }
-      void ready.then(() => !disposed && curtain?.render(opening));
-    });
+      inView = true;
+      // Reuse the settled canvas when scrolling back up. Repaint only if
+      // there was a resize or a still-moving curtain finished off screen.
+      if (needsPaint) project();
+      if (loading || curtain) return;
+      loading = true;
+      import("./curtain-gl")
+        .then(({ createCurtain }) => {
+          if (disposed || !inView) return;
+          curtain = createCurtain(cloth);
+          project();
+        })
+        .catch(() => { /* Keep the CSS cloth. */ })
+        .finally(() => { loading = false; });
+    }, { threshold: 0.001 });
+    visibility.observe(node);
 
     return () => {
       disposed = true;
       stop();
       resize.disconnect();
+      visibility.disconnect();
+      document.removeEventListener("scroll", onScroll, true);
       band?.removeEventListener("click", onRibbonClick);
       band?.removeEventListener("keydown", onRibbonKey);
       node.removeEventListener("pointerdown", onDown);
@@ -285,72 +511,141 @@ export function AuthorStage({
       curtain?.destroy();
       control.current = null;
     };
-  }, [locked]);
+  }, [locked, photo, instance, startOpen]);
 
   const goToWorks = (event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
-    control.current?.open(true);
+    control.current?.open(false);
     const library = document.getElementById(libraryId);
-    library?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    library?.scrollIntoView({
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    });
     library?.focus({ preventScroll: true });
   };
 
   return (
-    <section ref={stage} className={`as${locked ? " as--closed" : ""}`} style={{ "--tie": `${CURTAIN_TIE_Y * 100}%` } as CSSProperties}>
-      <div className="as-scenery" aria-hidden="true">
+    <section ref={stage} className={`ast${locked ? " ast--still" : ""}`}>
+      <div className="ast-scenery" aria-hidden="true">
         {photo && (
-          <div className="as-portrait">
+          <div className="ast-portrait">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo} alt="" fetchPriority="high" decoding="async" style={{ objectPosition: focus ?? "50% 40%" }} />
+            <img
+              src={photo}
+              alt=""
+              fetchPriority="high"
+              decoding="async"
+              style={{ objectPosition: focus ?? "50% 40%" }}
+            />
           </div>
         )}
-        <div className="as-vignette" />
+        <div className="ast-vignette" />
       </div>
-      <div className="as-velvet" aria-hidden="true"><div className="as-fabric" /></div>
-      {!locked && <canvas ref={canvas} className="as-cloth" aria-hidden="true" />}
-      <div className="as-floor" aria-hidden="true" />
-      <header className="as-top">{header}</header>
+      <div className="ast-velvet" aria-hidden="true">
+        <div className="ast-fabric" />
+      </div>
+      {!locked && (
+        <canvas ref={canvas} className="ast-cloth" aria-hidden="true" />
+      )}
+
       {locked ? (
-        <span className="as-ribbon as-ribbon--still" aria-hidden="true"><RibbonArt /></span>
+        <span className="ast-ribbon ast-ribbon--still" aria-hidden="true">
+          <canvas className="ast-ribbon__strip" aria-hidden="true" />
+        </span>
       ) : (
-        <button ref={ribbon} type="button" className="as-ribbon" aria-label={curtainLabel} title={ribbonHint} aria-pressed="true">
-          <RibbonArt />
+        <button
+          ref={ribbon}
+          type="button"
+          className="ast-ribbon"
+          aria-label={curtainLabel}
+          title={ribbonHint}
+          aria-pressed="true"
+        >
+          <canvas className="ast-ribbon__strip" aria-hidden="true" />
         </button>
       )}
-      <div className="as-identity">
-        {title}
-        {handle && <p className="as-handle">{handle}</p>}
-      </div>
-      <div className="as-bottom">
-        {actions}
-        <a className="as-to-works" href={`#${libraryId}`} onClick={goToWorks}>
-          <span>{toWorks}</span>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v13m-5-5 5 5 5-5" /></svg>
-        </a>
-      </div>
+      <a className="ap-skip" href={`#${libraryId}`} onClick={goToWorks}>
+        {toWorks}
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3v17m-6-6 6 6 6-6" />
+        </svg>
+      </a>
     </section>
   );
 }
 
-function RibbonArt() {
-  return (
-    <span className="as-ribbon__art" aria-hidden="true">
-      <span className="as-ribbon__body" />
-      <span className="as-ribbon__tip" />
-      <span className="as-ribbon__word" />
-      <span className="as-ribbon__puck" />
-    </span>
-  );
-}
-
 /** The curtain's geometry as CSS variables: the fallback cloth, the ribbon and the name follow it. */
-function paint(node: HTMLElement, opening: number, width: number, height: number) {
-  const { edge, upperFlare } = curtainShape(opening, width, height);
-  const points = edgeSamples.map((y) => `${curtainEdgeAt(opening, width, height, y).toFixed(1)}px ${y * 100}%`);
-  node.style.setProperty("--ribbon-ink", clip((edge - 78) / 26).toFixed(3));
-  node.style.setProperty("--edge", `${edge}px`);
-  node.style.setProperty("--top-flare", `${upperFlare}px`);
-  node.style.setProperty("--stage-width", `${width}px`);
-  node.style.setProperty("--fabric-clip", `polygon(0 0,${points.join(",")},0 100%)`);
+function paint(
+  node: HTMLElement,
+  opening: number,
+  width: number,
+  height: number,
+  rig?: Drape,
+) {
+  const shape = authorShape(opening, width, height);
+  const { edge, upperFlare } = shape;
+
+  node.style.setProperty("--reveal", opening.toFixed(4));
+
+  const boundary = (t: number) =>
+    rig ? rig.edge(t) : curtainEdgeAt(opening, width, height, t, shape);
+  // Once the renderer owns the cloth, updating the hidden CSS mask and
+  // all its inherited properties on every pointer sample just wastes a frame.
+  if (!node.querySelector(".ast-cloth[data-rendered]") || !rig) {
+    const samples = rig
+      ? Array.from({ length: H + 1 }, (_, i) => i / H)
+      : edgeSamples;
+    const points = samples.map(
+      (y) => `${boundary(y).toFixed(1)}px ${y * 100}%`,
+    );
+    const bounds = velvetBounds(width, height);
+    const hidden = beyondWing(width, height, opening);
+    const plateWidth =
+      (Math.max(shape.lowerFlare, upperFlare) + edge + hidden) / bounds.span;
+    node.style.setProperty(
+      "--nap-size",
+      plateWidth + "px " + height / bounds.drop + "px",
+    );
+    node.style.setProperty(
+      "--nap-origin",
+      -hidden -
+        bounds.left * plateWidth +
+        "px " +
+        (-height * bounds.top) / bounds.drop +
+        "px",
+    );
+    node.style.setProperty("--edge", boundary(authorTie(width, height, opening)) + "px");
+    node.style.setProperty("--top-flare", `${upperFlare}px`);
+    node.style.setProperty("--stage-width", `${width}px`);
+    node.style.setProperty(
+      "--fabric-clip",
+      `polygon(0 0,${points.join(",")},0 100%)`,
+    );
+  }
+  const tie = authorTie(width, height, opening);
+  const pin = rig?.panels[0].binding();
+  paintRibbon(
+    node,
+    width,
+    ribbonPose(
+      width,
+      height,
+      opening,
+      pin?.x ?? boundary(tie),
+      pin?.y ?? tie * height,
+    ),
+  );
   node.dataset.opening = opening.toFixed(3);
 }

@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { boksOrigin } from "@/app/layout";
-import { authorShareTitle } from "@/lib/boks/share-link";
-import { authorSharePitch, loadAuthorForShare, loadMovedAuthorHandle } from "@/lib/boks/author-preview";
+import { loadAuthorForShare, loadMovedAuthorHandle } from "@/lib/boks/author-preview";
+import { authorLinkPreview } from "@/lib/boks/author-link-preview";
 import { AuthorArrival } from "./author-arrival";
 import { authorPortraitFor } from "@/components/boks/author-portraits";
-import { authorShareImage } from "@/lib/boks/author-share-image";
 import { OgVideo } from "@/components/boks/og-video";
 
 /**
@@ -28,24 +27,18 @@ async function handleFrom(params: RouteParams | Promise<RouteParams>) {
 
 export async function generateMetadata({ params }: { params: RouteParams | Promise<RouteParams> }): Promise<Metadata> {
   const handle = await handleFrom(params);
-  let author = await loadAuthorForShare(handle);
-  // An earlier address previews as the page it now leads to.
-  if (!author) {
-    const moved = await loadMovedAuthorHandle(handle);
-    if (moved) author = await loadAuthorForShare(moved);
-  }
-  const url = `${boksOrigin}/@${author?.handle ?? handle}`;
-  if (!author) {
+  const preview = await authorLinkPreview(handle, boksOrigin);
+  const url = `${boksOrigin}/@${preview?.handle ?? handle}`;
+  if (!preview) {
     return { title: "boks", alternates: { canonical: url }, openGraph: { type: "website", url, siteName: "boks", title: "boks" } };
   }
-  const title = authorShareTitle(author.name, author.handle);
-  const description = authorSharePitch(author);
-  const { large, ...image } = authorShareImage(boksOrigin, { handle: author.handle, photoVersion: author.photoVersion ?? null, shareCard: author.shareCard ?? null });
+  const { title, description } = preview;
+  const { large, ...image } = preview.image;
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { type: "profile", siteName: "boks", url, title, description, images: [{ ...image, alt: author.name }] },
+    openGraph: { type: "profile", siteName: "boks", url, title, description, images: [{ ...image, alt: preview.name }] },
     twitter: { card: large ? "summary_large_image" : "summary", title, description, images: [image.url] },
   };
 }

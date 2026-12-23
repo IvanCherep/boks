@@ -5,7 +5,7 @@ import { useReaderPreferences } from "@/components/boks/reader-preferences";
 import { ReaderBackIcon as ArrowLeft } from "@/components/boks/reader/reader-icons";
 import { FormatControls, FormatStatus, type FormatPlaybackState } from "@/components/boks/cinema/format-controls";
 import { ReadingFinale, type FinaleActions } from "@/components/boks/reading-finale";
-import { FormatCurtain } from "@/components/boks/author-stage/format-curtain";
+import { FormatCurtain } from "@/components/boks/series-curtain/format-curtain";
 import { StoryMomentScene } from "@/components/boks/cinema/story-moment";
 import {
   momentDueAt,

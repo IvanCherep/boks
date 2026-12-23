@@ -148,6 +148,7 @@ export function AuthorSheet({
     const next = !author.following;
     if (next) haptic("confirm");
     setBusy(true);
+    setStatus("");
     setAuthor({
       ...author,
       following: next,

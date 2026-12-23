@@ -675,10 +675,7 @@ export function MyPage({
     const kitWorks = items.filter((item) => !seriesShownAsWork(item)).map(kitWork).filter((entry): entry is Extract<KitSubject, { kind: "work" }> => entry?.kind === "work");
     const kitPage: KitSubject = {
       kind: "page", name, photo,
-      covers: kitWorks.map((entry) => entry.cover).filter((cover): cover is string => Boolean(cover)).slice(0, 3),
-      works: kitWorks.length,
-      series: kitWorks.filter((entry) => entry.series).length,
-      items: kitWorks.slice(0, 3).map(({ title, cover, series }) => ({ title, cover, series })),
+      items: kitWorks.map(({ title, cover, focus }) => ({ title, cover, focus })),
     };
     const [, origin, id, action] = view.split("/");
     const subject = origin === "page" ? kitPage : kitWorks.find(entry => entry.bokId === id);

@@ -1,7 +1,7 @@
 # Where boks Stands
 
 The standing summary: what is live, what is not, and what is known to be open,
-newest first. A new session reads this after `CONTEXT.md`. Updated 2026-12-19.
+newest first. A new session reads this after `CONTEXT.md`. Updated 2026-12-23.
 
 > **⚠️ Since 2026-11-07 production is our own server, not Cloudflare/Supabase Cloud.** Release only with
 > `npm run deploy` (no downtime), migrations with `bash deploy/migrate.sh`, rollback with
@@ -14,6 +14,21 @@ go stale in a day; run the commands in `AGENTS.md` for current numbers.
 ---
 
 ## Live, every study switched off
+
+**The author's page has the designers' new look (v157, 2026-12-23).** The first
+screen of `/@handle` is a stage (`components/boks/author-stage/`,
+`app/author-page.css`): velvet simulated as a hanging cloth, gathered by the
+boks ribbon, opens on the black-and-white portrait. The reader draws it by the
+ribbon or the cloth, with a finger, the mouse or the keys; closed by hand, it
+stays closed. Without WebGL the same folds are drawn in Canvas 2D; with reduced
+motion it stands open; without a photo it stays closed. The HTML from the server
+already shows the closed curtain and the name in its place, so nothing jumps.
+How a portrait sits is set per picture in `author-stage/framing.ts`; a new photo
+takes the standard frame. Below: the boks as 3:5 covers with each Series'
+length, or as a list. Share opens a dialog with the link's real preview and
+three cards for a story or a post (`docs/story-kit.md`). The curtain around a
+Series is the earlier cloth, kept apart: `components/boks/series-curtain/`,
+`app/series-curtain.css`.
 
 **Dmitry Vodennikov's birthday on the home page (22 December 2026, one day).**
 From 00:00 to 24:00 by Moscow time, for every reader, the home page opens with
@@ -601,16 +616,8 @@ and of the last two days stay, so open tabs keep working; an older tab reloads
 itself once (`lib/boks/stale-release.ts`). Migrations: `deploy/migrate.sh`.
 The Cloudflare `wrangler deploy` script is gone; `docs/hosting.md` -> Deploy.
 
-**The author page opens on a stage (2026-11-10).** The first screen of every
-author's page (`components/boks/author-stage/`, `app/author-stage.css`, design:
-the boks-author-stage handoff) is a red velvet curtain gathered by the yellow
-boks ribbon. With a photo it opens on the black-and-white portrait, and the
-reader can draw it by the ribbon or the cloth, or press the ribbon (keys too);
-without a photo it stays closed and the name stands on the velvet. "To the
-boks" scrolls to the library. Light: a 48 KB velvet and a few KB of ribbon in
-`public/share/curtain/stage/`, one WebGL shader that draws only while the
-curtain moves and loads after first paint, the CSS velvet as its fallback and
-the whole of the closed curtain. Reduced motion: open at once.
+**The author page opens on a stage (2026-11-10, design v157 since 2026-12-23).**
+See the entry of 2026-12-23 at the top of this section.
 
 **Every bok link previews with the curtain (2026-11-10).** `/b/<id>` gives
 messengers the approved curtain card: its cover behind the boks curtain, the
