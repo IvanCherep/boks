@@ -29,7 +29,7 @@ function readFilters() {
   return { q: params.get("q") ?? "", label: params.get("label") ?? "", year: params.get("year") ?? "" };
 }
 
-export function AuthorCardMaterialsPage({ data }: { data: AuthorCardMaterials | null }) {
+export function AuthorCardMaterialsPage({ data, pinned = null }: { data: AuthorCardMaterials | null; pinned?: string | null }) {
   const w = useMessages(cardWords);
   const language = useUiLanguage();
   const [filters, setFilters] = useState({ q: "", label: "", year: "" });
@@ -85,7 +85,7 @@ export function AuthorCardMaterialsPage({ data }: { data: AuthorCardMaterials | 
   return (
     <div className="bxc bxc--paper">
       <header className="bxc-bar bxc-bar--paper">
-        <a className="bxc-back bxc-back--words" href={cardPath(data.handle)}>
+        <a className="bxc-back bxc-back--words" href={cardPath(data.handle, pinned)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M20 12H4m7-7-7 7 7 7" />
           </svg>
@@ -95,7 +95,7 @@ export function AuthorCardMaterialsPage({ data }: { data: AuthorCardMaterials | 
       </header>
       <main className="bxc-library">
         <header className="bxc-mast">
-          <a className="bxc-mast__author" href={cardPath(data.handle)}>
+          <a className="bxc-mast__author" href={cardPath(data.handle, pinned)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {photo ? <img src={photo} alt="" width={32} height={32} /> : null}
             {name}

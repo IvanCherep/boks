@@ -1,6 +1,6 @@
 /*
  * An author's визитка: the card page (`.bxc--stage`, always the dark stage of
- * the design) and its materials page (`.bxc--paper`, in the site's light or
+ * the design; the printed card is `card-print.css`) and its materials page (`.bxc--paper`, in the site's light or
  * dark theme). Design: Boks-Author-Desk-2026-12-16, `card/{style,edition,
  * library,material-entry}.css`, ported under `.bxc` so nothing leaks out.
  */
@@ -71,7 +71,6 @@
 .bxc :is(a, button) { -webkit-tap-highlight-color: transparent; }
 .bxc :focus-visible { outline: 2px solid var(--bxc-focus); outline-offset: 3px; }
 .bxc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.bxc-filters { position: absolute; pointer-events: none; }
 
 /* ------------------------------------------------------------ the bar */
 
@@ -137,28 +136,18 @@
 .bxc-atmosphere::before {
   background-image: url("/card/dusk-wash.webp");
   opacity: .58;
-  animation: bxc-dusk 17s ease-in-out -5s infinite alternate;
 }
 .bxc-atmosphere::after {
   background-image: url("/card/umber-wash.webp");
   opacity: .44;
-  animation: bxc-umber 23s ease-in-out -15s infinite alternate;
 }
-@keyframes bxc-dusk {
-  from { transform: translate(-6%, 5%) rotate(-5deg) scale(1.04); }
-  to { transform: translate(7%, -5%) rotate(5deg) scale(1.13); }
-}
-@keyframes bxc-umber {
-  from { transform: translate(6%, 6%) rotate(4deg) scale(1.1); }
-  to { transform: translate(-7%, -4%) rotate(-5deg) scale(1.03); }
-}
-.bxc--stage :is(.bxc-bar, .bxc-sharing, .bxc-card *) { -webkit-user-select: none; user-select: none; }
+.bxc--stage :is(.bxc-bar, .bxc-sharing, .bxp *) { -webkit-user-select: none; user-select: none; }
 .bxc-page {
   --bxc-bar: clamp(4rem, 9svh, 5.5rem);
   width: min(100% - 3rem, 50rem);
   margin-inline: auto;
 }
-.bxc-page .bxc-back { color: var(--bxc-ink); }
+.bxc-page .bxc-back { color: var(--bxc-ink); padding-inline: .55rem .7rem; border: 0; border-radius: calc(.56rem * var(--bxc-corner)); corner-shape: squircle; background: none; font: 550 .94rem/1.2 var(--bxc-sans); }
 .bxc-sharing {
   --card-width: 33.5rem;
   min-height: calc(100svh - var(--bxc-bar));
@@ -175,75 +164,7 @@
 }
 .bxc-stage {
   width: var(--card-fit);
-  perspective: 880px;
-  container-type: inline-size;
-  touch-action: pinch-zoom;
 }
-
-/* ------------------------------------------------------------ the card */
-
-.bxc-card {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 3cqi;
-  min-height: 55.556cqi;
-  padding: 6.1cqi 5.2cqi 4.6cqi 6.55cqi;
-  overflow: hidden;
-  border-radius: 2px;
-  color: #2f2c2c;
-  background: linear-gradient(112deg, #f7f2e9, #f0eae1 65%, #f4eee5);
-  box-shadow: 0 1px 0 #beafa0, 0 2px 3px #110f111c, var(--shadow-x, 0px) var(--shadow-y, 12px) 32px -11px #100e104d;
-  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateZ(var(--lift, 0px));
-}
-.bxc-card__paper, .bxc-card__sheen {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  border-radius: inherit;
-}
-.bxc-card__paper {
-  background: url("/card/cotton-paper.png") 0 0 / 280px 280px repeat;
-  mix-blend-mode: multiply;
-  opacity: .16;
-}
-.bxc-card__sheen {
-  inset: -24%;
-  background: radial-gradient(ellipse at 22% 30%, #fff1d6 0%, transparent 49%), radial-gradient(ellipse at 85% 83%, #a6a4bc 0%, transparent 55%);
-  mix-blend-mode: soft-light;
-  opacity: .6;
-  transform: translate(var(--light-x, 0%), var(--light-y, 0%));
-}
-.bxc-card__identity { min-width: 0; padding-inline-end: 1.25cqi; }
-.bxc-card__name {
-  font-family: var(--bxc-serif);
-  font-size: var(--name-size, 11.9cqi);
-  font-weight: 700;
-  font-variation-settings: "opsz" 60;
-  line-height: .99;
-  letter-spacing: -.035em;
-  filter: url(#bxc-letterpress);
-  overflow-wrap: anywhere;
-}
-.bxc-card__name > span { display: block; text-wrap: balance; }
-.bxc-card__period { display: inline; color: #d84832; }
-.bxc .bxc-card__role {
-  margin-top: 1.65cqi;
-  color: #51515b;
-  text-shadow: 0 .65px .2px #ffffffd9;
-  font: 400 max(.875rem, 3.45cqi)/1.15 var(--bxc-serif);
-}
-.bxc-card__footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 3cqi; }
-.bxc-card__address {
-  padding-bottom: 1.15cqi;
-  color: #3a3941;
-  font: italic max(.8125rem, 3.25cqi)/1.13 var(--bxc-serif);
-  overflow-wrap: anywhere;
-}
-.bxc-card__disc { flex: none; display: block; width: 14.2cqi; height: auto; -webkit-user-drag: none; -webkit-touch-callout: none; }
 
 /* ------------------------------------------------------------ under the card */
 
@@ -575,8 +496,6 @@
   .bxc[data-channels="5"] .bxc-channels > :nth-child(4) { grid-column: 2 / span 2; }
 }
 @media (max-width: 620px) and (orientation: portrait) {
-  .bxc-card { min-height: 65cqi; padding-block: 7cqi 5cqi; }
-  .bxc-card__identity { padding-inline-end: 0; }
   .bxc-action--primary svg { display: none; }
 }
 @media (max-width: 380px) {
@@ -616,9 +535,6 @@
   .bxc-pick__source { font-size: .74rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bxc-card, .bxc-card__sheen { transform: none; }
-  .bxc-stage { touch-action: auto; }
-  .bxc-atmosphere::before, .bxc-atmosphere::after { animation: none; }
   .bxc * { transition: none !important; }
 }
 

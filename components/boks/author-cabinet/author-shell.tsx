@@ -91,7 +91,7 @@ function sectionOfHash(hash: string): CabinetSection {
 /** The design narrows the frame while a piece, a picture or a form fills the page. */
 function focusedOf(section: CabinetSection, hash: string) {
   const work = section === "workshop" && (hash === "#add" || hash.startsWith("#w/"));
-  return { work, focused: work || /^#(profile-(photo|preview)|book-edit|my-page-|stats\/|bok\/|card-)/.test(hash) };
+  return { work, focused: work || /^#(profile-(photo|preview)|book-edit|my-page-|stats\/|bok\/|card-(?!design))/.test(hash) };
 }
 
 type Slots = { mail: HTMLElement | null; table: HTMLElement | null };

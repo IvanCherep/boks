@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/boks/supabase-client";
+import { cardDesignOf } from "@/lib/boks/author-card/designs";
 import { channelFrom, materialFrom, type CardChannel, type CardLink, type CardMaterial, type CardNetwork } from "@/lib/boks/author-card/model";
 
 /**
@@ -15,6 +16,8 @@ export type MyCard = {
   handle: string | null;
   name: string | null;
   canEdit: boolean;
+  /** The chosen look (`designs.ts`). */
+  design: string;
   channels: CardChannel[];
   materials: CardMaterial[];
 };
@@ -60,8 +63,16 @@ export async function loadMyCard(spaceId: string | null = null): Promise<MyCard>
     handle: typeof raw.handle === "string" ? raw.handle : null,
     name: typeof raw.name === "string" ? raw.name : null,
     canEdit: raw.canEdit === true,
+    design: cardDesignOf(raw.design).id,
     ...cardFrom(raw),
   };
+}
+
+export async function saveMyCardDesign(spaceId: string | null, design: string) {
+  const result = await client().rpc("set_my_author_card_design", { p_space_id: spaceId, p_design: design });
+  if (result.error) throw result.error;
+  const raw = (result.data ?? {}) as { spaceId?: unknown; design?: unknown };
+  return { spaceId: typeof raw.spaceId === "string" ? raw.spaceId : spaceId, design: cardDesignOf(raw.design).id };
 }
 
 export async function saveMyCardChannel(spaceId: string | null, draft: ChannelDraft) {

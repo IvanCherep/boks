@@ -1,6 +1,6 @@
 import { loadAuthorCard } from "@/lib/boks/author-card/load";
 import { cardImage } from "@/lib/boks/author-card/card-image";
-import { cardImageLanguage } from "@/lib/boks/author-card/model";
+import { cardImageDesign, cardImageLanguage } from "@/lib/boks/author-card/model";
 import { authorNameIn } from "@/lib/i18n/latin-name";
 import { cardWords } from "@/components/boks/author-card/words";
 
@@ -11,10 +11,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ hand
   const { handle } = await params;
   const card = await loadAuthorCard(String(handle));
   if (!card) return new Response("Not found", { status: 404, headers: { "Cache-Control": "public, max-age=60" } });
-  const language = cardImageLanguage(new URL(request.url).searchParams);
+  const search = new URL(request.url).searchParams;
+  const language = cardImageLanguage(search);
   try {
     const bytes = await cardImage(
-      { name: card.name ? authorNameIn(language, card.name) : `@${card.handle}`, handle: card.handle, role: cardWords[language].role },
+      { name: card.name ? authorNameIn(language, card.name) : `@${card.handle}`, handle: card.handle, role: cardWords[language].role, design: cardImageDesign(search) ?? card.design },
       request
     );
     return new Response(bytes, {

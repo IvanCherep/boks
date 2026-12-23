@@ -7809,7 +7809,38 @@ begin
     'a guest reads every material');
   perform public.boks_assert(public.get_boks_card_cover(v_first) ->> 'version' = '1', 'a cover is served by its material''s id');
   perform public.boks_assert(public.get_boks_author_card('cd_nobody') is null, 'an unknown page has no card');
+  perform public.boks_assert(public.get_boks_author_card('cd_author') ->> 'design' = 'classic', 'a card nobody dressed is the classic one');
   reset role;
+
+  -- The card's design (20261223100000_boks_card_designs.sql).
+  perform public.boks_test_login(author);
+  perform public.boks_assert(public.set_my_author_card_design(v_space, 'wolf') ->> 'design' = 'wolf'
+      and public.get_my_author_card(null) ->> 'design' = 'wolf', 'the author chooses a design');
+  foreach v_error in array array['removed', 'WOLF', ''] loop
+    begin
+      perform public.set_my_author_card_design(v_space, v_error);
+      raise exception 'accepted %', v_error;
+    exception when others then
+      perform public.boks_assert(sqlerrm like '%no such card design%', 'an unknown design is refused: ' || v_error);
+    end;
+  end loop;
+  perform public.boks_test_logout();
+  set local role anon;
+  perform public.boks_assert(public.get_boks_author_card('cd_author') ->> 'design' = 'wolf'
+      and public.get_boks_author_card_materials('cd_author') ->> 'design' = 'wolf', 'a guest sees the chosen design');
+  reset role;
+  perform public.boks_test_login(rival);
+  v_error := null;
+  begin
+    perform public.set_my_author_card_design(v_space, 'pan');
+  exception when others then v_error := sqlerrm;
+  end;
+  perform public.boks_assert(v_error like '%not available%', 'another author cannot dress the card');
+  perform public.set_my_author_card_design(null, 'pan');
+  perform public.boks_test_logout();
+  perform public.boks_assert((select card_design from public.author_spaces where id = v_space) = 'wolf',
+    'an author''s choice changes their own card only');
+  perform public.boks_assert(not has_function_privilege('anon', 'public.set_my_author_card_design(uuid, text)', 'execute'), 'a guest chooses nothing');
 
   perform public.boks_test_login(rival);
   v_error := null;

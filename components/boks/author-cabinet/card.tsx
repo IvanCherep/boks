@@ -24,6 +24,7 @@ import {
   type CardNetwork,
 } from "@/lib/boks/author-card/model";
 import { parseLinkList } from "@/lib/boks/author-card/link-list";
+import { knownCardDesign } from "@/lib/boks/author-card/designs";
 import { ChannelIcon, channelName } from "@/components/boks/author-card/card-ui";
 import {
   addMyCardLinks,
@@ -32,6 +33,7 @@ import {
   removeMyCardItem,
   restoreMyCardItem,
   saveMyCardChannel,
+  saveMyCardDesign,
   saveMyCardMaterial,
   saveMyCardOrder,
   setMyCardPick,
@@ -41,18 +43,29 @@ import {
   type MyCard,
 } from "@/components/boks/author-card/data";
 import { cardEditorWords, type CardEditorWords } from "./card-words";
+import type { CardPerson } from "@/components/boks/author-card/print";
+import { DesignGallery, DesignStrip, DesignTryOn, useCardPerson } from "./card-designs";
+import { startRowDrag } from "./row-drag";
 import { Icon, Sheet, Topbar } from "./ui";
 
 /**
  * "My card" in the author cabinet (2026-12-17): the визитка's links and
- * materials (`docs/author-card.md`). One list screen and three forms, as hash
- * views like "Books"; the card itself is the public page `/@handle/card`.
+ * materials (`docs/author-card.md`). One list screen, three forms, and the
+ * card's look (`card-designs.tsx`), as hash views like "Books"; the card
+ * itself is the public page `/@handle/card`.
  * Every rule is the database's (`20261217100000_boks_author_cards.sql`);
  * this screen only says it earlier.
  */
 
-export type CardView = "card" | "card-channel" | "card-material" | "card-paste";
-export const cardViews = new Set<string>(["card", "card-channel", "card-material", "card-paste"]);
+export type CardView = "card" | "card-channel" | "card-material" | "card-paste" | "card-designs" | `card-design/${string}`;
+const cardViews = new Set<string>(["card", "card-channel", "card-material", "card-paste", "card-designs"]);
+const triedDesign = (view: string) => (view.startsWith("card-design/") ? knownCardDesign(view.slice("card-design/".length)) : null);
+export const isCardView = (view: string): view is CardView => cardViews.has(view) || Boolean(triedDesign(view));
+
+/** How a design screen is left: by history when the cabinet opened it, so no step is left behind. */
+type DesignStep = { cardBack?: boolean; cardDepth?: number };
+const designStep = () => (window.history.state ?? {}) as DesignStep;
+export type CardMove = { replace?: boolean; state?: DesignStep; keepScroll?: boolean };
 
 /** Which entry a form edits; kept for this tab only, like the books form. Null: a new one. */
 let editing: string | null = null;
@@ -141,7 +154,7 @@ function MaterialThumb({
 
 type Removed = { kind: "channel" | "material"; id: string; title: string };
 
-export function AuthorCardEditor({ view, go, toast }: { view: CardView; go: (next: "library" | CardView) => void; toast: (text: string) => void }) {
+export function AuthorCardEditor({ view, go, toast }: { view: CardView; go: (next: "library" | CardView, move?: CardMove) => void; toast: (text: string) => void }) {
   const w = useMessages(cardEditorWords);
   const language = useUiLanguage();
   const [data, setData] = useState<MyCard | null>(null);
@@ -226,6 +239,31 @@ export function AuthorCardEditor({ view, go, toast }: { view: CardView; go: (nex
     </div>
   ) : null;
 
+  const person = useCardPerson(data);
+  const tried = triedDesign(view);
+  // What lies under the try-on: the screen it was opened from, still in place.
+  const [base, setBase] = useState<"card" | "card-designs">("card");
+  if ((view === "card" || view === "card-designs") && base !== view) setBase(view);
+  const screen = tried ? base : view;
+  function openDesign(id: string) {
+    // From "My card" one step leads back to it, from the gallery opened there two.
+    const depth = view === "card" ? 1 : designStep().cardDepth ? 2 : undefined;
+    go(`card-design/${id}`, { state: { cardBack: true, cardDepth: depth }, keepScroll: true });
+  }
+  function leaveDesign(to: "card" | "card-designs") {
+    if (designStep().cardBack) window.history.back();
+    else go(to, { replace: true });
+  }
+  async function chooseDesign(id: string) {
+    if (!data) return;
+    const saved = await saveMyCardDesign(data.spaceId, id);
+    update(saved);
+    toast(w.designSaved);
+    const depth = designStep().cardDepth;
+    if (depth) window.history.go(-depth);
+    else go("card", { replace: true });
+  }
+
   if (data && view === "card-channel") {
     const channel = editing ? (data.channels.find((item) => item.id === editing) ?? null) : null;
     return (
@@ -289,10 +327,34 @@ export function AuthorCardEditor({ view, go, toast }: { view: CardView; go: (nex
     );
   }
 
+  const tryOn = data?.canEdit && tried ? (
+    <DesignTryOn
+      data={data}
+      id={tried.id}
+      w={w}
+      onTurn={(id) => go(`card-design/${id}`, { replace: true, state: designStep(), keepScroll: true })}
+      onBack={() => leaveDesign(base)}
+      onChoose={chooseDesign}
+    />
+  ) : null;
+
+  if (data?.canEdit && screen === "card-designs") {
+    return (
+      <>
+        <DesignGallery data={data} person={person} w={w} onOpen={openDesign} onBack={() => leaveDesign("card")} />
+        {tryOn}
+      </>
+    );
+  }
+
   return (
+    <>
     <CardHome
       w={w}
       data={data}
+      person={person}
+      onDesign={openDesign}
+      onDesigns={() => go("card-designs", { state: { cardBack: true, cardDepth: 1 } })}
       failed={failed}
       onRetry={() => {
         setFailed(null);
@@ -307,6 +369,8 @@ export function AuthorCardEditor({ view, go, toast }: { view: CardView; go: (nex
       toast={say}
       undo={undoStrip}
     />
+    {tryOn}
+    </>
   );
 }
 
@@ -315,6 +379,9 @@ export function AuthorCardEditor({ view, go, toast }: { view: CardView; go: (nex
 function CardHome({
   w,
   data,
+  person,
+  onDesign,
+  onDesigns,
   failed,
   onRetry,
   onEdit,
@@ -325,6 +392,9 @@ function CardHome({
 }: {
   w: CardEditorWords;
   data: MyCard | null;
+  person: CardPerson;
+  onDesign: (id: string) => void;
+  onDesigns: () => void;
   failed: string | null;
   onRetry: () => void;
   onEdit: (kind: "channel" | "material", id: string | null) => void;
@@ -336,7 +406,8 @@ function CardHome({
   const language = useUiLanguage();
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(cardPageSize);
-  const [ordering, setOrdering] = useState<"channel" | "material" | null>(null);
+  const [ordering, setOrdering] = useState(false);
+  const [moved, setMoved] = useState("");
   const [busy, setBusy] = useState(false);
 
   const materials = useMemo(() => data?.materials ?? [], [data]);
@@ -376,6 +447,31 @@ function CardHome({
       setBusy(false);
     }
   }
+
+  /** The handle of a row: drag it, or move the row with the arrow keys, Home and End. */
+  const handle = (kind: "channel" | "material", id: string, title: string, index: number, last: number) => (
+    <button
+      type="button"
+      className="cde-handle"
+      data-handle={id}
+      aria-label={w.dragRow(title)}
+      title={w.dragHint}
+      onPointerDown={(event) => { if (!busy) startRowDrag(event, (from, to) => void move(kind, from, to)); }}
+      onKeyDown={(event) => {
+        const to = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: last }[event.key];
+        if (to === undefined || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        if (busy || to < 0 || to > last || to === index) return;
+        void move(kind, index, to);
+        setMoved(w.movedTo(title, to + 1, last + 1));
+        window.requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-handle="${id}"]`)?.focus());
+      }}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        {[6, 12, 18].map((y) => [9, 15].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.5" />))}
+      </svg>
+    </button>
+  );
 
   async function togglePick(material: CardMaterial) {
     if (busy) return;
@@ -440,26 +536,30 @@ function CardHome({
     );
   }
 
-  const visible = ordering === "material" ? materials : found.slice(0, shown);
+  const visible = ordering ? materials : found.slice(0, shown);
   return (
     <main className="page pe-page cde-page">
-      {heading}
-      {data.handle && (
+      <header className="pe-heading cde-heading">
+        <h1>
+          {w.title}
+          <span className="dot">.</span>
+        </h1>
+        {live && data.handle ? (
         <div className="cde-actions">
-          {live ? (
             <a className="btn cde-open" href={cardPath(data.handle)} target="_blank" rel="noopener noreferrer">
               <Icon name="eye" /> {w.open}
             </a>
-          ) : null}
-          {live ? (
             <button type="button" className="btn btn-secondary cde-copy" onClick={() => void copy()}>
               <Icon name="link" /> <span className="cde-copy__long">{w.copy}</span>
               <span className="cde-copy__short">{w.copyShort}</span>
             </button>
-          ) : null}
-          {!live ? <p className="bks-state cde-closed">{w.closedPage}</p> : null}
         </div>
-      )}
+        ) : null}
+        {channels.length + materials.length === 0 ? <p>{w.intro}</p> : null}
+      </header>
+      {data.handle && !live ? <p className="bks-state cde-closed">{w.closedPage}</p> : null}
+
+      <DesignStrip data={data} person={person} w={w} onOpen={onDesign} onAll={onDesigns} />
 
       <section className="cde-section" aria-labelledby="cde-channels">
         <div className="cde-section__head">
@@ -467,17 +567,7 @@ function CardHome({
             {w.channels} <span className="cde-count">{channels.length}</span>
           </h2>
           <div className="cde-section__tools">
-            {channels.length > 1 && (
-              <button
-                type="button"
-                className="cde-quiet"
-                aria-pressed={ordering === "channel"}
-                onClick={() => setOrdering(ordering === "channel" ? null : "channel")}
-              >
-                {ordering === "channel" ? w.orderDone : w.order}
-              </button>
-            )}
-            {ordering !== "channel" && channels.length < cardChannelsLimit && (
+            {channels.length < cardChannelsLimit && (
               <button type="button" className="cde-add" onClick={() => onEdit("channel", null)}>
                 <Icon name="plus" /> <span className="cde-add__long">{w.addChannel}</span>
                 <span className="cde-add__short">{w.addShort}</span>
@@ -491,49 +581,15 @@ function CardHome({
           <ol className="cde-list">
             {channels.map((channel, index) => (
               <li key={channel.id} className="cde-row cde-row--channel">
-                <ChannelIcon network={channel.network} />
-                {ordering === "channel" ? (
-                  <span className="cde-row__main">
+                {channels.length > 1 ? handle("channel", channel.id, channelName(channel, language, channel.url), index, channels.length - 1) : null}
+                <button type="button" className="cde-row__main" onClick={() => onEdit("channel", channel.id)}>
+                  <ChannelIcon network={channel.network} />
+                  <span className="cde-row__text">
                     <strong>{channelName(channel, language, channel.url)}</strong>
                     <small>{channel.url.replace(/^https?:\/\/(www\.)?/, "")}</small>
                   </span>
-                ) : (
-                  <button type="button" className="cde-row__main" onClick={() => onEdit("channel", channel.id)}>
-                    <strong>{channelName(channel, language, channel.url)}</strong>
-                    <small>{channel.url.replace(/^https?:\/\/(www\.)?/, "")}</small>
-                  </button>
-                )}
-                {ordering === "channel" ? (
-                  <span className="cde-row__tools">
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={`${w.up}: ${channelName(channel, language, channel.url)}`}
-                      disabled={busy || index === 0}
-                      onClick={() => void move("channel", index, index - 1)}
-                    >
-                      <Arrow path={arrows.up} />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={`${w.down}: ${channelName(channel, language, channel.url)}`}
-                      disabled={busy || index === channels.length - 1}
-                      onClick={() => void move("channel", index, index + 1)}
-                    >
-                      <Arrow path={arrows.down} />
-                    </button>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="icon-btn cde-edit"
-                    aria-label={`${w.edit}: ${channelName(channel, language, channel.url)}`}
-                    onClick={() => onEdit("channel", channel.id)}
-                  >
-                    <Pencil />
-                  </button>
-                )}
+                  <Pencil />
+                </button>
               </li>
             ))}
           </ol>
@@ -550,13 +606,13 @@ function CardHome({
               <button
                 type="button"
                 className="cde-quiet"
-                aria-pressed={ordering === "material"}
-                onClick={() => setOrdering(ordering === "material" ? null : "material")}
+                aria-pressed={ordering}
+                onClick={() => setOrdering(!ordering)}
               >
-                {ordering === "material" ? w.orderDone : w.order}
+                {ordering ? w.orderDone : w.order}
               </button>
             )}
-            {ordering !== "material" && (
+            {!ordering && (
               <button type="button" className="cde-add" onClick={() => onEdit("material", null)}>
                 <Icon name="plus" /> <span className="cde-add__long">{w.addMaterial}</span>
                 <span className="cde-add__short">{w.addShort}</span>
@@ -564,7 +620,7 @@ function CardHome({
             )}
           </div>
         </div>
-        {ordering !== "material" && (
+        {!ordering && (
           <div className="cde-tools">
             {materials.length > 0 && (
               <label className="cde-search">
@@ -604,19 +660,15 @@ function CardHome({
               const meta = [material.label, materialSource(material)].filter(Boolean).join(" · ");
               return (
                 <li key={material.id} className={`cde-row cde-row--material${material.onCard ? " is-picked" : ""}`}>
-                  <MaterialThumb material={material} />
-                  {ordering === "material" ? (
-                    <span className="cde-row__main">
+                  {!ordering && !query && materials.length > 1 ? handle("material", material.id, material.title, index, materials.length - 1) : null}
+                  <button type="button" className="cde-row__main" disabled={ordering} onClick={() => onEdit("material", material.id)}>
+                    <MaterialThumb material={material} />
+                    <span className="cde-row__text">
                       <strong>{material.title}</strong>
                       <small>{meta}</small>
                     </span>
-                  ) : (
-                    <button type="button" className="cde-row__main" onClick={() => onEdit("material", material.id)}>
-                      <strong>{material.title}</strong>
-                      <small>{meta}</small>
-                    </button>
-                  )}
-                  {ordering === "material" ? (
+                  </button>
+                  {ordering ? (
                     <span className="cde-row__tools">
                       <button
                         type="button"
@@ -668,12 +720,13 @@ function CardHome({
             })}
           </ol>
         )}
-        {ordering !== "material" && found.length > shown && (
+        {!ordering && found.length > shown && (
           <button type="button" className="btn btn-secondary cde-more" onClick={() => setShown((value) => value + cardPageSize)}>
             {w.more}
           </button>
         )}
       </section>
+      <p className="cdd-sr" role="status">{moved}</p>
       {undo}
     </main>
   );
@@ -1274,10 +1327,12 @@ function MaterialForm({
           <section className="cde-preview" aria-label={w.preview}>
             <h2>{w.preview}</h2>
             <div className="cde-row cde-row--material">
-              <MaterialThumb material={preview} preview={cover?.preview} />
               <span className="cde-row__main">
-                <strong>{preview.title}</strong>
-                <small>{previewMeta}</small>
+                <MaterialThumb material={preview} preview={cover?.preview} />
+                <span className="cde-row__text">
+                  <strong>{preview.title}</strong>
+                  <small>{previewMeta}</small>
+                </span>
               </span>
               <span className="cde-date">{materialDisplay(preview, language).dateLabel}</span>
             </div>

@@ -49,9 +49,9 @@ WOFF2 to TrueType with FontTools, subset to Latin, Latin-1, Cyrillic and
 general punctuation (`pyftsubset --layout-features=kern,liga,calt`). Same
 licence as above.
 
-`card/card-ground-1200x630.jpg` is the fixed part of a визитка's link picture
-(`app/a/[handle]/card/card.jpg`): the dark stage and the blank card, paper,
-sheen, shadow and boks disc, drawn by Chromium from `app/author-card.css` at
-1200x630 with the stage's drift stopped, JPEG quality 92. The server writes the
-name, role and address on it (`lib/boks/author-card/card-image.tsx`); redraw it
-when the card's look changes, and bump `cardImageTemplate` there.
+`card/<design>.jpg` are the fixed parts of a визитка's link picture
+(`app/a/[handle]/card/card.jpg`), one per design: the dark stage and the card
+without its words, drawn by Chromium from the page itself with
+`scripts/images/card-grounds.mjs`, JPEG quality 90. The server writes the name,
+role and address (`lib/boks/author-card/card-image.tsx`); redraw them when a
+card's look changes, and bump `cardImageTemplate` in `model.ts`.

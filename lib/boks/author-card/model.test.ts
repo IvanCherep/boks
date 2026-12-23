@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  cardImageDesign,
   cardImageLanguage,
   cardImagePath,
   authorCardFrom,
   cardCoverPath,
   cardMaterialsPath,
-  cardNameLayout,
   cardPath,
   channelHref,
   linkKey,
@@ -34,6 +34,9 @@ describe("author card model", () => {
     expect(card?.channels).toEqual([{ network: "telegram", url: "https://t.me/AlexProPoet", label: null }]);
     expect(card?.picks.map((pick) => pick.title)).toEqual(["Голос"]);
     expect(card?.materials).toBe(63);
+    expect(card?.design).toBe("classic");
+    expect(authorCardFrom({ handle: "x", design: "wolf" })?.design).toBe("wolf");
+    expect(authorCardFrom({ handle: "x", design: "removed" })?.design).toBe("classic");
     expect(authorCardFrom(null)).toBeNull();
     expect(authorCardFrom({ name: "no handle" })).toBeNull();
   });
@@ -41,6 +44,8 @@ describe("author card model", () => {
   it("builds the card's addresses", () => {
     expect(cardPath("@prokhorov")).toBe("/@prokhorov/card");
     expect(cardMaterialsPath("prokhorov")).toBe("/@prokhorov/card/materials");
+    expect(cardPath("prokhorov", "wolf")).toBe("/@prokhorov/card?design=wolf");
+    expect(cardMaterialsPath("prokhorov", "nope")).toBe("/@prokhorov/card/materials");
     expect(cardCoverPath({ id, cover: 3 })).toBe(`/card-covers/${id}?v=3`);
     expect(cardCoverPath({ id, cover: null })).toBeNull();
   });
@@ -64,17 +69,6 @@ describe("author card model", () => {
   it("calls two links the same the way an author would", () => {
     expect(linkKey("https://www.T.me/AlexProPoet/?utm_source=x")).toBe(linkKey("http://t.me/alexpropoet"));
     expect(linkKey("https://example.org/a?id=1")).not.toBe(linkKey("https://example.org/a?id=2"));
-  });
-
-  it("prints a name on two balanced lines, sized to fill the card", () => {
-    expect(cardNameLayout("Алексей Прохоров")).toEqual({ lines: ["Алексей", "Прохоров"], size: 11.9 });
-    const three = cardNameLayout("Мария Сергеевна Кузнецова");
-    expect(three.lines).toEqual(["Мария Сергеевна", "Кузнецова"]);
-    expect(three.size).toBeCloseTo(143 / 15, 3);
-    const long = cardNameLayout("Анна-Мария Константиновна Преображенская-Тимофеева");
-    expect(long.lines).toHaveLength(1);
-    expect(long.size).toBeGreaterThanOrEqual(5);
-    expect(cardNameLayout("Гофман").lines).toEqual(["Гофман"]);
   });
 
   it("shows a material's label, date and credit", () => {
@@ -127,7 +121,12 @@ describe("pasted lists of links", () => {
     expect(bare.date).toBe("2026-03-12");
   });
   it("puts the link picture's language in its one parameter", () => {
-    expect(cardImagePath("@prokhorov", "abc", "en")).toBe("/a/prokhorov/card/card.jpg?v=abc-en");
+    expect(cardImagePath("@prokhorov", "abc", "en", "wolf")).toBe("/a/prokhorov/card/card.jpg?v=abc.wolf-en");
+    expect(cardImageLanguage(new URLSearchParams("v=abc.wolf-en"))).toBe("en");
+    expect(cardImageDesign(new URLSearchParams("v=abc.wolf-en"))).toBe("wolf");
+    // Addresses from before the designs, and made-up ones: the author's own choice.
+    expect(cardImageDesign(new URLSearchParams("v=abc-en"))).toBeNull();
+    expect(cardImageDesign(new URLSearchParams("v=abc.nope-en"))).toBeNull();
     expect(cardImageLanguage(new URLSearchParams("v=abc-en"))).toBe("en");
     expect(cardImageLanguage(new URLSearchParams("v=abc-ru"))).toBe("ru");
     expect(cardImageLanguage(new URLSearchParams("v=abc&l=en"))).toBe("en");

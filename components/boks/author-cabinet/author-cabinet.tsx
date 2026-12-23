@@ -34,7 +34,7 @@ import { useProfileEditor, type ProfileView } from "./profile-editor";
 import { Icon, Sheet, SheetAction, Thumb, useLatest, useToast } from "./ui";
 import { MyPage, isMyPageView, type MyPageView } from "./my-page";
 import { Books, isBooksView, type BooksView } from "./books";
-import { AuthorCardEditor, cardViews, type CardView } from "./card";
+import { AuthorCardEditor, isCardView, type CardMove, type CardView } from "./card";
 import { openInComposer } from "./composer";
 import { loadPublishing } from "./composer-data";
 import { InviteScreen } from "./invite";
@@ -66,7 +66,7 @@ function viewFromHash(): View {
   if (hash === "invite" || hash.startsWith("invite=")) return "invite";
   if (hash === "series") return "series";
   if (isBooksView(hash)) return hash as View;
-  if (cardViews.has(hash)) return hash as View;
+  if (isCardView(hash)) return hash;
   return "library";
 }
 
@@ -168,7 +168,7 @@ export function AuthorCabinet() {
 
   const viewRef = useLatest(view);
 
-  const show = useCallback((next: View, mode: "push" | "replace" | "none" = "push") => {
+  const show = useCallback((next: View, mode: "push" | "replace" | "none" = "push", card?: CardMove) => {
     if (viewRef.current === "library") libraryScroll.current = window.scrollY;
     const [section, id, panel] = next.split("/");
     const hash = section === "bok" ? bokPath(id, panel as BokPanel | "read")
@@ -177,7 +177,9 @@ export function AuthorCabinet() {
       && id === viewRef.current.split("/")[1] && panel !== "read" && panel !== "voice"
       && !/\/(read|voice)$/.test(viewRef.current);
     if (mode === "push") {
-      const entry = viewRef.current === "books" && section === "book-edit" ? { fromBooks: true }
+      // The place this screen is left at, in the framework's own mark: without it Back to a `#view` scrolls to the top.
+      if (card?.state) window.history.replaceState({ ...window.history.state, __vinext_scrollX: 0, __vinext_scrollY: window.scrollY }, "");
+      const entry = card ? card.state ?? null : viewRef.current === "books" && section === "book-edit" ? { fromBooks: true }
         : viewRef.current === "my-page" && (section === "bok" || section === "profile-preview") ? { fromProfile: true }
         : next.startsWith("my-page-kit/") ? { fromAuthor: true, fromBok: viewRef.current.startsWith("bok/") || viewRef.current.startsWith("stats/") }
         : next.startsWith("bok/") && next.endsWith("/read") ? { readingFrom: viewRef.current }
@@ -186,11 +188,11 @@ export function AuthorCabinet() {
         : null;
       window.history.pushState(entry, "", hash);
     }
-    else if (mode === "replace") window.history.replaceState(null, "", hash);
+    else if (mode === "replace") window.history.replaceState(card?.state ?? null, "", hash);
     setView(next);
     window.dispatchEvent(new Event("author-view"));
     setSheet(null);
-    if (!sameBok) window.requestAnimationFrame(() => window.scrollTo(0, next === "library" ? libraryScroll.current : 0));
+    if (!sameBok && !card?.keepScroll) window.requestAnimationFrame(() => window.scrollTo(0, next === "library" ? libraryScroll.current : 0));
   }, []);
 
   const publishing = usePublishing({
@@ -779,8 +781,8 @@ export function AuthorCabinet() {
       if (window.history.state?.fromBooks) window.history.back();
       else show("books", "replace");
     }} />;
-  } else if (cardViews.has(shown)) {
-    content = <AuthorCardEditor view={shown as CardView} go={(next) => go(next)} toast={toast.show} />;
+  } else if (isCardView(shown)) {
+    content = <AuthorCardEditor view={shown} go={(next, move) => (move ? show(next, move.replace ? "replace" : "push", move) : go(next))} toast={toast.show} />;
   } else if (publishingViews.has(shown)) {
     content = publishing.render(shown as PublishingView);
   } else if (shown === "profile-preview") {

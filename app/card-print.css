@@ -1,0 +1,223 @@
+/*
+ * A визитка's printed card (`components/boks/author-card/print.tsx`), one
+ * drawing for the public page, the cabinet's strip, the gallery and the
+ * try-on. Design: Boks-Author-Card v152, `card/prints.css` and `edition.css`,
+ * ported under `.bxp`. Sizes, places and inks come as variables from
+ * `lib/boks/author-card/designs.ts`; here is only how each artwork lies.
+ */
+
+/* Adobe Source Serif 4, `/licenses/source-serif-4-OFL.txt`. */
+@font-face { font-family: "Boks Card Display"; font-weight: 700; font-display: block; src: url("/card/fonts/source-serif-display-bold.woff2") format("woff2"); }
+@font-face { font-family: "Boks Card Serif"; font-weight: 400; font-display: block; src: url("/card/fonts/source-serif-regular.woff2") format("woff2"); }
+@font-face { font-family: "Boks Card Serif"; font-weight: 400; font-style: italic; font-display: block; src: url("/card/fonts/source-serif-italic.woff2") format("woff2"); }
+
+.bxp-frame { position: relative; display: block; container-type: inline-size; aspect-ratio: 100 / 57; border-radius: 3px; }
+.bxp {
+  --bxp-display: "Boks Card Display", Georgia, serif;
+  --bxp-serif: "Boks Card Serif", Georgia, serif;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  font-synthesis: none;
+  text-align: left;
+}
+.bxp *, .bxp *::before, .bxp *::after { box-sizing: border-box; }
+.bxp-impression {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  color: var(--ink-color);
+  background-color: var(--stock);
+  background-image: var(--scene);
+  background-size: 100% 100%;
+}
+.bxp-identity, .bxp .bxp-address { position: absolute; transform: translateY(-50%); text-align: var(--align, left); }
+.bxp-identity { top: var(--base); left: var(--left); width: var(--area); }
+.bxp .bxp-name {
+  display: block;
+  margin: 0;
+  color: inherit;
+  font: 700 var(--title)/1.01 var(--bxp-display);
+  letter-spacing: -.03em;
+}
+.bxp-name > span { display: block; white-space: pre; }
+.bxp[data-italic] .bxp-name > span:first-child { font: italic 400 .8em/1.01 var(--bxp-serif); letter-spacing: -.018em; }
+.bxp .bxp-period { color: #d84832; }
+.bxp .bxp-role {
+  margin: var(--role-gap) 0 0;
+  color: var(--role-ink);
+  font: var(--role-style, normal) 400 var(--role)/1.14 var(--bxp-serif);
+  letter-spacing: var(--role-track, 0);
+}
+.bxp .bxp-address {
+  top: var(--foot);
+  left: var(--start);
+  width: var(--url-area);
+  margin: 0;
+  color: var(--url-ink);
+  font: italic 400 var(--url)/1.12 var(--bxp-serif);
+  letter-spacing: 0;
+  white-space: pre;
+}
+.bxp-stamp { position: absolute; right: 4.7cqi; bottom: 4.1cqi; width: 15.215cqi; aspect-ratio: 1; }
+.bxp-stamp svg { display: block; width: 100%; height: auto; }
+.bxp-stamp::after {
+  content: "";
+  position: absolute;
+  inset: 3.8%;
+  border-radius: 50%;
+  background: var(--scene) 100% 100% / 41cqi 41cqi;
+  mix-blend-mode: overlay;
+  opacity: .12;
+}
+.bxp-seal { opacity: 0; }
+.bxp-filters { position: absolute; pointer-events: none; }
+.bxp[data-art=classic] .bxp-name { line-height: .985; letter-spacing: -.032em; }
+.bxp[data-art=classic] .bxp-role { text-shadow: 0 .07cqi .03cqi #fff9; }
+.bxp[data-art=red] .bxp-role { text-shadow: 0 .07cqi .25cqi #12263d88; }
+
+/* ------------------------------------------------------------ the card that leans under the hand */
+
+.bxp-stage {
+  position: relative;
+  aspect-ratio: 100 / 57;
+  --pose: translateZ(0px);
+  perspective: 1750px;
+  touch-action: pan-y pinch-zoom;
+  border-radius: 3px;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+/* The soft shadow follows the same pose but stays at screen resolution. */
+.bxp-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: var(--pose);
+  pointer-events: none;
+  border-radius: 2px;
+  box-shadow: 0 16px 36px -9px #03091460, 0 3px 7px -3px #03091433;
+}
+/* Paint the type, stamp and artwork together at a higher resolution and scale
+   them back in the transform that tilts, laid out to the left and above so no
+   scrollbar appears. */
+.bxp-stage > .bxp {
+  --sample: var(--print-scale, 1);
+  --offset: calc(50% - 50% / var(--sample));
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: calc(100% * var(--sample));
+  height: calc(100% * var(--sample));
+  container-type: inline-size;
+  border-radius: calc(2px * var(--sample));
+  will-change: transform;
+  transform: translate(var(--offset), var(--offset)) var(--pose) scale(calc(1 / var(--sample)));
+}
+.bxp-stage > .bxp:not([data-art=classic])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, #ffedd810, transparent 38%, #12213c0a);
+}
+.bxp-stage .bxp[data-art=classic] .bxp-name { filter: url(#bxp-letterpress); }
+.bxp-glint, .bxp-glint > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bxp-glint > canvas { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .bxp-glint { display: none; }
+  .bxp-stage { --pose: translateZ(0px); }
+  .bxp-stage > .bxp { --sample: 1; transform: none; will-change: auto; }
+}
+
+/* ------------------------------------------------------------ the artworks */
+
+/* Align the moon over the name. Preserve the proportions of the painting
+   and let its outer shadows merge into the unlit edge. */
+.bxp[data-art=nocturne] .bxp-impression {
+  background:
+    linear-gradient(90deg,#060708 7%,transparent 19%),
+    var(--scene) right 33% / 93% auto no-repeat var(--stock)
+}
+
+/* Only the sky extends beyond the painting. The face, hands and flowers
+   come directly from the Vrubel reproduction. Keep the text above both. */
+.bxp[data-art=demon] .bxp-impression {
+  background:var(--stock) url("/card/art/sunset.webp") center/100% 100% no-repeat
+}
+.bxp[data-preview][data-art=demon] .bxp-impression{background-image:url("/card/art/thumbs/sunset.webp")}
+.bxp[data-art=demon] .bxp-impression::after {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:var(--scene) 23.4cqi 0/auto 100% no-repeat;
+  -webkit-mask-image:linear-gradient(90deg,transparent 23.5%,#000 38%);
+  mask-image:linear-gradient(90deg,transparent 23.5%,#000 38%);
+}
+
+/* Bilibin, p. 9 (1905). Frame both drawings from one high-resolution
+   scan. The text column between them is typeset by the browser. */
+.bxp[data-art=buyan] .bxp-impression{
+  background:linear-gradient(#ffefdbe0,#ffefdbe0),url("/card/art/buyan-paper.webp") center/24cqi auto repeat var(--stock);
+}
+.bxp[data-art=buyan] .bxp-impression::before,
+.bxp[data-art=buyan] .bxp-impression::after{
+  content:"";display:block;position:absolute;inset:0 auto 0 0;z-index:-1;
+  mix-blend-mode:normal;filter:none;opacity:1;pointer-events:none;
+  width:35.45%;background:var(--scene) -1.45cqi -.18cqi/73.08cqi auto no-repeat;
+  --edges:linear-gradient(90deg,transparent,#000 2.9cqi,#000 35.22cqi,transparent);
+  --trim:linear-gradient(0deg,transparent,#000 2.9cqi,#000 54.1cqi,transparent);
+  -webkit-mask-image:var(--edges),var(--trim);-webkit-mask-composite:source-in;
+  mask-image:var(--edges),var(--trim);mask-composite:intersect
+}
+.bxp[data-art=buyan] .bxp-impression::after{
+  inset:0 0 0 auto;width:14%;
+  background-position:-57.62cqi -.41cqi;
+  --edges:linear-gradient(90deg,transparent,#000 2cqi,#000 11.24cqi,transparent);
+  --trim:linear-gradient(0deg,transparent,#000 3cqi,#000 54cqi,transparent 54.56cqi)
+}
+
+/* Original Boks letterpress plate. Its artwork and stamp are kept separate from the type. */
+.bxp[data-art=classic] .bxp-impression{background:linear-gradient(119deg,#fcf8ef 0%,#faf5eb 44%,#f4eee3 85%,#f8f3ea 100%)}
+.bxp[data-art=classic] .bxp-impression::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  filter:none;mask:none;background:var(--scene) 0 0 / 41cqi 41cqi repeat;
+  mix-blend-mode:multiply;opacity:.22;
+}
+.bxp[data-art=feather] .bxp-impression{background:var(--stock)}
+.bxp[data-art=feather] .bxp-impression::after{
+  content:"";position:absolute;inset:0 0 0 auto;width:49%;z-index:-1;
+  /* Keep the scan's three fine border rules outside the crop, even on thumbnails. */
+  background:var(--scene) -1.9cqi -2cqi/52.8cqi auto no-repeat;
+  mix-blend-mode:multiply;
+}
+.bxp[data-art=red] .bxp-impression{
+  background:var(--scene) center top/102% auto no-repeat var(--stock);
+}
+.bxp[data-art=red] .bxp-identity{text-shadow:0 .1cqi .35cqi #12263d55}
+.bxp[data-art=letter] .bxp-impression{background:var(--scene) -1cqi -2cqi / 265% auto no-repeat var(--stock)}
+.bxp[data-art=letter] .bxp-impression::after{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:var(--scene) 35.5cqi -3.7cqi/88cqi auto no-repeat;
+  mask-image:linear-gradient(90deg,transparent 35.5%,black 50%),
+    linear-gradient(90deg,transparent 35.5%,black 38.1%);
+  mask-size:100% 100%,100% 25%;
+  mask-position:top,bottom;
+  mask-repeat:no-repeat;
+}
+
+/* Full-resolution portraits and their companion text panels share a single artwork. */
+.bxp[data-art=queen] .bxp-impression::after {
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none
+}
+.bxp[data-art=queen] .bxp-impression {
+  background:linear-gradient(111deg,#201e2ce3,#201923bd 44%,#342c3650 63%),var(--scene) -1cqi -49cqi/103cqi auto no-repeat var(--stock)
+}
+.bxp[data-art=queen] .bxp-impression::after {
+  background:var(--scene) 39.3cqi 0 /87cqi auto no-repeat;
+  mask-image:linear-gradient(90deg,transparent 39.5%,#000 65%)
+}

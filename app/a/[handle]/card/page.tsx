@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { boksOrigin } from "@/app/layout";
 import { loadAuthorCard } from "@/lib/boks/author-card/load";
-import { cardImageKey, cardImagePath, cardPath } from "@/lib/boks/author-card/model";
+import { cardImageKey, cardImagePath, cardPath, pinnedDesign } from "@/lib/boks/author-card/model";
 import { uiLanguageFromRequest } from "@/lib/i18n/ui-language";
 import { authorNameIn } from "@/lib/i18n/latin-name";
 import { AuthorCardPage } from "@/components/boks/author-card/card-page";
 import { cardWords } from "@/components/boks/author-card/words";
+import "@/app/card-print.css";
 import "@/app/author-card.css";
 
 /**
@@ -15,6 +16,8 @@ import "@/app/author-card.css";
  * previews it with the card itself, drawn (`card.jpg`).
  */
 type RouteParams = { handle: string };
+type Search = { design?: string | string[] };
+type Props = { params: RouteParams | Promise<RouteParams>; searchParams?: Search | Promise<Search> };
 
 async function handleFrom(params: RouteParams | Promise<RouteParams>) {
   let handle = String((await params)?.handle ?? "");
@@ -26,7 +29,7 @@ async function handleFrom(params: RouteParams | Promise<RouteParams>) {
   return handle.replace(/^@+/, "").toLowerCase();
 }
 
-export async function generateMetadata({ params }: { params: RouteParams | Promise<RouteParams> }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const handle = await handleFrom(params);
   const card = await loadAuthorCard(handle);
   if (!card) return { title: "boks", robots: { index: false, follow: true } };
@@ -36,7 +39,7 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
   const url = `${boksOrigin}${cardPath(card.handle)}`;
   const name = card.name ? authorNameIn(language, card.name) : `@${card.handle}`;
   const title = `${name} · ${w.card}`;
-  const image = `${boksOrigin}${cardImagePath(card.handle, cardImageKey(card), language)}`;
+  const image = `${boksOrigin}${cardImagePath(card.handle, cardImageKey(card), language, pinnedDesign((await searchParams)?.design) ?? card.design)}`;
   return {
     title,
     description: null,
@@ -47,7 +50,7 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
   };
 }
 
-export default async function AuthorCardRoute({ params }: { params: RouteParams | Promise<RouteParams> }) {
+export default async function AuthorCardRoute({ params, searchParams }: Props) {
   const handle = await handleFrom(params);
-  return <AuthorCardPage card={await loadAuthorCard(handle)} />;
+  return <AuthorCardPage card={await loadAuthorCard(handle)} pinned={pinnedDesign((await searchParams)?.design)} />;
 }

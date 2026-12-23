@@ -5,6 +5,8 @@
  * the editor share. Nothing here talks to the network.
  */
 
+import { cardDesignOf, knownCardDesign } from "./designs";
+
 export const cardNetworks = ["telegram", "instagram", "vk", "max", "threads", "facebook", "web"] as const;
 export type CardNetwork = (typeof cardNetworks)[number];
 
@@ -45,6 +47,8 @@ export type AuthorCard = {
   picks: CardMaterial[];
   /** How many materials there are in all. */
   materials: number;
+  /** The author's choice (`designs.ts`). */
+  design: string;
 };
 
 /** Every material, for the materials page (`get_boks_author_card_materials`). */
@@ -53,6 +57,7 @@ export type AuthorCardMaterials = {
   name: string | null;
   photoVersion: number | null;
   materials: CardMaterial[];
+  design: string;
 };
 
 /** At most this many materials show on the card itself (the database says so too). */
@@ -118,6 +123,7 @@ export function authorCardFrom(value: unknown): AuthorCard | null {
     channels: list(raw.channels, channelFrom).map(({ network, url, label }) => ({ network, url, label })),
     picks: list(raw.picks, materialFrom).slice(0, cardPicksLimit),
     materials: count(raw.materials) ?? 0,
+    design: cardDesignOf(raw.design).id,
   };
 }
 
@@ -125,29 +131,40 @@ export function authorCardMaterialsFrom(value: unknown): AuthorCardMaterials | n
   const raw = record(value);
   const handle = raw && text(raw.handle);
   if (!raw || !handle) return null;
-  return { handle, name: text(raw.name), photoVersion: count(raw.photoVersion), materials: list(raw.materials, materialFrom) };
+  return { handle, name: text(raw.name), photoVersion: count(raw.photoVersion), materials: list(raw.materials, materialFrom), design: cardDesignOf(raw.design).id };
 }
 
 // ------------------------------------------------------------------ addresses
 
 const bare = (handle: string) => encodeURIComponent(handle.replace(/^@+/, ""));
+/**
+ * A link may name a design of its own, `?design=dance`; without it the page
+ * shows the one the author chose. A name that is not a design is ignored.
+ */
+const withDesign = (path: string, pinned?: string | null) => (pinned && knownCardDesign(pinned) ? `${path}?design=${pinned}` : path);
+/** The design an address names, or null. */
+export const pinnedDesign = (value: unknown) => knownCardDesign(Array.isArray(value) ? value[0] : value)?.id ?? null;
 /** `/@prokhorov/card`: the визитка. */
-export const cardPath = (handle: string) => `/@${bare(handle)}/card`;
+export const cardPath = (handle: string, pinned?: string | null) => withDesign(`/@${bare(handle)}/card`, pinned);
 /** `/@prokhorov/card/materials`: every material. */
-export const cardMaterialsPath = (handle: string) => `/@${bare(handle)}/card/materials`;
+export const cardMaterialsPath = (handle: string, pinned?: string | null) => withDesign(`/@${bare(handle)}/card/materials`, pinned);
 /** A material's cover; the version in the address lets it be kept for good. */
 export const cardCoverPath = (material: Pick<CardMaterial, "id" | "cover">) =>
   material.cover && uuid.test(material.id) ? `/card-covers/${material.id}?v=${material.cover}` : null;
 /** Bump with any change to how the link picture is drawn (`card-image.tsx`): part of its address, so messengers fetch it again. */
-export const cardImageTemplate = "card-3";
+export const cardImageTemplate = "card-4";
 /**
  * The card's link picture (`card-image.tsx`), 1200 x 630, in the page's
  * language; served by the app itself (the `/@` address has no files). One
- * parameter, `v=<key>-<language>`: the link-preview worker escapes an `&` in
- * og:image a second time.
+ * parameter, `v=<key>.<design>-<language>`: the link-preview worker escapes an
+ * `&` in og:image a second time.
  */
-export const cardImagePath = (handle: string, key: string, language: "ru" | "en") =>
-  `/a/${bare(handle)}/card/card.jpg?v=${encodeURIComponent(`${key}-${language}`)}`;
+export const cardImagePath = (handle: string, key: string, language: "ru" | "en", design: string) =>
+  `/a/${bare(handle)}/card/card.jpg?v=${encodeURIComponent(`${key}.${design}-${language}`)}`;
+
+/** The design a link picture's address names; null in addresses from before there were designs. */
+export const cardImageDesign = (search: URLSearchParams) =>
+  pinnedDesign(/^[0-9a-z]+\.([a-z]+)-(?:ru|en)$/.exec(search.get("v") ?? "")?.[1]);
 
 /** The language a link picture's address asks for (`cardImagePath`; `l=en` from the first release too). */
 export function cardImageLanguage(search: URLSearchParams): "ru" | "en" {
@@ -217,26 +234,6 @@ export function linkKey(value: string): string {
   const query = params.toString();
   const path = url.pathname.replace(/\/+$/, "");
   return `${url.hostname.replace(/^(?:www|m)\./i, "")}${url.port ? `:${url.port}` : ""}${path}${query ? `?${query}` : ""}${url.hash}`.toLowerCase();
-}
-
-// ------------------------------------------------------------------ the printed name
-
-/**
- * The name as printed on the card: two balanced lines (a long name of three
- * words or more flows as one), and its size in container units, so the
- * longest line fills the card's width (the designer's `renderName`).
- */
-export function cardNameLayout(name: string): { lines: string[]; size: number } {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return { lines: [], size: 11.9 };
-  const longest = (at: number) => Math.max(words.slice(0, at).join(" ").length, words.slice(at).join(" ").length);
-  let split = 1;
-  for (let index = 2; index < words.length; index += 1) if (longest(index) < longest(split)) split = index;
-  const flowing = name.length > 32 && words.length > 2;
-  const lines = flowing ? [words.join(" ")] : [words.slice(0, split).join(" "), words.slice(split).join(" ")].filter(Boolean);
-  const longestLine = Math.max(...lines.map((line) => [...line].length));
-  const size = flowing ? Math.max(5, Math.min(8.5, 320 / name.length)) : Math.max(5, Math.min(11.9, 143 / longestLine));
-  return { lines, size: Math.round(size * 1000) / 1000 };
 }
 
 // ------------------------------------------------------------------ a material in a list

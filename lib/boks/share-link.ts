@@ -35,10 +35,11 @@ export function authorShareUrl(handle: string, origin: string, { referral = true
   return referral ? withReferral(url, rememberedReferralCode()) : url;
 }
 
-/** `go.tryboks.com/@prokhorov/card`: an author's визитка; with the sharer's referral, as above. */
-export function cardShareUrl(handle: string, origin: string) {
-  const url = new URL(`/@${encodeURIComponent(handle.replace(/^@+/, ""))}/card`, shareOrigin(origin)).href;
-  return withReferral(url, rememberedReferralCode());
+/** `go.tryboks.com/@prokhorov/card`: an author's визитка; with the sharer's referral, as above. `design` pins a look (`?design=`). */
+export function cardShareUrl(handle: string, origin: string, design?: string | null) {
+  const url = new URL(`/@${encodeURIComponent(handle.replace(/^@+/, ""))}/card`, shareOrigin(origin));
+  if (design) url.searchParams.set("design", design);
+  return withReferral(url.href, rememberedReferralCode());
 }
 
 /** `go.tryboks.com/@prokhorov/books` and `/books/veroslov`: an author's printed books, or one of them; with the referral, as above. */

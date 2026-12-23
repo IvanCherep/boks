@@ -159,6 +159,11 @@ and load on /author pages only (reader pages' CSS did not grow). Migration
 new get_my_*/check_my_handle functions) with schema checks; the published
 voice take can no longer be deleted.
 
+**Визитка designs (2026-12-23).** The author chooses one of 26 looks for the
+визитка in the cabinet: a strip on «Моя визитка», a gallery, a try-on on the
+reader's page; the choice is kept with the page and the link picture follows
+it. The rows of links and materials are dragged by a handle. `docs/author-card.md`.
+
 **Визитка, the author's business card (2026-12-17, release
 20261216-235826-22d46bb).** `/@handle/card`: the printed card on a dark stage,
 the author's links, up to three chosen materials, «Все материалы автора»

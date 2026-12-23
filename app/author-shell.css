@@ -64,6 +64,7 @@ html[data-theme="dark"] .au-office .au-theme--to-dark { display: none; }
 #manuscript .acab .cde-count { background: var(--raised); color: var(--au-muted); }
 #manuscript .acab .cde-add { background: var(--raised); color: var(--au-fg); }
 #manuscript .acab :is(.cde-quiet, .cde-row .icon-btn) { color: var(--au-muted); }
+#manuscript .acab .cde-quiet[aria-pressed="true"] { background: var(--au-fg); color: var(--au-bg); }
 #manuscript .acab :is(.cde-search, .cde-cover__pick, .cde-link input, .cde-check, .cde-pasted__main input, .cde-kind) { background: var(--au-panel); border-color: var(--au-line); color: var(--au-fg); }
 #manuscript .acab .cde-thumb { background: var(--raised); color: var(--au-muted); }
 #manuscript .acab :is(.cde-check input, .cde-pasted__row > input[type=checkbox]) { accent-color: var(--au-fg); }
