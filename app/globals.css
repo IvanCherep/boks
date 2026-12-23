@@ -5295,6 +5295,28 @@ body:has(.poem, .cinema) .reader-dock {
 }
 
 /*
+ * One warm flash of the letters (`flare` in the manifest). A copy of the word
+ * laid over it, and only its opacity moves, written by the frame loop from the
+ * recording's clock - the word itself is neither re-laid nor redrawn.
+ */
+.poem__word--flare {
+  position: relative;
+}
+
+.poem__word--flare::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: #fff6d6;
+  text-shadow:
+    0 0 6px rgb(255 236 170 / 95%),
+    0 0 18px rgb(255 206 110 / 90%),
+    0 0 40px rgb(255 170 70 / 75%);
+  pointer-events: none;
+  opacity: var(--flare, 0);
+}
+
+/*
  * Said, and still there - but as smoke rather than as dimmer text.
  *
  * A spoken word that is merely faded still reads as type sitting on a picture.

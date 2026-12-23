@@ -50,6 +50,8 @@ export type PoemScene = {
   transitionStyle?: "dissolve" | "cinematic" | "page-turn";
 };
 
+export type WordFlare = { fromMs: number; peakMs: number; toMs: number };
+
 export type PoemToken = {
   text: string;
   atMs: number;
@@ -77,6 +79,13 @@ export type PoemToken = {
    * is wider (`docs/italics.md`).
    */
   italic?: true;
+  /**
+   * The letters of this word flash once, warm, on the voice's own clock: out
+   * from `fromMs`, brightest at `peakMs`, gone by `toMs` (all in the recording's
+   * time). Light only - it never changes the word's size; a word that should
+   * also be larger is a `lead`. See `flareAt`.
+   */
+  flare?: WordFlare;
 };
 
 export type PoemLine = {
@@ -400,6 +409,15 @@ export function nextLineStart(
 ): number {
   const next = lines[lineIndexAt(lines, ms) + 1];
   return next ? next.startMs : durationMs;
+}
+
+/** How brightly a flaring word burns at `ms`: 0 outside its flash, 1 at the peak. */
+export function flareAt(flare: WordFlare, ms: number): number {
+  if (ms <= flare.fromMs || ms >= flare.toMs) return 0;
+  const t = ms < flare.peakMs
+    ? (ms - flare.fromMs) / (flare.peakMs - flare.fromMs)
+    : (flare.toMs - ms) / (flare.toMs - flare.peakMs);
+  return t * t * (3 - 2 * t);
 }
 
 /** How far through the whole piece, for the progress bar. */

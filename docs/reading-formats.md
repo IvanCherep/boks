@@ -707,6 +707,11 @@ The grouping is the poem's own punctuation: a phrase runs up to and including
 the word that closes it. The builder marks that word `emphasis: "lead"` — it is
 also the word set half again as large — and numbers the phrases from it.
 
+One word may also flash: `flare: { fromMs, peakMs, toMs }` on its token lights
+the letters once, warm, on the recording's clock (paused, it holds; reduced
+motion changes nothing about it, since nothing travels). It is light only. For
+a larger word mark it `lead` as well, so the fit check knows its size.
+
 ### A picture's lines stay together, two at a time
 
 The lines one picture carries build up into a stanza: the first stays, dimmed

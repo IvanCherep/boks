@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   backdropAt,
   crossfadeProgress,
+  flareAt,
   lineIndexAt,
   nextLineStart,
   playedFraction,
@@ -433,5 +434,20 @@ describe("the word the reading has reached", () => {
         previous = reached;
       }
     }
+  });
+});
+
+describe("a word that flashes", () => {
+  const flare = { fromMs: 1000, peakMs: 1200, toMs: 2000 };
+
+  it("is dark before and after, and brightest at its peak", () => {
+    expect([0, 1000, 2000, 9000].map((ms) => flareAt(flare, ms))).toEqual([0, 0, 0, 0]);
+    expect(flareAt(flare, 1200)).toBe(1);
+  });
+
+  it("rises once and falls once", () => {
+    let previous = 0;
+    for (let ms = 1000; ms <= 1200; ms += 10) { expect(flareAt(flare, ms)).toBeGreaterThanOrEqual(previous); previous = flareAt(flare, ms); }
+    for (let ms = 1200; ms <= 2000; ms += 10) { expect(flareAt(flare, ms)).toBeLessThanOrEqual(previous); previous = flareAt(flare, ms); }
   });
 });

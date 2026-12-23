@@ -12,6 +12,7 @@ import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { defineMessages } from "@/lib/i18n/messages";
 import {
   backdropAt,
+  flareAt,
   interludeAt,
   lineIndexAt,
   playedFraction,
@@ -23,6 +24,7 @@ import {
   type PoemManifest,
   type PoemScene,
   type PoemToken,
+  type WordFlare,
   type SafeZone,
 } from "@/lib/boks/poetry/manifest";
 import {
@@ -235,6 +237,8 @@ export function ImmersivePoem({
   const replayCursor = useRef({ index: 0, at: 0 });
   const stillRef = useRef(false);
   /** The last values written to the DOM, so an unchanged frame writes nothing. */
+  /** The words that flash, and their elements; most poems have none. */
+  const flares = useRef(new Map<WordFlare, HTMLElement>());
   const painted = useRef({ from: -1, to: -1, fade: -1, played: -1, ms: -1 });
 
   const [status, setStatus] = useState<Status>("loading");
@@ -600,6 +604,8 @@ export function ImmersivePoem({
         setInterlude((shown) => (shown === resting ? shown : resting));
 
         paintBackdrop(backdropAt(manifest, ms));
+        // From the recording's clock like everything else: paused, a flash holds.
+        flares.current.forEach((word, flare) => word.style.setProperty("--flare", flareAt(flare, ms).toFixed(3)));
 
         // Written only when it has actually moved: a number that rounds to the
         // same value sixty times a second is a style recalculation for nothing.
@@ -1252,9 +1258,14 @@ export function ImmersivePoem({
                           // The searchlight's glow is a copy of the word drawn
                           // by `::after`; see `.poem--searchlight-scan`.
                           data-text={token.text}
+                          ref={token.flare ? (word) => {
+                            const flare = token.flare!;
+                            if (word) flares.current.set(flare, word);
+                            else flares.current.delete(flare);
+                          } : undefined}
                           className={`poem__word ${
                             token.emphasis === "lead" ? "poem__word--lead" : ""
-                          }${token.italic ? " poem__word--italic" : ""} is-${
+                          }${token.italic ? " poem__word--italic" : ""}${token.flare ? " poem__word--flare" : ""} is-${
                             state !== "now"
                               ? state === "past"
                                 ? "settled"
