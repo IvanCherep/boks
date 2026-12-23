@@ -6,6 +6,7 @@ import { daysToPay, ruDate, type AuthorAgreement } from "@/lib/boks/author/agree
 import type { Desk } from "./store";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { defineMessages, plural as pluralOf } from "@/lib/i18n/messages";
+import { linkOnlyPiecePath } from "@/lib/boks/link-only";
 
 /*
  * «Как откроется ваша страница»: while the page is still closed, the way from
@@ -308,7 +309,7 @@ export function OpenPage({ desk, ready }: { desk: Desk; ready: Work[] }) {
                 <span>{work.title || t.untitled}</span>
               </label>
               {piece ? (
-                <a href={`/#watch/${piece}`} target="_blank" rel="noreferrer">
+                <a href={linkOnlyPiecePath(piece)} target="_blank" rel="noreferrer">
                   {t.watch}
                 </a>
               ) : null}

@@ -51,6 +51,7 @@ import { Icon, Thumb } from "@/components/boks/author-cabinet/ui";
 import { ItalicText } from "@/components/boks/italic-text";
 import { stripItalic } from "@/lib/boks/italic";
 import { ItalicButton, useItalicField } from "@/components/boks/italic-editing";
+import { linkOnlyPiecePath } from "@/lib/boks/link-only";
 
 /* The Workshop's words live in `desk-messages.ts`, English and Russian side by side. */
 
@@ -1568,7 +1569,7 @@ function SeriesStep({ work, desk, go }: { work: Work; desk: Desk; go: (hash: str
           <p>{t.readyBody}</p>
           <div className="desk-state-actions">
             {seriesPiece ? (
-              <a className="desk-btn desk-btn-ink" href={`/#watch/${seriesPiece}`} target="_blank" rel="noreferrer">
+              <a className="desk-btn desk-btn-ink" href={linkOnlyPiecePath(seriesPiece)} target="_blank" rel="noreferrer">
                 {t.watchSeries}
               </a>
             ) : null}
