@@ -219,7 +219,7 @@ export function AuthorCabinet() {
   // Who the cabinet speaks as (a comment's "you", the MP3's name, the account button): the saved page.
   useEffect(() => {
     if (!author) return;
-    setCabinetAuthor({ handle: profile.saved?.handle ?? author.handle, name: profile.saved?.name || defaultByline || null, photoVersion: profile.saved?.photoVersion ?? null });
+    setCabinetAuthor({ handle: profile.saved?.handle ?? author.handle, name: profile.saved?.name || defaultByline || null, photoVersion: profile.saved?.photoVersion ?? null, photo: profile.saved?.photo ?? null });
   }, [author, profile.saved, defaultByline]);
 
   /** Every move between views; leaving the page editor with changes asks first. */

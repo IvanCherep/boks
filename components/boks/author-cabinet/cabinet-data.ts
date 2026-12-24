@@ -7,6 +7,7 @@ import { supabase } from "@/lib/boks/supabase-client";
 import { getBokArtwork } from "@/components/boks/reader/bok-artwork";
 import { linkOnlyCover, linkOnlyFilePath } from "@/lib/boks/link-only";
 import { authorPhotoPath } from "@/lib/boks/author/photo-path";
+import { ownPhotoUrl } from "@/lib/boks/author/own-photo";
 import { prepareRequestPhoto } from "@/lib/boks/author/author-photo";
 
 /**
@@ -207,10 +208,14 @@ let me: Me = { id: "", handle: "", name: "", photo: null };
 const meListeners = new Set<() => void>();
 let meVersion = 0;
 
-/** The cabinet tells this module who is signed in, for bylines and the comment list. */
-export function setCabinetAuthor(next: { handle: string | null; name: string | null; photoVersion?: number | null }) {
+/**
+ * The cabinet tells this module who is signed in, for bylines and the comment list.
+ * `photo` is the page's own photo (base64, `get_my_author_page`): the author sees it
+ * even while the page is closed and its public address answers 404.
+ */
+export function setCabinetAuthor(next: { handle: string | null; name: string | null; photoVersion?: number | null; photo?: string | null }) {
   const handle = next.handle ?? "";
-  const photo = handle ? authorPhotoPath(handle, next.photoVersion ?? null, "s") : null;
+  const photo = handle ? ownPhotoUrl(next.photo, next.photoVersion) ?? authorPhotoPath(handle, next.photoVersion ?? null, "s") : null;
   if (me.handle === handle && me.name === (next.name ?? "") && me.photo === photo) return;
   me = { id: handle, handle, name: next.name ?? "", photo };
   meVersion++;

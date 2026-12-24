@@ -174,7 +174,7 @@ function Frame({ section, known, children }: { section: CabinetSection | "hash";
     if (!known || cabinetAuthor().profile.handle) return;
     let live = true;
     loadMyAuthorPage()
-      .then((page) => { if (live && !cabinetAuthor().profile.handle) setCabinetAuthor({ handle: page.handle, name: page.name, photoVersion: page.photoVersion }); })
+      .then((page) => { if (live && !cabinetAuthor().profile.handle) setCabinetAuthor({ handle: page.handle, name: page.name, photoVersion: page.photoVersion, photo: page.photo ?? null }); })
       .catch(() => undefined);
     return () => { live = false; };
   }, [known]);
