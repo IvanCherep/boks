@@ -86,7 +86,7 @@ export const deskWords = defineMessages(
 
     loadingWorkshop: "Loading the Workshop",
     signInTitle: "Sign in to open the Workshop",
-    signInBody: "The Workshop opens from the author’s cabinet.",
+    signInBody: "Sign in with your email: we will send a code, and the Workshop opens.",
     signIn: "Sign in",
     notAuthorTitle: "The Workshop is for boks authors",
     notAuthorBody: "It is open to authors invited by the editors. If you were invited, sign in with the email the invitation came to.",
@@ -404,7 +404,7 @@ export const deskWords = defineMessages(
 
       loadingWorkshop: "Загружаем мастерскую",
       signInTitle: "Войдите, чтобы открыть мастерскую",
-      signInBody: "Мастерская открывается из кабинета автора.",
+      signInBody: "Войдите по своей почте: мы пришлём код, и откроется мастерская.",
       signIn: "Войти",
       notAuthorTitle: "Мастерская открыта авторам boks",
       notAuthorBody: "Её получают авторы, которых пригласила редакция. Если вас пригласили, войдите той почтой, на которую пришло приглашение.",

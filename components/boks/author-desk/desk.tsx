@@ -9,6 +9,7 @@ import "@/app/author-desk.css";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useShellSlots } from "@/components/boks/author-cabinet/author-shell";
+import { UserAuthPanel } from "@/components/boks/user-auth-panel";
 import {
   blankWork,
   canQueue,
@@ -288,6 +289,9 @@ export function AuthorDesk() {
 /** Before the Workshop can open: loading, signed out, not one of the invited authors, or a failure. */
 function DeskGate({ status, problem, onRetry }: { status: DeskStatus; problem: string; onRetry: () => void }) {
   const t = useMessages(deskWords);
+  // A guest signs in right here: a letter's link to /author/desk opens the code form at once,
+  // and the Workshop loads in its frame after the code, instead of the page for new authors.
+  const [authOpen, setAuthOpen] = useState(true);
   return (
     <main className="acab desk">
       <header className="desk-top">
@@ -308,9 +312,31 @@ function DeskGate({ status, problem, onRetry }: { status: DeskStatus; problem: s
               <>
                 <h3>{t.signInTitle}</h3>
                 <p>{t.signInBody}</p>
-                <a className="desk-btn desk-btn-red" href="/author">
+                <button type="button" className="desk-btn desk-btn-red" onClick={() => setAuthOpen(true)}>
                   {t.signIn}
-                </a>
+                </button>
+                <UserAuthPanel
+                  open={authOpen}
+                  surface="author"
+                  reason="manual"
+                  guestReadCount={0}
+                  currentUser={null}
+                  onClose={() => setAuthOpen(false)}
+                  onOpenReadBoks={() => undefined}
+                  onUserChanged={(next) => {
+                    // The cabinet frame decides who sees it once, on load: start the page again as the author.
+                    // Once: an account the server still refuses must not reload the page over and over.
+                    if (!next || next.isAnonymous) return;
+                    try {
+                      const last = Number(window.sessionStorage.getItem("boks-desk-signin-reload") || 0);
+                      if (Date.now() - last < 15000) return;
+                      window.sessionStorage.setItem("boks-desk-signin-reload", String(Date.now()));
+                    } catch {
+                      // No storage: reload anyway.
+                    }
+                    window.location.reload();
+                  }}
+                />
               </>
             ) : status === "not-author" ? (
               <>
