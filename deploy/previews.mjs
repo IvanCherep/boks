@@ -197,8 +197,9 @@ await inParallel(missing, workers, async ({ id, key }, worker) => {
 });
 if (troubles.length) fail(`${troubles.length} of ${missing.length} could not be made, nothing uploaded:\n${troubles.slice(0, 5).join("\n")}`);
 
-// Plain copying, at a pace that leaves readers their share of the line.
-const copy = spawnSync("rsync", ["-rlp", ...(again.size ? ["--checksum"] : ["--ignore-existing"]), "--bwlimit=4000", `${out}/`, `${host}:${remoteDir}/`, "-e", "ssh -o LogLevel=ERROR"], { stdio: "inherit" });
+// Plain copying, at a pace that leaves readers their share of the line. No -p:
+// some files there belong to the server's job, and the folder's rights are its own.
+const copy = spawnSync("rsync", ["-rl", ...(again.size ? ["--checksum"] : ["--ignore-existing"]), "--bwlimit=4000", `${out}/`, `${host}:${remoteDir}/`, "-e", "ssh -o LogLevel=ERROR"], { stdio: "inherit" });
 if (copy.status !== 0) fail(`rsync: ${copy.status}`);
 // Compared by name and size over SSH: never by asking the site for the pictures.
 const now = storedOnServer();
