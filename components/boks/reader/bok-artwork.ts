@@ -1,6 +1,6 @@
 import { seriesPieceFor } from "@/components/boks/series/series-catalogue";
 import { hiddenSeriesCoverFor } from "@/components/boks/series/live-series";
-import { catalogueBokArtwork } from "@/lib/boks/catalogue-artwork";
+import { catalogueArtworkVersion, catalogueBokArtwork } from "@/lib/boks/catalogue-artwork";
 import { ownCoverPath } from "@/lib/boks/own-cover";
 
 function artworkFor(bokId?: string) {
@@ -10,7 +10,7 @@ function artworkFor(bokId?: string) {
   // The Series shelf continues to own its separate authored coverFocus.
   if (series) return { cover: series.cover, coverFocus: "50% 50%" };
   const artwork = Object.prototype.hasOwnProperty.call(catalogueBokArtwork, bokId) ? catalogueBokArtwork[bokId] : undefined;
-  if (artwork) return { cover: `/covers/${bokId}.webp`, ...artwork };
+  if (artwork) return { cover: `/covers/${bokId}-${catalogueArtworkVersion}.webp`, ...artwork };
   // A Series the team hid reads as a text, but its picture stays the cover.
   return hiddenSeriesCoverFor(bokId);
 }
@@ -24,9 +24,13 @@ export function getBokArtwork(bok: { id?: string; title?: string; authorName?: s
   return artworkFor(bok.id)?.cover ?? (bok.id ? ownCoverPath(bok.id, bok.coverVersion, "webp") : null);
 }
 
-/** Only these two covers have motion; thumbnails and posters keep the still artwork. */
+/**
+ * Only this cover has motion; thumbnails and posters keep the still artwork.
+ * «Мальчик у Христа на ёлке» lost its loop on 2026-12-26: it was made from the
+ * previous picture and would have covered the new one.
+ */
 export function getBokCoverAnimation(bokId: string): string | null {
-  return bokId === "7a67ce67-bceb-4e41-8f66-191718345880" || bokId === "3def4114-623e-4633-968a-52dd0e7cdf9b"
+  return bokId === "7a67ce67-bceb-4e41-8f66-191718345880"
     ? `/covers/${bokId}.mp4`
     : null;
 }

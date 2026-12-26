@@ -298,7 +298,23 @@ Unknown or future boks keep the typographic fallback until explicitly given
 artwork. The small static illustration registry contains asset metadata, not
 the literary catalogue or reader data.
 
+### The redrawn set, v3 (2026-12-26)
+
+`Boks-classics-191-v3.zip` redrew all 191 catalogue covers (no Series among
+them, hidden ones included). The files are new names, `<uuid>-v3.webp` with
+`.s`/`.t` copies and `public/share/art/<uuid>-v3.jpg`, because `public/` is
+cached for an hour and old tabs ask for the old names; the suffix is
+`catalogueArtworkVersion`. The archive's 941x1672 pixels are kept and
+re-encoded (WebP q80, JPEG q85): 189 KB a cover on average against 336 KB in
+the archive, with no visible difference at 100%. `coverFocus` came from the
+archive's map; ten link previews have their own window in `curtainPosition`
+(`lib/boks/curtain.tsx`). The files without a suffix are the previous set, for
+old tabs and a rollback.
+
 ### The two animated covers
+
+Since the v3 set only «Первый снег» moves: the boy's loop was made from his
+previous picture. Its MP4 stays in `public/covers/`, unused.
 
 The 2026-11-05 update from `boks-20-gif-and-source-v3.zip` explicitly replaces
 only «Первый снег» (`7a67ce67-bceb-4e41-8f66-191718345880`) and «Мальчик у

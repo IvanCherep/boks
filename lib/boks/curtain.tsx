@@ -45,6 +45,17 @@ const curtainPosition: Record<string, string> = {
   "fe869366-784b-456b-96c4-c560f4ef3a1e": "50% 22%", // Бедный Данечка: the two heads and the shawl
   "bd41a468-73f9-4eb4-9531-b5155add941f": "50% 12%", // Полетели утки-гуси, полетели…: the geese over the city
   "1ebde7ed-c624-49ce-80c7-050bcb76ce19": "50% 78%", // Снегурочка: her face at the window
+  // The catalogue's v3 pictures (2026-12-26): the reader's crop cut the heads or the subject here.
+  "a7ebf178-0b4c-4c42-b2cc-46f6f61ae602": "50% 30%", // Анчар: the branch and the drop
+  "ea2ff777-be2a-49c8-9a38-d56aec851336": "50% 25%", // Пророк: the seraph's face
+  "a92b1fa3-2c47-4035-be44-71d64a0bb2c2": "50% 40%", // Ценитель искусства: both heads
+  "f1712abc-58d5-4eea-b198-cb74abccd7be": "50% 18%", // Смерть поэта: the crowd's faces
+  "910bf7e6-8e8c-430a-94b3-11339b5a20ed": "50% 20%", // Исповедь отца: the father and the child
+  "13b953a7-6c69-4045-b091-1a56ce9920c9": "50% 40%", // The Singing Lesson: the teacher's head
+  "a5a42b0e-222e-4abe-9060-31609a2f7e0f": "50% 40%", // The Cop and the Anthem: the face, the lit window
+  "c10fae3e-4cd4-45bd-8a6f-b1cb908e6644": "50% 20%", // The Selfish Giant: the giant and the boy
+  "721353f6-50a6-44a8-9dde-b3289c635bb3": "50% 35%", // Disabled: his head
+  "6f0a7053-de8e-4804-a77c-7221dee85d65": "50% 85%", // Sonnet 116: the ship
 };
 
 export type CurtainCard = {

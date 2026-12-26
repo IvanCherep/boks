@@ -23,6 +23,8 @@ describe("coverVariant", () => {
   });
   it("gives a srcSet only when there is a copy", () => {
     expect(coverSrcSet("/series/x.webp", "s")).toBe("/series/x.s.webp 540w, /series/x.webp 720w");
+    const id = "1299ae0a-d30f-4601-922b-3cbf1778d69e";
+    expect(coverSrcSet(`/covers/${id}-v3.webp`, "s")).toBe(`/covers/${id}-v3.s.webp 540w, /covers/${id}-v3.webp 941w`);
     expect(coverSrcSet("/poetry/x.webp", "s")).toBeUndefined();
     expect(coverSrcSet(null, "t")).toBeUndefined();
   });

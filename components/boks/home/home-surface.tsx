@@ -594,12 +594,12 @@ function SearchPage({ context }: { context: SurfaceContext }) {
                 <div className="bx-search__list">
                   {state.boks.map((bok) => {
                     const piece = shelfPieces.get(bok.id) ?? pieces.get(bok.id);
-                    const art = piece ? coverVariant(piece.cover, "t") : getBokArtwork({ id: bok.id, coverVersion: bok.coverVersion });
+                    const art = piece ? piece.cover : getBokArtwork({ id: bok.id, coverVersion: bok.coverVersion });
                     return (
                       <button key={bok.id} type="button" aria-haspopup={piece ? "dialog" : undefined} onClick={(event) => openResult(bok, event.currentTarget)}>
                         <span className="bx-search__art">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          {art ? <img src={art} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">{bok.title.trim().charAt(0).toUpperCase()}</span>}
+                          {art ? <img src={coverVariant(art, "t")} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">{bok.title.trim().charAt(0).toUpperCase()}</span>}
                         </span>
                         <span className="bx-search__copy">
                           <strong className={bok.line ? "bx-search__line" : undefined}><Marked text={bok.line ?? bok.title} terms={state.query} /></strong>

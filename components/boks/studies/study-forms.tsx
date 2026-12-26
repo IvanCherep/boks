@@ -7,6 +7,7 @@ import { bokArtworkStyle, getBokArtwork } from "@/components/boks/reader/bok-art
 import { bokCoverStyle } from "@/components/boks/reader/bok-cover-palette";
 import { CoverHeading } from "@/components/boks/reader/cover-heading";
 import { ReaderDownIcon } from "@/components/boks/reader/reader-icons";
+import { coverVariant } from "@/lib/boks/cover-variant";
 import type { Story } from "@/components/boks/client-types";
 import type { StudyWords } from "@/components/boks/studies/study-copy";
 import { a2InstrumentVersion } from "@/lib/boks/studies/protocol";
@@ -236,7 +237,7 @@ export function coverStyle(story: Story): CSSProperties {
 function CoverTile({ story }: { story: Story }) {
   const artwork = getBokArtwork(story);
   return artwork
-    ? <img className="study-tile" src={artwork} alt="" width="64" height="64" loading="lazy" />
+    ? <img className="study-tile" src={coverVariant(artwork, "t")} alt="" width="64" height="64" loading="lazy" />
     : <span className="study-tile study-tile--type" style={coverStyle(story)} aria-hidden="true">{story.title.charAt(0)}</span>;
 }
 
