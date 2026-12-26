@@ -292,11 +292,15 @@ function tinted(image: HTMLImageElement, color: string) {
 type Fitted = { size: number; lines: string[] };
 
 /** The largest size from `max` to `min` at which the text wraps into at most `maxLines` lines of `width`. */
-function fitText(context: Ctx, text: string, font: (size: number) => string, width: number, max: number, min: number, maxLines: number): Fitted {
+export function fitText(context: Pick<Ctx, "font" | "measureText">, text: string, font: (size: number) => string, width: number, max: number, min: number, maxLines: number): Fitted {
   let size = max;
   let lines: string[] = [];
+  // A size counts only if every word fits whole: «Киноискусство» at the largest
+  // size came out as «Киноискусств / о». Cutting a word stays a last resort, at min.
+  const words = text.split(/\s+/).filter(Boolean);
   for (; size >= min; size -= 2) {
     context.font = font(size);
+    if (!words.every((word) => context.measureText(word).width <= width)) continue;
     lines = wrapPosterText(context, text, width);
     if (lines.length <= maxLines) return { size, lines };
   }
