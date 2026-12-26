@@ -70,6 +70,14 @@ describe("author books model", () => {
     expect(data.shareCard).toBeNull();
   });
 
+  it("keeps the shelf's loop only when it is a link-only store MP4", () => {
+    const loop = "/l/AbCdEfGhIjKlMnOpQrStUv/f/malenkovlad-books-share.mp4";
+    expect(authorBooksFrom({ handle: "malenkovlad", booksShareVideo: loop, books: [] })!.booksShareVideo).toBe(loop);
+    expect(authorBooksFrom({ handle: "malenkovlad", booksShareVideo: "https://example.com/x-share.mp4", books: [] })!.booksShareVideo).toBeNull();
+    expect(authorBooksFrom({ handle: "malenkovlad", booksShareVideo: "/l/AbCdEfGhIjKlMnOpQrStUv/f/x-share.jpg", books: [] })!.booksShareVideo).toBeNull();
+    expect(authorBooksFrom({ handle: "malenkovlad", books: [] })!.booksShareVideo).toBeNull();
+  });
+
   it("builds addresses", () => {
     expect(booksPath("prokhorov")).toBe("/@prokhorov/books");
     expect(bookPath("prokhorov", "veroslov")).toBe("/@prokhorov/books/veroslov");

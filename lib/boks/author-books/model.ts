@@ -48,8 +48,8 @@ export type Book = BookCard & {
 
 /** The author a book page names. */
 export type BooksAuthor = { handle: string; name: string | null; photoVersion: number | null };
-/** The shelf's own preview picture and the author page's card, both from the link-only store. */
-export type BooksShelfCards = { shareCard: string | null; booksShareCard: string | null };
+/** The shelf's own preview picture and loop and the author page's card, all from the link-only store. */
+export type BooksShelfCards = { shareCard: string | null; booksShareCard: string | null; booksShareVideo: string | null };
 
 export type AuthorBooks = BooksAuthor & BooksShelfCards & { books: BookCard[] };
 export type AuthorBook = BooksAuthor & { book: Book };
@@ -61,6 +61,8 @@ const slugPattern = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const handlePattern = /^[a-z0-9_.-]{1,40}$/i;
 const shareCardPattern = /^\/l\/[A-Za-z0-9_-]{22,64}\/f\/[a-z0-9-]+-share\.(jpg|webp|gif)$/;
 const shareCard = (value: unknown) => (typeof value === "string" && shareCardPattern.test(value) ? value : null);
+const shareVideoPattern = /^\/l\/[A-Za-z0-9_-]{22,64}\/f\/[a-z0-9-]+-share\.mp4$/;
+const shareVideo = (value: unknown) => (typeof value === "string" && shareVideoPattern.test(value) ? value : null);
 
 type Raw = Record<string, unknown>;
 const record = (value: unknown): Raw | null => (value && typeof value === "object" && !Array.isArray(value) ? (value as Raw) : null);
@@ -158,6 +160,7 @@ export function authorBooksFrom(value: unknown): AuthorBooks | null {
     ...author,
     shareCard: shareCard(raw.shareCard),
     booksShareCard: shareCard(raw.booksShareCard),
+    booksShareVideo: shareVideo(raw.booksShareVideo),
     books: list(raw.books).map(bookCardFrom).filter((book): book is BookCard => Boolean(book)),
   };
 }

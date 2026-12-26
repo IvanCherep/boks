@@ -7,6 +7,7 @@ import { authorShareImage, cardImage } from "@/lib/boks/author-share-image";
 import { uiLanguageFromRequest } from "@/lib/i18n/ui-language";
 import { authorNameIn } from "@/lib/i18n/latin-name";
 import { BooksBrowser } from "@/components/boks/author-books/book-pages";
+import { OgVideo } from "@/components/boks/og-video";
 import { booksWords } from "@/components/boks/author-books/words";
 import "@/app/author-books.css";
 
@@ -44,7 +45,8 @@ export async function generateMetadata({ params }: { params: RouteParams | Promi
     title,
     description: null,
     alternates: { canonical: url },
-    openGraph: { type: "website", siteName: "boks", url, title, images: [{ ...image, alt: title }] },
+    // "article" as on a book page: Telegram plays the shelf's loop silently, like a gif.
+    openGraph: { type: "article", siteName: "boks", url, title, images: [{ ...image, alt: title }] },
     twitter: { card: large ? "summary_large_image" : "summary", title, images: [image.url] },
   };
 }
@@ -53,5 +55,12 @@ export default async function AuthorBooksPage({ params }: { params: RouteParams 
   const handle = await handleFrom(params);
   const data = await loadAuthorBooks(handle);
   const owner = data?.handle ?? handle;
-  return <BooksBrowser initial={{ kind: "shelf", path: booksPath(owner), handle: owner, data }} />;
+  // The designer's shelf loop, set by the team; the picture above stays the still.
+  const loop = data?.booksShareVideo;
+  return (
+    <>
+      {loop && <OgVideo url={`${boksOrigin}${loop}`} width={960} height={504} />}
+      <BooksBrowser initial={{ kind: "shelf", path: booksPath(owner), handle: owner, data }} />
+    </>
+  );
 }
