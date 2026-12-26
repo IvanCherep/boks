@@ -94,7 +94,9 @@ async function warmUp() {
     }
   }
   for (const path of paths) warmup.pages.push(await page(base, path));
-  warmup.ok = warmup.pages.every((p) => p.status > 0 && p.status < 500);
+  // A 503 for the picture is the drawing queue saying "later" on a loaded
+  // server (lib/boks/render-queue.ts), not a broken release.
+  warmup.ok = warmup.pages.every((p) => p.status > 0 && (p.status < 500 || (p.status === 503 && p.path.endsWith("/image"))));
   warmup.ms = Date.now() - started;
 }
 

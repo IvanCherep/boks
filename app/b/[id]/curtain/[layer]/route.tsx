@@ -1,6 +1,7 @@
 import { loadBokForShare } from "@/lib/boks/share-preview";
 import { curtainCardFor } from "@/lib/boks/curtain";
-import { curtainLayer } from "../../curtain-render";
+import { CurtainBusyError } from "@/lib/boks/render-queue";
+import { curtainIsWhole, curtainLayer } from "../../curtain-render";
 
 /**
  * The two 960x504 layers the loop job (`deploy/curtain/`) lays the shared
@@ -26,11 +27,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         "Content-Type": "image/png",
         "Content-Length": String(bytes.byteLength),
         "Cache-Control": "private, no-store",
-        "X-Curtain-Key": card.key,
+        ...(kind === "text" || curtainIsWhole(card) ? { "X-Curtain-Key": card.key } : {}),
         "X-Robots-Tag": "noindex, nofollow",
       },
     });
   } catch (error) {
+    if (error instanceof CurtainBusyError) return new Response("Busy", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "10" } });
     console.error("Curtain layer rendering failed", error instanceof Error ? error.message : "Unknown render error");
     return new Response("Unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } });
   }

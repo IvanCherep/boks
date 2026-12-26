@@ -2,7 +2,8 @@ import { curtainCardForPiece } from "@/lib/boks/curtain";
 import { preparedCurtainUrl } from "@/lib/boks/curtain-loop";
 import { isLinkOnlyToken } from "@/lib/boks/link-only";
 import { linkOnlyHeading } from "@/lib/boks/link-only-heading";
-import { CurtainBusyError, curtainLayer, curtainPoster } from "@/app/b/[id]/curtain-render";
+import { CurtainBusyError } from "@/lib/boks/render-queue";
+import { curtainIsWhole, curtainLayer, curtainPoster } from "@/app/b/[id]/curtain-render";
 
 /**
  * A Series piece's link preview, made before its author publishes it
@@ -60,7 +61,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
         "Content-Type": kind === "image" ? "image/jpeg" : "image/png",
         "Content-Length": String(bytes.byteLength),
         "Cache-Control": "private, no-store",
-        "X-Curtain-Key": card.look,
+        ...(kind === "text" || curtainIsWhole(card) ? { "X-Curtain-Key": card.look } : {}),
         ...robots,
       },
     });

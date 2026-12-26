@@ -12,6 +12,12 @@
 // publication check. A changed title, byline, cover or template changes the
 // key, so the loop is made again; a bok no longer published loses its loop.
 //
+// Many at once - a new set of covers, a new template - are made on the laptop
+// instead: `deploy/previews.mjs`, run by every release, draws them with the
+// code below and uploads them before the switch. So a file whose key is not
+// the bok's present one may be tomorrow's, or yesterday's a rollback needs:
+// it is noted in `.stale.json` and deleted two days later, not at once.
+//
 // Nothing here is encoded in a request: a bok published a minute ago previews
 // with its poster until the next run. The poster itself is stored here too
 // (`<id>-<key>.jpg`, asked of the app), so copies do not redraw it.
@@ -32,10 +38,10 @@
 // page loses its loop.
 
 import { spawn } from "node:child_process";
-import { copyFile, link, mkdir, mkdtemp, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, link, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { cpus, tmpdir } from "node:os";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const apps = (process.env.APP_URLS ?? "http://app-blue:3000,http://app-green:3000").split(",");
 const rest = process.env.REST_URL ?? "http://rest:3000";
@@ -86,14 +92,14 @@ async function app(path) {
 }
 
 /** Frame n shows phase clamp(n < 141 ? n - 45 : 225 - n, 0, 84); held phases become one long entry. */
-function phaseList() {
+export function phaseList(phases, extension = "png") {
   const runs = [];
   for (let n = 0; n < 300; n += 1) {
     const phase = Math.max(0, Math.min(84, n < 141 ? n - 45 : 225 - n));
     if (runs.length && runs.at(-1)[0] === phase) runs.at(-1)[1] += 1;
     else runs.push([phase, 1]);
   }
-  const file = (phase) => `file '${join(phases, `phase-${String(phase).padStart(3, "0")}.webp`)}'`;
+  const file = (phase) => `file '${join(phases, `phase-${String(phase).padStart(3, "0")}.${extension}`)}'`;
   return [...runs.flatMap(([phase, frames]) => [file(phase), `duration ${(frames / 30).toFixed(6)}`]), file(0)].join("\n") + "\n";
 }
 
@@ -116,7 +122,51 @@ async function busy(maxLoadPerCore) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function ffmpeg(args) {
+/**
+ * The 85 phases as RGBA pictures in `target`, for `phaseList`. As they come,
+ * the open ones have transparency and the closed ones (from 069) do not: at
+ * that border ffmpeg rebuilt its filters in the middle of the loop and newer
+ * versions lost the curtain there for up to seven frames, differently each
+ * time (143 of 191 loops made with ffmpeg 9 on 2026-12-26). One format
+ * throughout, and the same input always gives the same file.
+ */
+export async function preparePhases(source, target) {
+  await mkdir(target, { recursive: true });
+  const names = Array.from({ length: 85 }, (_, phase) => `phase-${String(phase).padStart(3, "0")}`);
+  await ffmpeg([
+    "-nostdin", "-v", "error", "-y",
+    ...names.flatMap((name) => ["-i", join(source, `${name}.webp`)]),
+    ...names.flatMap((name, index) => ["-map", `${index}:v`, "-frames:v", "1", "-pix_fmt", "rgba", join(target, `${name}.png`)]),
+  ]);
+}
+
+/** The loop from its two layers and `phaseList`'s file. */
+export function loopArguments({ art, text, list, target }) {
+  return [
+    "-nostdin", "-v", "error", "-y",
+    "-loop", "1", "-framerate", "30", "-i", art,
+    "-f", "concat", "-safe", "0", "-i", list,
+    "-loop", "1", "-framerate", "30", "-i", text,
+    "-filter_complex", "[1:v]fps=30,format=rgba[curtain];[0:v][curtain]overlay=format=auto[covered];[covered][2:v]overlay=format=auto,format=yuv420p",
+    "-t", "10", "-r", "30", "-an",
+    "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-threads", "1", "-filter_threads", "1",
+    "-movflags", "+faststart", "-f", "mp4", target,
+  ];
+}
+
+/** Which stale files go now (noted two days ago or more), and the notes to keep. */
+export function sweepStale(notes, stale, now, keepMs = 2 * 24 * 60 * 60 * 1000) {
+  const kept = {};
+  const gone = [];
+  for (const name of stale) {
+    const since = notes[name] ?? now;
+    if (now - since >= keepMs) gone.push(name);
+    else kept[name] = since;
+  }
+  return { gone, kept };
+}
+
+export function ffmpeg(args) {
   return new Promise((resolve, reject) => {
     const child = spawn("nice", ["-n", "10", "ffmpeg", ...args], { stdio: ["ignore", "ignore", "pipe"] });
     let errors = "";
@@ -130,20 +180,14 @@ function ffmpeg(args) {
 async function makeLoop(base, key, target, work) {
   const [art, text] = await Promise.all(["art.png", "text.png"].map((layer) => app(`${base}/${layer}`)));
   if (!art.ok || !text.ok) return false; // unpublished meanwhile
-  if (text.headers.get("x-curtain-key") !== key) return false; // changed meanwhile: next run
+  // Changed meanwhile, or drawn without its cover (then the art has no key): next run.
+  if (text.headers.get("x-curtain-key") !== key || art.headers.get("x-curtain-key") !== key) return false;
   await writeFile(join(work, "art.png"), Buffer.from(await art.arrayBuffer()));
   await writeFile(join(work, "text.png"), Buffer.from(await text.arrayBuffer()));
+  const ready = join(work, "phases");
+  if (!(await exists(join(ready, "phase-084.png")))) await preparePhases(phases, ready); // once a run, and only for a run that makes a loop
   const partial = join(out, `.${key}-${Date.now()}.mp4.part`);
-  await ffmpeg([
-    "-nostdin", "-v", "error", "-y",
-    "-loop", "1", "-framerate", "30", "-i", join(work, "art.png"),
-    "-f", "concat", "-safe", "0", "-i", join(work, "phases.txt"),
-    "-loop", "1", "-framerate", "30", "-i", join(work, "text.png"),
-    "-filter_complex", "[1:v]fps=30,format=rgba[curtain];[0:v][curtain]overlay=format=auto[covered];[covered][2:v]overlay=format=auto,format=yuv420p",
-    "-t", "10", "-r", "30", "-an",
-    "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-threads", "1", "-filter_threads", "1",
-    "-movflags", "+faststart", "-f", "mp4", partial,
-  ]);
+  await ffmpeg(loopArguments({ art: join(work, "art.png"), text: join(work, "text.png"), list: join(work, "phases.txt"), target: partial }));
   // Whole or nothing: the app only ever sees a finished file.
   await rename(partial, target);
   return true;
@@ -206,9 +250,12 @@ async function main() {
   }
 
   const work = await mkdtemp(join(tmpdir(), "curtain-"));
-  await writeFile(join(work, "phases.txt"), phaseList());
+  await writeFile(join(work, "phases.txt"), phaseList(join(work, "phases")));
   let made = 0, current = 0, failed = 0, removed = 0, posters = 0, adopted = 0, ready = 0;
   const books = { listed: 0, made: 0, current: 0 };
+  const staleFile = join(out, ".stale.json");
+  const notes = await readFile(staleFile, "utf8").then(JSON.parse).catch(() => ({}));
+  const stale = [];
   const publishedPieces = new Set();
   await mkdir(prepared, { recursive: true });
   try {
@@ -224,7 +271,7 @@ async function main() {
         if (tokenPattern.test(piece)) publishedPieces.add(piece);
         const name = `${id}-${key}.mp4`;
         const poster = `${id}-${key}.jpg`;
-        const old = (stored.get(id) ?? []).filter((file) => file !== name && file !== poster);
+        stale.push(...(stored.get(id) ?? []).filter((file) => file !== name && file !== poster));
         if (!(stored.get(id) ?? []).includes(poster)) {
           if (ahead && (await adopt(`${ahead}.jpg`, join(out, poster)))) adopted += 1;
           else if (posters < postersPerRun && !(await busy(stopLoadPerCore))) {
@@ -241,15 +288,20 @@ async function main() {
             made += 1;
           }
         } else current += 1;
-        for (const file of old) {
-          await rm(join(out, file), { force: true });
-          removed += 1;
-        }
       } catch (error) {
         failed += 1;
         console.error(id, error instanceof Error ? error.message : error);
       }
     }
+    // Files of another key: the next release's or the previous one's, for two days.
+    const { gone, kept: waiting } = sweepStale(notes, stale, Date.now());
+    for (const file of gone) {
+      await rm(join(out, file), { force: true });
+      removed += 1;
+    }
+    await writeFile(`${staleFile}.part`, JSON.stringify(waiting));
+    await rename(`${staleFile}.part`, staleFile);
+
     // Loops and posters of boks that are no longer published.
     for (const [id, files] of stored) {
       if (published.has(id)) continue;
@@ -375,4 +427,4 @@ async function main() {
   if (failed > 0 && made === 0 && current === 0) process.exitCode = 1;
 }
 
-await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

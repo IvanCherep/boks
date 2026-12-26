@@ -5,6 +5,10 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 STATE=${BOKS_OPS_STATE:-/var/lib/boks-ops}
 mkdir -p "$STATE"
+# Every `docker compose` call costs a third of a second of CPU, and a dozen of
+# them each minute held the server at 70% for four seconds: ask once, and look
+# at what changes slowly (events in 6 hours, letters in a day) every ten minutes.
+tenth=0; case "$(date +%M)" in ?0) tenth=1 ;; esac
 notify() { ops/notify.sh "$1" || true; }
 
 # alert <id> <is_bad 0|1> <message when bad> <message when recovered>
@@ -28,11 +32,12 @@ setsid flock -n /tmp/boks-bot.lock python3 ops/bot.py --serve >> /var/log/boks-o
 # at most 15 minutes old) an app copy being recreated is expected, not an outage.
 deploying=0
 [ -f flags/deploying ] && [ $(( $(date +%s) - $(cat flags/deploying) )) -lt 900 ] && deploying=1
-down=$(docker compose ps --all --format '{{.Service}} {{.State}}' | awk -v d=$deploying '$1!="mail" && $1!="embedder" && $2!="running" && !(d && $1 ~ /^app-/){print $1" ("$2")"}' | paste -sd, -)
+services=$(docker compose ps --all --format '{{.Service}} {{.State}} {{.Name}}')
+down=$(echo "$services" | awk -v d=$deploying '$1!="mail" && $1!="embedder" && $2!="running" && !(d && $1 ~ /^app-/){print $1" ("$2")"}' | paste -sd, -)
 alert services "$([ -n "$down" ] && echo 1 || echo 0)" "<b>Не работают сервисы:</b> $down" "Все сервисы снова работают"
 
 # 2. A service keeps restarting (more than 3 restarts in total since it was created).
-restarts=$(for c in $(docker compose ps -q); do docker inspect -f '{{.Name}} {{.RestartCount}}' "$c"; done | awk '$2>3{sub("/boks-","",$1); print $1" ×"$2}' | paste -sd, -)
+restarts=$(echo "$services" | awk '$2!="exited" && $2!="created"{print $3}' | xargs -r docker inspect -f '{{.Name}} {{.RestartCount}}' | awk '$2>3{sub("/boks-","",$1); print $1" ×"$2}' | paste -sd, -)
 alert restarts "$([ -n "$restarts" ] && echo 1 || echo 0)" "<b>Сервис перезапускается:</b> $restarts" "Перезапуски прекратились"
 
 # 3. Disk and memory.
@@ -50,7 +55,7 @@ alert mail_fallback "$([ "$fallback" -gt 0 ] && echo 1 || echo 0)" "<b>Пись�
 
 # 5. Reading is being recorded: no reader event for 6 hours in the daytime means something broke.
 hour=$(date +%H)
-if [ "$hour" -ge 11 ] && [ "$hour" -le 23 ]; then
+if [ "$tenth" = 1 ] && [ "$hour" -ge 11 ] && [ "$hour" -le 23 ]; then
   quiet=$(docker compose exec -T db psql -U postgres -h localhost -At -c \
     "set statement_timeout='10s'; select not exists (select 1 from recommendation_events where created_at > now() - interval '6 hours');" 2>/dev/null | tail -1)
   alert no_events "$([ "$quiet" = t ] && echo 1 || echo 0)" "<b>6 часов нет ни одного события чтения.</b> Либо никто не читает, либо сломалась запись статистики." "События чтения снова записываются"
@@ -107,6 +112,7 @@ fi
 # Counted from the mailer's own log since midnight UTC (Resend's day), plus the
 # letters (notification_sends). Each threshold is announced once a day.
 MAIL_DAILY_LIMIT=${MAIL_DAILY_LIMIT:-5000}
+if [ "$tenth" = 1 ]; then
 day=$(date -u +%Y-%m-%d)
 sent_today=$(docker compose logs mailer --since "${day}T00:00:00Z" 2>/dev/null | grep -c '"event":"sent"' || true)
 letters_today=$(docker compose exec -T db psql -U postgres -h localhost -At -c "set statement_timeout='5s'; select public.boks_notification_sent_since('${day}T00:00:00Z');" 2>/dev/null | tail -1)
@@ -134,6 +140,7 @@ for percent in 80 95; do
     notify "🚨 <b>Отправлено $sent_month из $MAIL_MONTHLY_LIMIT писем за месяц</b> (Resend). У предела письма со входом перестанут уходить."
   fi
 done
+fi
 find "$STATE" -name 'mail_quota_*' -mtime +40 -delete 2>/dev/null || true
 
 # 9. The Series worker's own trouble (scripts/series-worker.mts logs "series:

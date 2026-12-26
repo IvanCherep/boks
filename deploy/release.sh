@@ -20,7 +20,8 @@
 #
 # Environment: ALLOW_DIRTY=1 releases uncommitted changes (the release id says
 # "-dirty"); ALLOW_BEHIND=1 releases a commit behind main; SKIP_CHECKS=1 skips
-# lint, typecheck and tests; BOKS_HOST overrides the SSH alias.
+# lint, typecheck and tests; SKIP_PREVIEWS=1 releases without looking at the
+# link previews (deploy/previews.mjs); BOKS_HOST overrides the SSH alias.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -107,6 +108,15 @@ npx esbuild scripts/series-worker.mts --bundle --platform=node --format=esm --ta
 npx esbuild scripts/notifications/digest-job.mts --bundle --platform=node --format=esm --target=node22 --log-level=warning --outfile=dist/notifications/digest.mjs
 cp deploy/app/serve.mjs $out/serve.mjs
 printf '{"id":"%s","commit":"%s","built":"%s"}\n' "$id" "$(git rev-parse HEAD)" "$(date -u +%FT%TZ)" > $out/release.json
+
+# Link previews this release changes for many boks at once (new covers, a new
+# template) are drawn here and uploaded before the switch, so the server never
+# has to draw them all itself: that closed the site on 2026-12-26. Fails the
+# release if they cannot be made. SKIP_PREVIEWS=1 only for an urgent fix.
+if [ "${SKIP_PREVIEWS:-}" != 1 ]; then
+  say "Link previews"
+  BOKS_ANON_KEY="$ANON_KEY" BOKS_HOST="$HOST" node deploy/previews.mjs
+fi
 
 say "Upload"
 live=$(remote 'cat releases/CURRENT 2>/dev/null' || true)

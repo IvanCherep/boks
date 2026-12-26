@@ -268,6 +268,11 @@ comfortable, about 25-30 new readers per second for a short burst, about 4-5
 per second sustained; the first feed load is the bottleneck. Above that, the
 overload guard (`deploy/ops/overload.sh`) shows new visitors the waiting page
 and reports to Telegram; the next step is a larger server in Selectel.
+The guard opens the site again after 8 calm samples (2 minutes) and forgives a
+single busy one between them, because the minute's cron jobs make one every
+minute. Pictures drawn on request are held to half of the server
+(`lib/boks/render-queue.ts`), and a release that changes many link previews
+brings them ready (`deploy/previews.mjs`).
 
 ## Before 2026-11-07: Cloudflare Workers and Supabase Cloud
 

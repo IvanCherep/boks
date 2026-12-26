@@ -11,7 +11,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["lib/**/*.test.ts", "components/**/*.test.ts"],
+    include: ["lib/**/*.test.ts", "components/**/*.test.ts", "deploy/**/*.test.ts"],
     // The Series registry every test starts from (docs/series-registry.md).
     setupFiles: ["components/boks/series/registry-test-setup.ts"],
     // The statistics tests earn their verdicts by simulation - thousands of

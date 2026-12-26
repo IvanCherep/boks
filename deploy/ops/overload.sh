@@ -4,14 +4,44 @@
 # Overloaded = CPU >= 85%, or answers slower than 2 s while CPU >= 60%, in 3 samples (45 s) in a row.
 # Then flags/busy.on is created: Caddy shows new visitors the waiting page
 # (deploy/busy) while people already reading keep their API. Back to normal
-# after 12 calm samples in a row (3 minutes: CPU < 55% and answer < 0.6 s).
+# after 8 calm samples (2 minutes: CPU < 55% and answer < 0.6 s). One busy
+# sample between them is skipped, two in a row start the count again: the
+# minute's own cron jobs (alerts.sh above all) lift the CPU to 70% for a few
+# seconds every minute, and with "12 in a row" the page never went away by
+# itself (2026-12-26).
+#
+#   overload.sh --replay <load.log>   what these rules would have done with a
+#                                     log of samples; touches nothing
 # Every switch goes to Telegram. Also a planning warning at CPU >= 70% for 5 min.
 set -uo pipefail
+
+# The rules, apart from the measuring: one sample in, `event` out ("on", "off" or "").
+hot=0; calm=0; spike=0
+judge() {  # <cpu %> <answer ms> <page is on: 0|1>
+  event=""
+  # Slow answers count only together with a busy CPU: a restart or a crashed
+  # service is not overload (alerts.sh reports those).
+  if [ "$1" -ge 85 ] || { [ "$2" -ge 2000 ] && [ "$1" -ge 60 ]; }; then hot=$((hot+1)); else hot=0; fi
+  if [ "$1" -lt 55 ] && [ "$2" -lt 600 ]; then calm=$((calm+1)); spike=0
+  else spike=$((spike+1)); if [ "$spike" -ge 2 ]; then calm=0; fi; fi
+  if [ "$3" = 0 ] && [ "$hot" -ge 3 ]; then event=on; calm=0
+  elif [ "$3" = 1 ] && [ "$calm" -ge 8 ]; then event=off; fi
+}
+
+if [ "${1:-}" = --replay ]; then
+  on=0
+  while read -r at cpu ms; do
+    judge "$cpu" "$ms" "$on"
+    case "$event" in on) on=1; echo "$at on" ;; off) on=0; echo "$at off" ;; esac
+  done < "$2"
+  exit 0
+fi
+
 cd "$(dirname "$0")/.."
 STATE=/var/lib/boks-ops
 FLAG=flags/busy.on
 mkdir -p "$STATE" flags
-exec 9>"$STATE/overload.lock"; flock -n 9 || exit 0   # one instance at a time
+exec 9>"$STATE/overload.lock"; flock -w 10 9 || exit 0   # one at a time; the last run ends a moment after the minute does
 notify() { ops/notify.sh "$1" || true; }
 
 cpu_pct() {  # busy CPU over a 3-second window, all cores
@@ -29,20 +59,17 @@ for _ in 1 2 3 4; do
   started=$(date +%s)
   cpu=$(cpu_pct); ms=$(probe_ms)
   echo "$(date +%s) $cpu $ms" >> "$STATE/load.log"
-  hot=$(cat "$STATE/hot" 2>/dev/null || echo 0); calm=$(cat "$STATE/calm" 2>/dev/null || echo 0); warm=$(cat "$STATE/warm" 2>/dev/null || echo 0)
+  hot=$(cat "$STATE/hot" 2>/dev/null || echo 0); calm=$(cat "$STATE/calm" 2>/dev/null || echo 0); spike=$(cat "$STATE/spike" 2>/dev/null || echo 0); warm=$(cat "$STATE/warm" 2>/dev/null || echo 0)
 
-  # Slow answers count only together with a busy CPU: a restart or a crashed
-  # service is not overload (alerts.sh reports those).
-  if [ "$cpu" -ge 85 ] || { [ "$ms" -ge 2000 ] && [ "$cpu" -ge 60 ]; }; then hot=$((hot+1)); calm=0; else hot=0; fi
-  if [ "$cpu" -lt 55 ] && [ "$ms" -lt 600 ]; then calm=$((calm+1)); else calm=0; fi
+  judge "$cpu" "$ms" "$([ -f "$FLAG" ] && echo 1 || echo 0)"
   if [ "$cpu" -ge 70 ]; then warm=$((warm+1)); else warm=0; fi
 
-  if [ ! -f "$FLAG" ] && [ "$hot" -ge 3 ]; then
+  if [ "$event" = on ]; then
     date +%s > "$FLAG"
     notify "🟠 <b>Сервер перегружен</b>: процессор ${cpu}%, ответ ${ms} мс.
 Новые посетители видят страницу ожидания со стихотворением; те, кто уже читает, продолжают.
 Что делать: увеличить сервер в Selectel (раздел «Ступени» в плане) или дождаться спада."
-  elif [ -f "$FLAG" ] && [ "$calm" -ge 12 ]; then
+  elif [ "$event" = off ]; then
     since=$(( ( $(date +%s) - $(cat "$FLAG") ) / 60 )); rm -f "$FLAG"
     notify "✅ <b>Нагрузка спала</b>: процессор ${cpu}%, ответ ${ms} мс. Страница ожидания выключена (была ${since} мин)."
   fi
@@ -55,7 +82,7 @@ for _ in 1 2 3 4; do
       notify "🟡 <b>Сервер долго работает на пределе</b>: процессор ≥70% уже 5 минут (сейчас ${cpu}%). Пора планировать следующую ступень."
     fi
   fi
-  echo "$hot" > "$STATE/hot"; echo "$calm" > "$STATE/calm"; echo "$warm" > "$STATE/warm"
+  echo "$hot" > "$STATE/hot"; echo "$calm" > "$STATE/calm"; echo "$spike" > "$STATE/spike"; echo "$warm" > "$STATE/warm"
 
   sleep $(( 15 - ( $(date +%s) - started ) > 0 ? 15 - ( $(date +%s) - started ) : 0 ))
 done

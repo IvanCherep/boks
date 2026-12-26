@@ -47,6 +47,32 @@ old Supabase Cloud project, which is only a backup since 2026-11-07: it
 reports success and changes nothing on tryboks.com. Older docs may still show
 such commands; the routes on this page replace them.
 
+## Never load production to check it
+
+On 2026-12-26 a check closed the site for five minutes: it asked production for
+191 link-preview pictures that were not stored yet, and the server drew them
+all. Nobody else was needed for that. So:
+
+- **Production is checked with two or three pages**, never with a loop over the
+  catalogue. To know that many files arrived, compare names and sizes over SSH
+  (`stat`), which costs the server nothing.
+- **A check runs only after the step it checks succeeded.** Chain with `&&` or
+  `set -euo pipefail`; a pipe into `grep` hides the failure of what is before it.
+- **Heavy work is done on the laptop** and uploaded finished: pictures, loops,
+  covers. Upload with a limit (`rsync --bwlimit=4000`).
+- **Many previews change at once** (new covers, a new template): nothing special
+  to do. The release itself counts what the server lacks, draws more than ten
+  here and uploads them before the switch (`deploy/previews.mjs`; needs
+  `ffmpeg`). It stops the release if it cannot. To look first:
+  `node deploy/previews.mjs --check` after a build.
+- If the waiting page does come up: stop what you started, then look at
+  `tail /var/lib/boks-ops/load.log` (time, CPU %, answer ms) on the server. The
+  page goes by itself after about two calm minutes.
+
+What protects the site when somebody forgets this: the app draws one picture at
+a time and rests as long after it, so drawing takes at most half of the server,
+and draws nothing on an overloaded one (`lib/boks/render-queue.ts`).
+
 ## Which route
 
 | The change | Route | Release? | Readers notice? |
@@ -242,7 +268,7 @@ by themselves (`deploy/ops/alerts.sh`, `overload.sh`).
 | A release misbehaves after `Live:` | `bash deploy/release.sh --rollback` (no downtime; only to a release that works with the current schema) |
 | A rollback refused by the self-check while the database itself is down | on the server: `cd /opt/boks && NO_SELF_CHECK=1 ops/switch.sh <id>` |
 | A data change was wrong | write the reverse SQL and run it the same way; there is no undo button |
-| The overload page is on (`flags/busy.on`) | it switches itself off after 3 calm minutes; do not release into it |
+| The overload page is on (`flags/busy.on`) | it switches itself off after about 2 calm minutes; do not release into it. Check its rules on real samples with `ops/overload.sh --replay <load.log>` |
 | Anything you do not understand on the server | stop, show the user what you saw |
 
 ## Never

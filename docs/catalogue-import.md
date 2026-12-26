@@ -308,7 +308,8 @@ cached for an hour and old tabs ask for the old names; the suffix is
 re-encoded (WebP q80, JPEG q85): 189 KB a cover on average against 336 KB in
 the archive, with no visible difference at 100%. `coverFocus` came from the
 archive's map; ten link previews have their own window in `curtainPosition`
-(`lib/boks/curtain.tsx`). The files without a suffix are the previous set, for
+(`lib/boks/curtain.tsx`). Their loops were drawn on a laptop: a release does
+that by itself now (`deploy/previews.mjs`). The files without a suffix are the previous set, for
 old tabs and a rollback.
 
 ### The two animated covers
