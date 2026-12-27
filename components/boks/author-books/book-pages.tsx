@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 import { flushSync } from "react-dom";
 import { useMessages, useUiLanguage } from "@/components/boks/ui-language";
 import { authorNameIn } from "@/lib/i18n/latin-name";
@@ -12,7 +12,9 @@ import {
   bookPath,
   booksPath,
   buyLabel,
+  coverRatio,
   paragraphsOf,
+  shelfRatio,
   shownOffer,
   workArtwork,
   workPath,
@@ -200,9 +202,9 @@ function BooksGallery({ data, handle }: { data: AuthorBooks | null; handle: stri
         ) : data.books.length === 0 ? (
           <p className="bk-empty">{w.noBooks} <a href={authorHref}>{name}</a></p>
         ) : (
-          <ul className="bk-shelf">
+          <ul className="bk-shelf" style={{ "--shelf-ar": shelfRatio(data.books) } as CSSProperties}>
             {data.books.map((book, index) => (
-              <li key={book.id}>
+              <li key={book.id} style={{ "--ar": coverRatio(book) } as CSSProperties}>
                 <a className="bk-edition" href={bookPath(authorHandle, book.slug)} data-books-to={bookPath(authorHandle, book.slug)}>
                   <Cover book={book} title={book.title} w={w} eager={index < 4} />
                   <span className="bk-edition__name">

@@ -194,6 +194,22 @@ export function bookCoverPath(book: Pick<BookCard, "id" | "cover">, size?: "s" |
   return `/books/${book.id}/cover?v=${book.cover.version}${size ? `&s=${size}` : ""}`;
 }
 
+/** A cover's width over its height; a book without one is drawn 13:20 (`.bk-binding__blank`). */
+export function coverRatio(book: Pick<BookCard, "cover">): number {
+  return book.cover ? book.cover.width / book.cover.height : 13 / 20;
+}
+
+/**
+ * The ratio a shelf's covers share (2026-12-27): each cover stands as tall as
+ * the widest one does across its whole column, so a row's covers start and end
+ * on one line and a narrower book is narrower, as on a real shelf. Books differ
+ * in format (130x165 mm beside 130x200 mm). An album-shaped book would shrink
+ * every other one, so past 0.85 a cover fills its column and stands shorter.
+ */
+export function shelfRatio(books: Pick<BookCard, "cover">[]): number {
+  return books.length ? Math.min(0.85, Math.max(...books.map(coverRatio))) : 13 / 20;
+}
+
 /** `srcSet` for a cover: both copies, and the original where it is wider still. */
 export function bookCoverSrcSet(book: Pick<BookCard, "id" | "cover">): string | undefined {
   if (!book.cover || !uuid.test(book.id)) return undefined;

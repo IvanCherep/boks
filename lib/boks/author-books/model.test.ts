@@ -6,10 +6,12 @@ import {
   bookPath,
   booksPath,
   buyLabel,
+  coverRatio,
   normalizeShopUrl,
   paragraphsOf,
   safeWebUrl,
   sellerForUrl,
+  shelfRatio,
   shownOffer,
   slugFromTitle,
   workArtwork,
@@ -161,5 +163,28 @@ describe("back to the author page", () => {
     expect(stageWasOpened("prokhorov", 1000 + 31 * 60 * 1000, storage)).toBe(false);
     forgetStageOpen(storage);
     expect(stageWasOpened("prokhorov", 2000, storage)).toBe(false);
+  });
+});
+
+describe("one height for a shelf's covers", () => {
+  const book = (width: number, height: number) => ({ cover: { version: 1, width, height } });
+
+  it("takes a cover's width over its height, 13:20 without a cover", () => {
+    expect(coverRatio(book(581, 918))).toBeCloseTo(0.633, 3);
+    expect(coverRatio({ cover: null })).toBe(13 / 20);
+  });
+
+  it("shares the widest cover's ratio, so every cover stands as tall as that one", () => {
+    // Маленко's shelf: «Электрические стихи» is nearly square.
+    expect(shelfRatio([book(581, 918), book(594, 870), book(706, 1000), book(702, 846)])).toBeCloseTo(0.83, 2);
+    expect(shelfRatio([book(600, 1000), { cover: null }])).toBe(13 / 20);
+  });
+
+  it("lets an album-shaped book stand shorter instead of shrinking the rest", () => {
+    expect(shelfRatio([book(650, 1000), book(1400, 1000)])).toBe(0.85);
+  });
+
+  it("has a ratio for an empty shelf", () => {
+    expect(shelfRatio([])).toBe(13 / 20);
   });
 });

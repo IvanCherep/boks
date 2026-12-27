@@ -60,6 +60,8 @@ html:has(.bk), html:has(.bk) body { background: #faf9f6; color-scheme: light }
 /* A cover and its title share two rows across the shelf: covers of a row end on one line, titles start on one. */
 .bk-shelf li { display: grid; grid-row: span 2; grid-template-rows: subgrid }
 .bk-edition { display: grid; grid-template-rows: subgrid; grid-row: span 2; gap: 23px; align-items: end }
+/* One height for a shelf's covers: each as tall as the widest one is across its column, a narrower book narrower (`shelfRatio`). */
+.bk-shelf .bk-binding { width: calc(100% * min(1, var(--ar, 1) / var(--shelf-ar, 1))); justify-self: start }
 .bk-edition__name { align-self: start; font: 490 clamp(1.28rem, 1.72vw, 1.8rem)/1.15 var(--bk-serif); letter-spacing: -.023em; text-wrap: balance; overflow-wrap: anywhere }
 .bk-release { display: block; margin-top: .42rem; color: var(--bk-muted); font: italic 450 1rem/1.25 var(--bk-serif); letter-spacing: 0 }
 .bk-release--book { margin: 14px 0 0; font-size: 1.15rem }
