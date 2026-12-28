@@ -23,14 +23,16 @@ export async function generateMetadata(): Promise<Metadata> {
   const language = uiLanguageFromRequest(request.get("cookie"), request.get("accept-language") || "ru");
   const { title, description } = words[language];
   const url = boksOrigin + startPath;
-  const image = `${boksOrigin}/voices/start-share.jpg`;
+  // The designer's «Приглашаем почитать в boks.» for Влад Маленко's publication (2026-12-28), 3:2 whole:
+  // a new name, as Telegram keeps a picture by its address (the old start-share.jpg stays for a way back).
+  const image = `${boksOrigin}/voices/start-share-malenko.jpg`;
   return {
     title,
     description,
     alternates: { canonical: url },
     openGraph: {
       type: "website", siteName: "boks", locale: language === "ru" ? "ru_RU" : "en_US", url, title, description,
-      images: [{ url: image, width: 1200, height: 630, type: "image/jpeg", alt: title }],
+      images: [{ url: image, width: 1200, height: 800, type: "image/jpeg", alt: title }],
     },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };

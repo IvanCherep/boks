@@ -48,7 +48,8 @@ describe("what belongs to living authors", () => {
   it("is not in this repository", () => {
     expect(readdirSync(join(process.cwd(), "public/voices")).sort()).toEqual([
       "grain.svg", "invitation-night-1448.webp", "invitation-night-square-828.webp", "invitation-night-square.webp",
-      "invitation-night.webp", "kids.svg", "letters.svg", "prelude.mp3", "start-share.jpg", "winter.webp", "wordmark.svg",
+      "invitation-night.webp", "kids.svg", "letters.svg", "prelude.mp3", "start-share-malenko.jpg", "start-share.jpg", "winter.webp",
+      "wordmark.svg",
     ]);
   });
 });

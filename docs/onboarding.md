@@ -37,8 +37,10 @@ or a copied address opens it again, and becomes `/` when it closes.
   server, so only that address gets a preview there (`deploy/link-preview`).
 - `utm_source`, `link` and a reader's code `s` are counted as on any page.
 - The preview's picture is one for every language: the mosaic «Приглашаем
-  почитать в boks» (`public/voices/start-share.jpg`, 1200x630, cut from the
-  designers' 2160x1440). Its words follow the language the bot asks for,
+  почитать в boks». Since 2026-12-28 it is the designers' edition for Влад
+  Маленко's publication (`public/voices/start-share-malenko.jpg`, 1200x800,
+  the whole 3:2 picture, scaled from 2880x1920); the first one
+  (`start-share.jpg`, 1200x630, cut from 2160x1440) stays for a way back. Its words follow the language the bot asks for,
   Russian when it names none. Networks keep a picture by its address: a new
   picture needs a new file name.
 
